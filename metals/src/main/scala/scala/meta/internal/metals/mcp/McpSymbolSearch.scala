@@ -53,11 +53,22 @@ class McpSymbolSearch(
     )
   }
 
+  /**
+   * Search the selected build target first, falling back to
+   * every workspace build target when the symbol isn't found there (e.g. a
+   * third-party dependency declared by a different module), or when every
+   * match found there is a package sharing the query's name and has no
+   * definition to show.
+   */
   def exactSearch(
       query: String,
       target: Option[BuildTargetIdentifier],
   ): Seq[SearchResult] =
-    exactSearchInTarget(query, target)
+    exactSearchInTarget(query, target) match {
+      case results if results.forall(_.definitionPath.isEmpty) =>
+        exactSearchAllTargets(query)
+      case results => results
+    }
 
   def exactSearchInSelectedTarget(
       query: String,
