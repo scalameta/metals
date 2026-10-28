@@ -4,7 +4,6 @@ import java.nio.file.Path
 
 import scala.collection.mutable
 
-import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.Classfile
 import scala.meta.internal.metals.EmptyReportContext
 import scala.meta.internal.metals.MetalsEnrichments.*
@@ -28,7 +27,6 @@ import org.eclipse.lsp4j.SymbolKind
 
 class McpSymbolSearch(
     index: GlobalSymbolIndex,
-    buildTargets: BuildTargets,
     workspaceSearchProvider: WorkspaceSymbolProvider,
     mtags: () => Mtags,
 ) {
@@ -57,9 +55,15 @@ class McpSymbolSearch(
 
   def exactSearch(
       query: String,
-      path: Option[AbsolutePath],
+      target: Option[BuildTargetIdentifier],
   ): Seq[SearchResult] =
-    exactSearchInTarget(query, singleBuildTarget(path))
+    exactSearchInTarget(query, target)
+
+  def exactSearchInSelectedTarget(
+      query: String,
+      target: BuildTargetIdentifier,
+  ): Seq[SearchResult] =
+    exactSearchInTarget(query, Some(target))
 
   /** Search every workspace build target for an exact FQCN match. */
   def exactSearchAllTargets(query: String): Seq[SearchResult] =
@@ -79,25 +83,6 @@ class McpSymbolSearch(
       target,
     ).results
   }
-
-  /**
-   * The build target to search from: the first one owning `path`, or, without a
-   * path, the first target that is not a build meta-target (e.g. `root-build`,
-   * which has no project dependencies).
-   *
-   * Both picks depend on target iteration order.
-   */
-  private def singleBuildTarget(
-      path: Option[AbsolutePath]
-  ): Option[BuildTargetIdentifier] =
-    path
-      .flatMap(buildTargets.sourceBuildTargets)
-      .flatMap(_.headOption)
-      .orElse {
-        buildTargets.allBuildTargetIds
-          .filterNot(McpQueryEngine.isBuildMetaTarget(buildTargets, _))
-          .headOption
-      }
 
   private def search(
       wsQuery: WorkspaceSymbolQuery,
