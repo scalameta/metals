@@ -481,6 +481,31 @@ class CompilerConfiguration(
       ).await
   }
 
+  // A plain class: Compilers removes a failed instance by identity.
+  class KotlinLazyCompiler(
+      val buildTargetId: BuildTargetIdentifier,
+      search: SymbolSearch,
+      completionItemPriority: CompletionItemPriority,
+  ) extends LazyCompiler {
+
+    protected def newCompiler(
+        classpath: Seq[Path],
+        srcFiles: Supplier[ju.List[Path]] = () => Nil.asJava,
+    ): PresentationCompiler =
+      configure(
+        embedded.kotlinPresentationCompiler(),
+        search,
+        completionItemPriority,
+      ).newInstance(
+        buildTargetId.getUri(),
+        classpath.asJava,
+        Nil.asJava,
+        srcFiles,
+      )
+
+    protected def fallback: PresentationCompiler = newCompiler(Nil)
+  }
+
   private val mtagsLogger = LoggerFactory.getLogger("mtags")
 
   private def configure(
