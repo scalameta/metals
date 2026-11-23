@@ -711,6 +711,7 @@ class Compilers(
       key <- List(
         PresentationCompilerKey.ScalaBuildTarget(target),
         PresentationCompilerKey.JavaBuildTarget(target),
+        PresentationCompilerKey.KotlinBuildTarget(target),
       )
       compiler <- cache.get(key).map(_.await)
     } {
@@ -1741,6 +1742,7 @@ class Compilers(
         .orElse(protoGeneratedJavaTarget(path))
 
       target match {
+        case None if path.isKotlinFilename => None
         case None =>
           val tmpDirectory = workspace.resolve(Directories.tmp)
           val scalaVersion =
@@ -1764,12 +1766,15 @@ class Compilers(
             loadCompiler(value)
               .orElse(loadJavaCompiler(value))
           else if (path.isJavaFilename) loadJavaCompiler(value)
+          else if (path.isKotlinFilename) loadKotlinCompiler(value)
           else None
       }
     }
 
     if (path.isProtoFilename) loadProtoCompiler(path)
-    else if (!path.isScalaFilename && !path.isJavaFilename) None
+    else if (
+      !path.isScalaFilename && !path.isJavaFilename && !path.isKotlinFilename
+    ) None
     else if (path.isWorksheet)
       loadWorksheetCompiler(path).orElse(fromBuildTarget)
     else fromBuildTarget
@@ -1896,6 +1901,33 @@ class Compilers(
           },
         )
         .await
+    }
+  }
+
+  private def loadKotlinCompiler(
+      targetId: BuildTargetIdentifier
+  ): Option[PresentationCompiler] = {
+    val key = PresentationCompilerKey.KotlinBuildTarget(targetId)
+    var compiler: MtagsPresentationCompiler = null
+    try {
+      compiler = jcache.computeIfAbsent(
+        key,
+        { _ =>
+          workDoneProgress.trackBlocking(
+            s"${config.icons().sync}Loading Kotlin presentation compiler"
+          ) {
+            new KotlinLazyCompiler(targetId, search, completionItemPriority())
+          }
+        },
+      )
+      Some(compiler.await)
+    } catch {
+      // The next request tries again, for example after a failed download.
+      // Only this compiler is removed: another request can have put a new one.
+      case NonFatal(e) =>
+        if (compiler != null) jcache.remove(key, compiler)
+        scribe.warn(s"Kotlin presentation compiler is not available: $e")
+        None
     }
   }
 
@@ -2421,6 +2453,8 @@ object Compilers {
     final case class ScalaBuildTarget(id: BuildTargetIdentifier)
         extends PresentationCompilerKey
     final case class JavaBuildTarget(id: BuildTargetIdentifier)
+        extends PresentationCompilerKey
+    final case class KotlinBuildTarget(id: BuildTargetIdentifier)
         extends PresentationCompilerKey
     final case class Default(language: s.Language)
         extends PresentationCompilerKey

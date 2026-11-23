@@ -149,6 +149,39 @@ final class Embedded(
     )
   }
 
+  /**
+   * The Kotlin presentation compiler. Its jars (about 100 MB) are downloaded
+   * on first use. The `metals.kotlin-pc-classpath` property points to local
+   * jars instead, for tests.
+   */
+  def kotlinPresentationCompiler(): PresentationCompiler =
+    serviceLoader(
+      classOf[PresentationCompiler],
+      "scala.meta.internal.kpc.KotlinPresentationCompiler",
+      kotlinClassLoader,
+    )
+
+  private lazy val kotlinClassLoader: URLClassLoader = {
+    val jars = Option(System.getProperty("metals.kotlin-pc-classpath")) match {
+      case Some(classpath) =>
+        classpath.split(File.pathSeparator).toList.map(Paths.get(_))
+      case None =>
+        workDoneProgress.trackBlocking("Downloading Kotlin support") {
+          Embedded.downloadDependency(
+            Embedded.dependencyOf(
+              "org.scalameta",
+              "mtags-kotlin_2.13",
+              BuildInfo.metalsVersion,
+            )
+          )
+        }
+    }
+    new URLClassLoader(
+      jars.map(_.toUri.toURL).toArray,
+      new PresentationCompilerClassLoader(this.getClass.getClassLoader),
+    )
+  }
+
   private def serviceLoader[T](
       cls: Class[T],
       className: String,
