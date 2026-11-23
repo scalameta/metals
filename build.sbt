@@ -1250,6 +1250,9 @@ lazy val metalsDependencies = project
   )
   .disablePlugins(ScalafixPlugin)
 
+lazy val kotlinPcClasspath =
+  taskKey[String]("Classpath of the Kotlin presentation compiler, for tests")
+
 lazy val unit = project
   .settings(scala213OnlyScalafix)
   .in(file("tests/unit"))
@@ -1285,7 +1288,11 @@ lazy val unit = project
         case (_, jars) =>
           "mtagsClasspath" -> jars.map(_.data)
       },
+      kotlinPcClasspath,
     ),
+    kotlinPcClasspath := (`mtags-kotlin` / Compile / fullClasspath).value
+      .map(_.data)
+      .mkString(java.io.File.pathSeparator),
   )
   .dependsOn(mtest, metals)
   .enablePlugins(BuildInfoPlugin)
