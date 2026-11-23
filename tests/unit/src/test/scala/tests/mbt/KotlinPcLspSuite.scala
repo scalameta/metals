@@ -1,10 +1,17 @@
 package tests.mbt
 
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.tools.ToolProvider
+
 import scala.meta.internal.jdk.CollectionConverters.*
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
+import scala.meta.internal.metals.mbt.MbtBuild
 import scala.meta.internal.metals.mbt.MbtBuildServer
 
+import ch.epfl.scala.bsp4j.BuildTargetIdentifier
+import ch.epfl.scala.bsp4j.CompileReport
 import org.eclipse.lsp4j as l
 import tests.BuildInfo
 
@@ -118,6 +125,83 @@ class KotlinPcLspSuite
       )
       _ <- server.server.indexingPromise.future
       _ = assertEquals(server.server.embedded.kotlinPrefetchJob, None)
+    } yield ()
+  }
+
+  // Compiles `l.Lib.v()`, which returns `returnType`, into `classes`.
+  private def compileLib(classes: Path, returnType: String, value: String) = {
+    val java = Files.createTempDirectory("kotlin-lib-src").resolve("Lib.java")
+    Files.writeString(
+      java,
+      s"package l; public class Lib { public static $returnType v() { return $value; } }",
+    )
+    val exit = ToolProvider
+      .getSystemJavaCompiler()
+      .run(null, null, null, "-d", classes.toString, java.toString)
+    assertEquals(exit, 0)
+  }
+
+  test("restart-after-dependency-compile") {
+    cleanWorkspace()
+    val classes = Files.createTempDirectory("kotlin-lib-classes")
+    compileLib(classes, "int", "1")
+    val useText =
+      """|package a
+         |
+         |import l.Lib
+         |
+         |fun use() {
+         |  val x = Lib.v()
+         |}
+         |""".stripMargin
+    val use = "app/src/main/kotlin/a/Use.kt"
+    def hoverX() =
+      server.hover(use, useText.replace("val x", "val @@x"), server.workspace)
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{
+            |  "dependencyModules": [ { "id": "l:lib:1", "jar": "${classes.toUri}" } ],
+            |  "namespaces": {
+            |    "lib": { "sources": ["lib/**"] },
+            |    "app": {
+            |      "sources": ["app/**"],
+            |      "dependsOn": ["lib"],
+            |      "dependencyModules": ["l:lib:1"]
+            |    }
+            |  }
+            |}
+            |/lib/src/main/java/l/Placeholder.java
+            |package l;
+            |class Placeholder {}
+            |/$use
+            |$useText""".stripMargin
+      )
+      _ <- server.didOpen(use)
+      hover <- hoverX()
+      _ = assertNoDiff(
+        hover,
+        """|```kotlin
+           |val x: Int
+           |```
+           |""".stripMargin,
+      )
+      _ = compileLib(classes, "String", "\"1\"")
+      _ = server.server.compilers.didCompile(
+        new CompileReport(
+          new BuildTargetIdentifier(MbtBuild.namespaceTargetId("lib")),
+          0,
+          0,
+        )
+      )
+      hover <- hoverX()
+      _ = assertNoDiff(
+        hover,
+        """|```kotlin
+           |val x: String?
+           |```
+           |""".stripMargin,
+      )
     } yield ()
   }
 }
