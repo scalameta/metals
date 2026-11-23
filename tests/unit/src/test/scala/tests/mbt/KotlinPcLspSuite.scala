@@ -19,6 +19,15 @@ class KotlinPcLspSuite
     super.beforeAll()
   }
 
+  override def beforeEach(context: BeforeEach): Unit = {
+    super.beforeEach(context)
+    client.showMessageRequestHandler = { params =>
+      if (params.getMessage.contains("needs to be re-imported"))
+        Some(new l.MessageActionItem("Not now"))
+      else None
+    }
+  }
+
   override def userConfig: UserConfiguration = super.userConfig.copy(
     workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT,
     preferredBuildServer = Some(MbtBuildServer.name),
@@ -37,11 +46,6 @@ class KotlinPcLspSuite
 
   test("hover-definition-completion") {
     cleanWorkspace()
-    client.showMessageRequestHandler = { params =>
-      if (params.getMessage.contains("needs to be re-imported"))
-        Some(new l.MessageActionItem("Not now"))
-      else None
-    }
     for {
       _ <- initialize(
         s"""|/.metals/mbt.json
@@ -81,6 +85,39 @@ class KotlinPcLspSuite
         completions.getItems.asScala.map(_.getLabel).toList,
         List("substringBefore", "substringBeforeLast"),
       )
+    } yield ()
+  }
+
+  test("download-starts-at-indexing") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{ "namespaces": { "app": { "sources": ["**"] } } }
+            |/$main
+            |$mainText""".stripMargin
+      )
+      _ <- server.server.indexingPromise.future
+      // No Kotlin file is open and no Kotlin request was made yet.
+      job = server.server.embedded.kotlinPrefetchJob
+      _ = assert(job.isDefined, "indexing did not start the Kotlin download")
+      _ <- job.get
+    } yield ()
+  }
+
+  test("no-download-without-kotlin-sources") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        """|/.metals/mbt.json
+           |{ "namespaces": { "app": { "sources": ["**"] } } }
+           |/app/src/main/java/a/A.java
+           |package a;
+           |public class A {}
+           |""".stripMargin
+      )
+      _ <- server.server.indexingPromise.future
+      _ = assertEquals(server.server.embedded.kotlinPrefetchJob, None)
     } yield ()
   }
 }
