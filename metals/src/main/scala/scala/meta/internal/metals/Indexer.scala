@@ -749,6 +749,8 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
         val sourceToIndex0 =
           sourceMapper.mappedTo(source).getOrElse(source)
         if (sourceToIndex0.exists) {
+          if (source.isKotlinFilename)
+            embedded.prefetchKotlinPresentationCompiler()
           val dialect = {
             val scalaVersion =
               targetOpt

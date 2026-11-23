@@ -10,10 +10,13 @@ import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.util.ServiceLoader
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContextExecutor
+import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.duration.DurationInt
 import scala.util.Properties
 import scala.util.control.NonFatal
@@ -151,35 +154,64 @@ final class Embedded(
 
   /**
    * The Kotlin presentation compiler. Its jars (about 100 MB) are downloaded
-   * on first use. The `metals.kotlin-pc-classpath` property points to local
-   * jars instead, for tests.
+   * on first use, or earlier by `prefetchKotlinPresentationCompiler`. The
+   * `metals.kotlin-pc-classpath` property points to local jars instead, for
+   * tests.
    */
   def kotlinPresentationCompiler(): PresentationCompiler =
     serviceLoader(
       classOf[PresentationCompiler],
       "scala.meta.internal.kpc.KotlinPresentationCompiler",
-      kotlinClassLoader,
+      kotlin.classLoader,
     )
 
-  private lazy val kotlinClassLoader: URLClassLoader = {
-    val jars = Option(System.getProperty("metals.kotlin-pc-classpath")) match {
-      case Some(classpath) =>
-        classpath.split(File.pathSeparator).toList.map(Paths.get(_))
-      case None =>
-        workDoneProgress.trackBlocking("Downloading Kotlin support") {
-          Embedded.downloadDependency(
-            Embedded.dependencyOf(
-              "org.scalameta",
-              "mtags-kotlin_2.13",
-              BuildInfo.metalsVersion,
-            )
-          )
-        }
+  private val kotlinPrefetch = new AtomicReference[Future[Unit]]()
+
+  /**
+   * Starts the Kotlin download in the background, once. If the download
+   * fails, the next Kotlin request downloads again.
+   */
+  def prefetchKotlinPresentationCompiler()(implicit
+      ec: ExecutionContext
+  ): Unit = {
+    val started = Promise[Unit]()
+    if (kotlinPrefetch.compareAndSet(null, started.future)) {
+      started.completeWith(Future(kotlin.classLoader).ignoreValue)
+      started.future.failed.foreach(e =>
+        scribe.warn(s"Could not download Kotlin support: $e")
+      )
     }
-    new URLClassLoader(
-      jars.map(_.toUri.toURL).toArray,
-      new PresentationCompilerClassLoader(this.getClass.getClassLoader),
-    )
+  }
+
+  def kotlinPrefetchJob: Option[Future[Unit]] = Option(kotlinPrefetch.get())
+
+  // A lazy val locks its owner while it initializes. In its own object, the
+  // download locks only this object, and the other lazy vals of Embedded
+  // stay available.
+  private object kotlin {
+    lazy val classLoader: URLClassLoader = {
+      val jars =
+        Option(System.getProperty("metals.kotlin-pc-classpath")) match {
+          case Some(classpath) =>
+            classpath.split(File.pathSeparator).toList.map(Paths.get(_))
+          case None =>
+            workDoneProgress.trackBlocking("Downloading Kotlin support") {
+              Embedded.downloadDependency(
+                Embedded.dependencyOf(
+                  "org.scalameta",
+                  "mtags-kotlin_2.13",
+                  BuildInfo.metalsVersion,
+                )
+              )
+            }
+        }
+      new URLClassLoader(
+        jars.map(_.toUri.toURL).toArray,
+        new PresentationCompilerClassLoader(
+          Embedded.this.getClass.getClassLoader
+        ),
+      )
+    }
   }
 
   private def serviceLoader[T](
