@@ -27,6 +27,7 @@ trait IndexProviders {
   def tables: Tables
   def statusBar: StatusBar
   def workDoneProgress: WorkDoneProgress
+  def embedded: Embedded
   def timerProvider: TimerProvider
   def indexingPromise: Promise[Unit]
   def initialBuildTargetsReady: Promise[Unit]
