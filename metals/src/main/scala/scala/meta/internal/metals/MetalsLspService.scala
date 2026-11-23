@@ -175,7 +175,7 @@ abstract class MetalsLspService(
 
   implicit val executionContext: ExecutionContextExecutorService = ec
 
-  protected val embedded: Embedded = register(
+  val embedded: Embedded = register(
     new Embedded(folder, workDoneProgress)
   )
 
