@@ -2369,7 +2369,8 @@ abstract class MetalsLspService(
       definitionOnly: Boolean = false,
   ): Future[DefinitionResult] = {
     val source = positionParams.getTextDocument.getUri.toAbsolutePath
-    if (source.isScalaFilename || source.isJavaFilename) {
+    if (source.isKotlinFilename) definitionResult(positionParams, token)
+    else if (source.isScalaFilename || source.isJavaFilename) {
       val semanticDBDoc =
         semanticdbs.textDocument(source).documentIncludingStale
       (for {
@@ -2438,7 +2439,8 @@ abstract class MetalsLspService(
     val source = position.getTextDocument.getUri.toAbsolutePath
     val timer = new Timer(time)
     if (
-      source.isScalaFilename || source.isJavaFilename || source.isProtoFilename
+      source.isScalaFilename || source.isJavaFilename ||
+      source.isProtoFilename || source.isKotlinFilename
     ) {
       val result =
         timerProvider.timedThunk(
