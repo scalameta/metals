@@ -117,7 +117,8 @@ final class DefinitionProvider(
 
     def fromCompiler() =
       if (
-        path.isScalaFilename || path.isJavaFilename || path.isProtoFilename || path.isTwirlTemplate
+        path.isScalaFilename || path.isJavaFilename || path.isProtoFilename ||
+        path.isTwirlTemplate || path.isKotlinFilename
       ) {
         compilers()
           .definition(params, token)
