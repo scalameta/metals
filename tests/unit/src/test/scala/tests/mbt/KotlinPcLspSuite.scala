@@ -187,6 +187,15 @@ class KotlinPcLspSuite
            |""".stripMargin,
       )
       _ = compileLib(classes, "String", "\"1\"")
+      // A failed compile of `app` makes its Scala outline state skip the
+      // restart; the Kotlin compiler must restart anyway.
+      _ = server.server.compilers.didCompile(
+        new CompileReport(
+          new BuildTargetIdentifier(MbtBuild.namespaceTargetId("app")),
+          1,
+          0,
+        )
+      )
       _ = server.server.compilers.didCompile(
         new CompileReport(
           new BuildTargetIdentifier(MbtBuild.namespaceTargetId("lib")),
