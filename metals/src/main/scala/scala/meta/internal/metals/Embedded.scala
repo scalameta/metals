@@ -162,7 +162,7 @@ final class Embedded(
     serviceLoader(
       classOf[PresentationCompiler],
       "scala.meta.internal.kpc.KotlinPresentationCompiler",
-      kotlin.classLoader,
+      KotlinLoader.classLoader,
     )
 
   private val kotlinPrefetch = new AtomicReference[Future[Unit]]()
@@ -174,12 +174,14 @@ final class Embedded(
   def prefetchKotlinPresentationCompiler()(implicit
       ec: ExecutionContext
   ): Unit = {
-    val started = Promise[Unit]()
-    if (kotlinPrefetch.compareAndSet(null, started.future)) {
-      started.completeWith(Future(kotlin.classLoader).ignoreValue)
-      started.future.failed.foreach(e =>
-        scribe.warn(s"Could not download Kotlin support: $e")
-      )
+    if (kotlinPrefetch.get() == null) {
+      val started = Promise[Unit]()
+      if (kotlinPrefetch.compareAndSet(null, started.future)) {
+        started.completeWith(Future(KotlinLoader.classLoader).ignoreValue)
+        started.future.failed.foreach(e =>
+          scribe.warn(s"Could not download Kotlin support: $e")
+        )
+      }
     }
   }
 
@@ -188,7 +190,7 @@ final class Embedded(
   // A lazy val locks its owner while it initializes. In its own object, the
   // download locks only this object, and the other lazy vals of Embedded
   // stay available.
-  private object kotlin {
+  private object KotlinLoader {
     lazy val classLoader: URLClassLoader = {
       val jars =
         Option(System.getProperty("metals.kotlin-pc-classpath")) match {

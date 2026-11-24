@@ -655,14 +655,12 @@ class Compilers(
       for {
         target <- buildTargets.allInverseDependencies(report.getTarget)
         if target != report.getTarget
-        if outlineFilesProvider.shouldRestartPc(target, InverseDependency)
-        key <- List(
-          PresentationCompilerKey.ScalaBuildTarget(target),
-          PresentationCompilerKey.KotlinBuildTarget(target),
-        )
-        compiler <- cache.get(key).map(_.await)
       } {
-        compiler.restart()
+        if (outlineFilesProvider.shouldRestartPc(target, InverseDependency))
+          buildTargetPCFromCache(target).foreach(_.restart())
+        cache
+          .get(PresentationCompilerKey.KotlinBuildTarget(target))
+          .foreach(_.await.restart())
       }
     }
   }
