@@ -2316,8 +2316,10 @@ class Compilers(
       useFallbackCompiler: Boolean,
       shouldPruneSemanticdb: Boolean = false,
   ): Future[s.TextDocuments] = {
+    // The Kotlin presentation compiler returns empty SemanticDB documents.
     def getCompiler(path: AbsolutePath): Option[PresentationCompiler] =
-      if (useFallbackCompiler && path.isScalaOrJava)
+      if (path.isKotlinFilename) None
+      else if (useFallbackCompiler && path.isScalaOrJava)
         Some(fallbackCompilerForTarget(path))
       else
         loadCompiler(path)
