@@ -5,6 +5,8 @@ import java.nio.file.Path
 import javax.tools.ToolProvider
 
 import scala.meta.internal.jdk.CollectionConverters.*
+import scala.meta.internal.metals.Compilers
+import scala.meta.internal.metals.config.ReferenceProviderConfig
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.mbt.MbtBuild
@@ -212,5 +214,44 @@ class KotlinPcLspSuite
            |""".stripMargin,
       )
     } yield ()
+  }
+
+  test("references-skip-kotlin-files") {
+    cleanWorkspace()
+    val greeter = "app/src/main/java/a/Greeter.java"
+    val use = "app/src/main/kotlin/a/Use.kt"
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{ "namespaces": { "app": { "sources": ["**"] } } }
+            |/$greeter
+            |package a;
+            |public class Greeter {
+            |  public static String greet() { return "hi"; }
+            |}
+            |/$use
+            |package a
+            |
+            |fun use() = Greeter.greet()
+            |""".stripMargin
+      )
+      _ <- server.didChangeConfiguration(
+        userConfig
+          .copy(referenceProvider = ReferenceProviderConfig.MBT)
+          .toString
+      )
+      _ <- server.didOpen(greeter)
+      locations <- server.referencesSubquery(greeter, "gr@@eet()")
+    } yield {
+      assert(
+        locations.exists(_.getUri.endsWith("Greeter.java")),
+        clue(locations),
+      )
+      val kotlinCompilers = server.server.compilers.jcache.keySet.asScala
+        .collect {
+          case k: Compilers.PresentationCompilerKey.KotlinBuildTarget => k
+        }
+      assertEquals(kotlinCompilers.toList, Nil)
+    }
   }
 }
