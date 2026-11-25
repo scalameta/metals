@@ -14,6 +14,7 @@ import scala.meta.internal.metals.mbt.MbtBuildServer
 
 import ch.epfl.scala.bsp4j.BuildTargetIdentifier
 import ch.epfl.scala.bsp4j.CompileReport
+import coursierapi.Dependency
 import org.eclipse.lsp4j as l
 import tests.BuildInfo
 
@@ -252,6 +253,60 @@ class KotlinPcLspSuite
           case k: Compilers.PresentationCompilerKey.KotlinBuildTarget => k
         }
       assertEquals(kotlinCompilers.toList, Nil)
+    }
+  }
+
+  test("definition-into-library-sources") {
+    cleanWorkspace()
+    val stdlib = tests.Library.fetchSources(
+      "kotlin-stdlib",
+      List(Dependency.of("org.jetbrains.kotlin", "kotlin-stdlib", "2.3.0")),
+    )
+    val jar = stdlib.classpath.entries.head
+    val sources = stdlib.sources.entries.head
+    val use = "app/src/main/kotlin/a/Use.kt"
+    val useText =
+      """|package a
+         |
+         |fun use() {
+         |  println("x".uppercase())
+         |  val xs = listOf(1)
+         |  val r = Regex("a")
+         |}
+         |""".stripMargin
+    def definition(query: String) =
+      server
+        .definitionSubstringQuery(use, query)
+        .map(
+          _.map(l => l.getUri.split("/").takeRight(2).mkString("/"))
+        )
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{
+            |  "dependencyModules": [ {
+            |    "id": "org.jetbrains.kotlin:kotlin-stdlib:2.3.0",
+            |    "jar": "${jar.toURI}",
+            |    "sources": "${sources.toURI}"
+            |  } ],
+            |  "namespaces": { "app": {
+            |    "sources": ["app/**"],
+            |    "dependencyModules": ["org.jetbrains.kotlin:kotlin-stdlib:2.3.0"]
+            |  } }
+            |}
+            |/$use
+            |$useText""".stripMargin
+      )
+      _ <- server.didOpen(use)
+      println <- definition("printl@@n(")
+      uppercase <- definition("upperca@@se()")
+      listOf <- definition("listO@@f(")
+      regex <- definition("Rege@@x(")
+    } yield {
+      assertEquals(println, List("io/Console.kt"))
+      assertEquals(uppercase, List("text/StringsJVM.kt"))
+      assertEquals(listOf, List("collections/CollectionsJVM.kt"))
+      assertEquals(regex, List("regex/Regex.kt"))
     }
   }
 }
