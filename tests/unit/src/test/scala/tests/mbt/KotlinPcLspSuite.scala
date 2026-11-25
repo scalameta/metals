@@ -29,6 +29,11 @@ class KotlinPcLspSuite
     super.beforeAll()
   }
 
+  override def afterAll(): Unit = {
+    super.afterAll()
+    System.clearProperty("metals.kotlin-pc-classpath")
+  }
+
   override def beforeEach(context: BeforeEach): Unit = {
     super.beforeEach(context)
     client.showMessageRequestHandler = { params =>
