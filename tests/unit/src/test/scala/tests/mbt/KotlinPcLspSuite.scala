@@ -373,6 +373,32 @@ class KotlinPcLspSuite
     unsavedJavaRename(openKotlinFirst = true)
   }
 
+  test("unsaved-java-text-at-open-reaches-kotlin-compiler") {
+    cleanWorkspace()
+    val use = "app/src/main/kotlin/a/Use.kt"
+    for {
+      _ <- initialize(javaAndKotlinCallers)
+      _ <- server.didOpen(use)
+      // A request loads the Kotlin compiler.
+      _ <- definitionLines(use, "gr@@eet()")
+      // The editor opens Greeter.java with text that is not on disk.
+      path = server.toPath(greeter)
+      text = path.readText.replace("greet()", "hello()")
+      _ <- server.fullServer
+        .didOpen(
+          new l.DidOpenTextDocumentParams(
+            new l.TextDocumentItem(path.toURI.toString, "java", 1, text)
+          )
+        )
+        .asScala
+      _ <- server.didChange(use)(_.replace("greet()", "hello()"))
+      hello <- definitionLines(use, "hel@@lo()")
+    } yield assertEquals(
+      hello,
+      List("Greeter.java: public static String hello() { return \"hi\"; }"),
+    )
+  }
+
   test("unsaved-java-edit-reaches-new-kotlin-compiler") {
     unsavedJavaRename(openKotlinFirst = false)
   }
