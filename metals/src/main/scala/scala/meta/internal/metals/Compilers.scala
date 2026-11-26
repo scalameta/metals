@@ -17,7 +17,6 @@ import scala.concurrent.duration.FiniteDuration
 import scala.meta as m
 import scala.util.Failure
 import scala.util.Success
-import scala.util.Try
 import scala.util.control.NonFatal
 
 import scala.meta.infra.Event
@@ -393,7 +392,10 @@ class Compilers(
     )
   }
 
-  def load(paths: Seq[AbsolutePath]): Future[Unit] =
+  def load(paths: Seq[AbsolutePath]): Future[Unit] = {
+    // An opened file can have unsaved text, for example a restored editor.
+    for (path <- paths; pc <- kotlinCompilersThatSee(path))
+      pc.didChange(kotlinBufferParams(path))
     if (Testing.isEnabled) Future.successful(())
     else {
       Future {
@@ -416,6 +418,7 @@ class Compilers(
         }
       }
     }
+  }
 
   def didClose(path: AbsolutePath): Unit = {
     inFlightDidChange.remove(path).foreach(_.cancel())
@@ -434,11 +437,13 @@ class Compilers(
     if (!path.isJavaFilename && !path.isKotlinFilename) Nil
     else
       for {
-        source <- buildTargets.inverseSources(path).toList
-        target <- buildTargets.allInverseDependencies(source).toList
+        target <- buildTargets
+          .inverseSourcesAll(path)
+          .flatMap(buildTargets.allInverseDependencies)
+          .distinct
         compiler <- cache.get(PresentationCompilerKey.KotlinBuildTarget(target))
-        // A failed download fails `await`; the next Kotlin request retries.
-        pc <- Try(compiler.await).toOption
+        // A compiler that is still loading reads the buffers when it starts.
+        pc <- compiler.loadedCompiler
       } yield pc
 
   private def kotlinBufferParams(path: AbsolutePath) =
@@ -1946,16 +1951,7 @@ class Compilers(
           workDoneProgress.trackBlocking(
             s"${config.icons().sync}Loading Kotlin presentation compiler"
           ) {
-            val compiler =
-              new KotlinLazyCompiler(targetId, search, completionItemPriority())
-            // The session reads open files from their buffers.
-            val sources =
-              buildTargets.buildTargetTransitiveSources(targetId).toSet
-            for {
-              path <- buffers.open
-              if (path.isJavaFilename || path.isKotlinFilename) && sources(path)
-            } compiler.await.didChange(kotlinBufferParams(path))
-            compiler
+            new KotlinLazyCompiler(targetId, search, completionItemPriority())
           }
         },
       )
