@@ -691,7 +691,9 @@ class Compilers(
           buildTargetPCFromCache(target).foreach(_.restart())
         cache
           .get(PresentationCompilerKey.KotlinBuildTarget(target))
-          .foreach(_.await.restart())
+          // A compiler that is still loading reads the new class files.
+          .flatMap(_.loadedCompiler)
+          .foreach(_.restart())
       }
     }
   }
