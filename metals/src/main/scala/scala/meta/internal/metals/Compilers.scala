@@ -18,6 +18,7 @@ import scala.concurrent.duration.FiniteDuration
 import scala.meta as m
 import scala.util.Failure
 import scala.util.Success
+import scala.util.Try
 import scala.util.control.NonFatal
 
 import scala.meta.infra.Event
@@ -418,7 +419,32 @@ class Compilers(
   def didClose(path: AbsolutePath): Unit = {
     inFlightDidChange.remove(path).foreach(_.cancel())
     loadCompiler(path).foreach(_.didClose(path.toNIO.toUri()))
+    kotlinCompilersThatSee(path).foreach(_.didClose(path.toNIO.toUri()))
   }
+
+  /**
+   * The loaded Kotlin compilers of the targets that see `path`, also in its
+   * own target. A Kotlin session reads the Java and Kotlin sources of these
+   * targets, and an open file must come from its buffer.
+   */
+  private def kotlinCompilersThatSee(
+      path: AbsolutePath
+  ): List[PresentationCompiler] =
+    if (!path.isJavaFilename && !path.isKotlinFilename) Nil
+    else
+      for {
+        source <- buildTargets.inverseSources(path).toList
+        target <- buildTargets.allInverseDependencies(source).toList
+        compiler <- cache.get(PresentationCompilerKey.KotlinBuildTarget(target))
+        // A failed download fails `await`; the next Kotlin request retries.
+        pc <- Try(compiler.await).toOption
+      } yield pc
+
+  private def kotlinBufferParams(path: AbsolutePath) =
+    CompilerVirtualFileParams(
+      path.toNIO.toUri,
+      path.toInputFromBuffers(buffers).text,
+    )
 
   def didFocus(path: AbsolutePath): Future[Option[List[Diagnostic]]] = {
     val maybeDiagnostics =
@@ -614,6 +640,7 @@ class Compilers(
   }
 
   def didChange(path: AbsolutePath): Future[Unit] = {
+    kotlinCompilersThatSee(path).foreach(_.didChange(kotlinBufferParams(path)))
     if (userConfig().presentationCompilerDiagnostics)
       // Batch/debounce these requests since they can arrive in bursts
       fileDidChange(Seq(path))
@@ -1918,7 +1945,16 @@ class Compilers(
           workDoneProgress.trackBlocking(
             s"${config.icons().sync}Loading Kotlin presentation compiler"
           ) {
-            new KotlinLazyCompiler(targetId, search, completionItemPriority())
+            val compiler =
+              new KotlinLazyCompiler(targetId, search, completionItemPriority())
+            // The session reads open files from their buffers.
+            val sources =
+              buildTargets.buildTargetTransitiveSources(targetId).toSet
+            for {
+              path <- buffers.open
+              if (path.isJavaFilename || path.isKotlinFilename) && sources(path)
+            } compiler.await.didChange(kotlinBufferParams(path))
+            compiler
           }
         },
       )
