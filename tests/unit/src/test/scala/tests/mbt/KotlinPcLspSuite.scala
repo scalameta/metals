@@ -345,6 +345,38 @@ class KotlinPcLspSuite
     )
   }
 
+  // `Greeter.greet` is renamed in the Java buffer and never saved.
+  private def unsavedJavaRename(openKotlinFirst: Boolean) = {
+    cleanWorkspace()
+    val use = "app/src/main/kotlin/a/Use.kt"
+    def renameInJava() =
+      server.didOpen(greeter).flatMap { _ =>
+        server.didChange(greeter)(_.replace("greet()", "hello()"))
+      }
+    for {
+      _ <- initialize(javaAndKotlinCallers)
+      // A request loads the Kotlin compiler.
+      _ <-
+        if (openKotlinFirst)
+          server.didOpen(use).flatMap(_ => definitionLines(use, "gr@@eet()"))
+        else renameInJava()
+      _ <- if (openKotlinFirst) renameInJava() else server.didOpen(use)
+      _ <- server.didChange(use)(_.replace("greet()", "hello()"))
+      hello <- definitionLines(use, "hel@@lo()")
+    } yield assertEquals(
+      hello,
+      List("Greeter.java: public static String hello() { return \"hi\"; }"),
+    )
+  }
+
+  test("unsaved-java-edit-reaches-loaded-kotlin-compiler") {
+    unsavedJavaRename(openKotlinFirst = true)
+  }
+
+  test("unsaved-java-edit-reaches-new-kotlin-compiler") {
+    unsavedJavaRename(openKotlinFirst = false)
+  }
+
   for (strategy <- List("classpath", "sources"))
     test(s"definition-into-library-sources-$strategy") {
       definitionIntoLibrarySources(strategy)
