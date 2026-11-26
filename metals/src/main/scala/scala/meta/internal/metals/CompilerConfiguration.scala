@@ -507,8 +507,8 @@ class CompilerConfiguration(
     protected def newCompiler(
         classpath: Seq[Path],
         srcFiles: Supplier[ju.List[Path]] = () => Nil.asJava,
-    ): PresentationCompiler =
-      configure(
+    ): PresentationCompiler = {
+      val pc = configure(
         embedded.kotlinPresentationCompiler(),
         search,
         completionItemPriority,
@@ -518,6 +518,20 @@ class CompilerConfiguration(
         Nil.asJava,
         srcFiles,
       )
+      // The session reads open files from their buffers.
+      val sources =
+        buildTargets.buildTargetTransitiveSources(buildTargetId).toSet
+      for {
+        path <- buffers.open
+        if (path.isJavaFilename || path.isKotlinFilename) && sources(path)
+      } pc.didChange(
+        CompilerVirtualFileParams(
+          path.toNIO.toUri,
+          path.toInputFromBuffers(buffers).text,
+        )
+      )
+      pc
+    }
 
     protected def fallback: PresentationCompiler = newCompiler(Nil)
   }
