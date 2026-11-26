@@ -4,8 +4,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import javax.tools.ToolProvider
 
-import scala.meta.internal.jdk.CollectionConverters.*
 import scala.meta.internal.metals.Compilers
+import scala.meta.internal.metals.InitializationOptions
+import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.config.ReferenceProviderConfig
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
@@ -34,7 +35,10 @@ class KotlinPcLspSuite
     System.clearProperty("metals.kotlin-pc-classpath")
   }
 
+  // The server reads the initialization options in `super.beforeEach`.
   override def beforeEach(context: BeforeEach): Unit = {
+    definitionIndexStrategy =
+      if (context.test.name.endsWith("-sources")) "sources" else "classpath"
     super.beforeEach(context)
     client.showMessageRequestHandler = { params =>
       if (params.getMessage.contains("needs to be re-imported"))
@@ -47,6 +51,29 @@ class KotlinPcLspSuite
     workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT,
     preferredBuildServer = Some(MbtBuildServer.name),
   )
+
+  private var definitionIndexStrategy = "classpath"
+  override protected def initializationOptions: Option[InitializationOptions] =
+    Some(
+      tests.TestingServer.TestDefault.copy(
+        definitionIndexStrategy = Some(definitionIndexStrategy)
+      )
+    )
+
+  /** The file name and the declaration line of each definition location. */
+  private def definitionLines(file: String, query: String) =
+    server.definitionSubstringQuery(file, query).map { locations =>
+      locations.map { l =>
+        val path = l.getUri.toAbsolutePath
+        val line = path
+          .toInputFromBuffers(server.buffers)
+          .text
+          .linesIterator
+          .drop(l.getRange.getStart.getLine)
+          .next()
+        s"${path.filename}: ${line.trim}"
+      }
+    }
 
   private val model = "app/src/main/kotlin/a/Model.kt"
   private val main = "app/src/main/kotlin/a/Main.kt"
@@ -101,6 +128,40 @@ class KotlinPcLspSuite
         List("substringBefore", "substringBeforeLast"),
       )
     } yield ()
+  }
+
+  test("diagnostics-on-change") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{ "namespaces": { "app": { "sources": ["**"] } } }
+            |/$model
+            |package a
+            |
+            |data class User(val name: String)
+            |
+            |fun greet(u: User): String = "Hi " + u.name
+            |/$main
+            |$mainText""".stripMargin
+      )
+      _ <- server.didChangeConfiguration(
+        userConfig.copy(presentationCompilerDiagnostics = true).toString
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didChange(main)(_.replace("User(\"Ann\")", "42"))
+      broken = client.pathDiagnostics(main)
+      _ <- server.didChange(main)(_.replace("42", "User(\"Ann\")"))
+    } yield {
+      assertNoDiff(
+        broken,
+        """|app/src/main/kotlin/a/Main.kt:4:19: error: Argument type mismatch: actual type is 'Int', but 'User' was expected.
+           |  val msg = greet(42)
+           |                  ^^
+           |""".stripMargin,
+      )
+      assertNoDiff(client.pathDiagnostics(main), "")
+    }
   }
 
   test("download-starts-at-indexing") {
@@ -222,25 +283,30 @@ class KotlinPcLspSuite
     } yield ()
   }
 
+  private val greeter = "app/src/main/java/a/Greeter.java"
+  private val javaAndKotlinCallers =
+    s"""|/.metals/mbt.json
+        |{ "namespaces": { "app": { "sources": ["**"] } } }
+        |/$greeter
+        |package a;
+        |public class Greeter {
+        |  public static String greet() { return "hi"; }
+        |}
+        |/app/src/main/java/a/Caller.java
+        |package a;
+        |class Caller {
+        |  String call() { return Greeter.greet(); }
+        |}
+        |/app/src/main/kotlin/a/Use.kt
+        |package a
+        |
+        |fun use() = Greeter.greet()
+        |""".stripMargin
+
   test("references-skip-kotlin-files") {
     cleanWorkspace()
-    val greeter = "app/src/main/java/a/Greeter.java"
-    val use = "app/src/main/kotlin/a/Use.kt"
     for {
-      _ <- initialize(
-        s"""|/.metals/mbt.json
-            |{ "namespaces": { "app": { "sources": ["**"] } } }
-            |/$greeter
-            |package a;
-            |public class Greeter {
-            |  public static String greet() { return "hi"; }
-            |}
-            |/$use
-            |package a
-            |
-            |fun use() = Greeter.greet()
-            |""".stripMargin
-      )
+      _ <- initialize(javaAndKotlinCallers)
       _ <- server.didChangeConfiguration(
         userConfig
           .copy(referenceProvider = ReferenceProviderConfig.MBT)
@@ -249,9 +315,14 @@ class KotlinPcLspSuite
       _ <- server.didOpen(greeter)
       locations <- server.referencesSubquery(greeter, "gr@@eet()")
     } yield {
-      assert(
-        locations.exists(_.getUri.endsWith("Greeter.java")),
-        clue(locations),
+      // Reference search reads Java and Scala files only.
+      assertEquals(
+        locations
+          .map(l =>
+            s"${l.getUri.toAbsolutePath.filename}:${l.getRange.getStart.getLine}"
+          )
+          .sorted,
+        List("Caller.java:2", "Greeter.java:2"),
       )
       val kotlinCompilers = server.server.compilers.jcache.keySet.asScala
         .collect {
@@ -261,7 +332,25 @@ class KotlinPcLspSuite
     }
   }
 
-  test("definition-into-library-sources") {
+  test("definition-into-java-source") {
+    cleanWorkspace()
+    val use = "app/src/main/kotlin/a/Use.kt"
+    for {
+      _ <- initialize(javaAndKotlinCallers)
+      _ <- server.didOpen(use)
+      greet <- definitionLines(use, "gr@@eet()")
+    } yield assertEquals(
+      greet,
+      List("Greeter.java: public static String greet() { return \"hi\"; }"),
+    )
+  }
+
+  for (strategy <- List("classpath", "sources"))
+    test(s"definition-into-library-sources-$strategy") {
+      definitionIntoLibrarySources(strategy)
+    }
+
+  private def definitionIntoLibrarySources(strategy: String) = {
     cleanWorkspace()
     val stdlib = tests.Library.fetchSources(
       "kotlin-stdlib",
@@ -279,12 +368,7 @@ class KotlinPcLspSuite
          |  val r = Regex("a")
          |}
          |""".stripMargin
-    def definition(query: String) =
-      server
-        .definitionSubstringQuery(use, query)
-        .map(
-          _.map(l => l.getUri.split("/").takeRight(2).mkString("/"))
-        )
+    def definition(query: String) = definitionLines(use, query)
     for {
       _ <- initialize(
         s"""|/.metals/mbt.json
@@ -302,16 +386,33 @@ class KotlinPcLspSuite
             |/$use
             |$useText""".stripMargin
       )
+      _ = assertEquals(
+        server.server.clientConfig.definitionIndexStrategy().value,
+        strategy,
+      )
       _ <- server.didOpen(use)
       println <- definition("printl@@n(")
       uppercase <- definition("upperca@@se()")
       listOf <- definition("listO@@f(")
       regex <- definition("Rege@@x(")
     } yield {
-      assertEquals(println, List("io/Console.kt"))
-      assertEquals(uppercase, List("text/StringsJVM.kt"))
-      assertEquals(listOf, List("collections/CollectionsJVM.kt"))
-      assertEquals(regex, List("regex/Regex.kt"))
+      assertEquals(
+        println,
+        List("Console.kt: public actual inline fun println(message: Any?) {"),
+      )
+      assertEquals(
+        uppercase,
+        List(
+          "StringsJVM.kt: public actual inline fun String.uppercase(): String = (this as java.lang.String).toUpperCase(Locale.ROOT)"
+        ),
+      )
+      assertEquals(
+        listOf,
+        List(
+          "CollectionsJVM.kt: public actual fun <T> listOf(element: T): List<T> = java.util.Collections.singletonList(element)"
+        ),
+      )
+      assertEquals(regex, List("Regex.kt: public actual class Regex"))
     }
   }
 }
