@@ -60,12 +60,21 @@ object SQLTokenizer {
     Set("=", "<", ">", "<=", ">=", "<>", "!=", "+", "-", "*", "/", "%", "->>",
       "::", "$", "@@", "@>", "<@", "@?", "^", "<<", ">>", "&", "~", "|", "||")
 
+  /**
+   * The tokens of one part of an interpolated query.
+   *
+   * @param lastToken
+   *   the last token of the previous part, so that a token it left open
+   *   continues in this part
+   * @param isStart
+   *   whether this is the first part of the interpolation, where a leading `|`
+   *   is a `stripMargin` margin
+   */
   def tokenize(
       text: String,
       lastToken: Option[SQLToken] = None,
+      isStart: Boolean = false,
   ): List[SQLToken] = {
-    val isStart = lastToken.isEmpty
-
     @scala.annotation.tailrec
     def loop(
         tokenBufferAndChars: (ListBuffer[SQLToken], List[Char])

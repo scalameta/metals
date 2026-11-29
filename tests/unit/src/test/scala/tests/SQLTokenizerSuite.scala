@@ -225,7 +225,8 @@ class SQLTokenizerSuite extends BaseSuite {
   }
 
   test("strip-margin-margin-is-not-an-operator") {
-    val obtained = SQLTokenizer.tokenize("|SELECT 1\n    |  | 2")
+    val obtained =
+      SQLTokenizer.tokenize("|SELECT 1\n    |  | 2", isStart = true)
 
     val expected = List[SQLToken](
       Other("|"),
@@ -244,8 +245,7 @@ class SQLTokenizerSuite extends BaseSuite {
   }
 
   test("margin-is-only-at-the-start-of-the-interpolation") {
-    val obtained =
-      SQLTokenizer.tokenize("| 2", Some(Identifier("a")))
+    val obtained = SQLTokenizer.tokenize("| 2")
 
     val expected = List[SQLToken](
       Operator("|"),

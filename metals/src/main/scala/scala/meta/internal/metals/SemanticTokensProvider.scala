@@ -145,7 +145,8 @@ object SemanticTokensProvider {
   private sealed trait Interpolator
   private object Interpolator {
     case object NonSQL extends Interpolator
-    case class SQL(lastToken: Option[SQLToken] = None) extends Interpolator
+    case class SQL(lastToken: Option[SQLToken] = None, isStart: Boolean = true)
+        extends Interpolator
   }
 
   private def handleTokenWithSQLSupport(
@@ -165,10 +166,10 @@ object SemanticTokensProvider {
         )
       case (
             tk: Token.Interpolation.Part,
-            Interpolator.SQL(lastSQLToken) :: interpolationStackTail,
+            Interpolator.SQL(lastSQLToken, isStart) :: interpolationStackTail,
           ) =>
         val buffer = ListBuffer.empty[Integer]
-        val sqlTokens = SQLTokenizer.tokenize(tk.text, lastSQLToken)
+        val sqlTokens = SQLTokenizer.tokenize(tk.text, lastSQLToken, isStart)
 
         val (delta0, lastToken0) =
           sqlTokens.foldLeft((delta, Option.empty[SQLToken])) {
@@ -179,7 +180,10 @@ object SemanticTokensProvider {
           }
         (
           (buffer.toList, nodesIterator, delta0),
-          Interpolator.SQL(lastToken0) :: interpolationStackTail,
+          Interpolator.SQL(
+            lastToken0,
+            isStart = false,
+          ) :: interpolationStackTail,
         )
       case (Token.Interpolation.End(), _ :: interpolationStackTail) =>
         (
