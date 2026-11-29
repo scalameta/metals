@@ -194,6 +194,22 @@ class SQLTokenizerSuite extends BaseSuite {
     assertEquals(obtained, expected)
   }
 
+  test("doubled-quotes-stay-in-the-token") {
+    val obtained = SQLTokenizer.tokenize("E'a''b\\'c' AS value \"a\"\"b\"")
+
+    val expected = List[SQLToken](
+      Literal("E'a''b\\'c'", isClosed = true, isEscaped = true),
+      Whitespace(" "),
+      Keyword("AS"),
+      Whitespace(" "),
+      Identifier("value"),
+      Whitespace(" "),
+      QuotedIdentifier("\"a\"\"b\"", isClosed = true, quote = '"'),
+    )
+
+    assertEquals(obtained, expected)
+  }
+
   test("escape-literal-continues-after-a-splice") {
     val lastToken = Literal("E'it", isClosed = false, isEscaped = true)
 

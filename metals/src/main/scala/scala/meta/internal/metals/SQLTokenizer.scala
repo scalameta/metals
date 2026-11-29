@@ -215,10 +215,11 @@ object SQLTokenizer {
   }
 
   /**
-   * Reads up to and including the closing `quote`, where with `isEscaped` a
-   * backslash escapes the next character. Returns the text read, whether the
-   * quote closed it, and the rest of the part. If the part ends before the
-   * quote, `tokenize` continues the token in the next part.
+   * Reads up to and including the closing `quote`. A doubled `quote` is part
+   * of the text, and with `isEscaped` a backslash escapes the next character.
+   * Returns the text read, whether the quote closed it, and the rest of the
+   * part. If the part ends before the quote, `tokenize` continues the token in
+   * the next part.
    */
   private def readQuoted(
       chars: List[Char],
@@ -232,6 +233,9 @@ object SQLTokenizer {
       chars match {
         case '\\' :: ch :: tail if isEscaped =>
           tokenBuilder.addOne('\\').addOne(ch)
+          loop(tail)
+        case `quote` :: `quote` :: tail =>
+          tokenBuilder.addOne(quote).addOne(quote)
           loop(tail)
         case `quote` :: tail =>
           tokenBuilder.addOne(quote)
