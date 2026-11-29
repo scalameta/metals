@@ -35,4 +35,6 @@ object CompletionItemData {
   val OverrideKind: java.lang.Integer = 1
   // This is a completion implementing all abstract members
   val ImplementAllKind: java.lang.Integer = 2
+  // This item comes from the Java presentation compiler
+  val JavaKind: java.lang.Integer = 3
 }
