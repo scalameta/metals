@@ -317,6 +317,10 @@ case class JavaPresentationCompiler(
             .textEdits()
             .asJava
         }
+      case CodeActionId.InsertInferredType =>
+        request(params, util.Collections.emptyList[TextEdit]()) { pc =>
+          new JavaReplaceVarProvider(pc, params).textEdits().asJava
+        }
       case CodeActionId.InlineValue =>
         val default: Either[String, util.List[TextEdit]] =
           Right(util.Collections.emptyList[TextEdit]())
@@ -337,7 +341,11 @@ case class JavaPresentationCompiler(
     }
 
   override def supportedCodeActions(): util.List[String] = {
-    List(CodeActionId.ChangeVariableType, CodeActionId.InlineValue).asJava
+    List(
+      CodeActionId.ChangeVariableType,
+      CodeActionId.InlineValue,
+      CodeActionId.InsertInferredType
+    ).asJava
   }
 
   override def didClose(uri: URI): Unit = ()
