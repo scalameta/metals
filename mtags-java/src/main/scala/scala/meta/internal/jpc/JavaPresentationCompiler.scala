@@ -321,6 +321,10 @@ case class JavaPresentationCompiler(
         request(params, util.Collections.emptyList[TextEdit]()) { pc =>
           new JavaReplaceVarProvider(pc, params).textEdits().asJava
         }
+      case CodeActionId.ReplaceTypeWithVar =>
+        request(params, util.Collections.emptyList[TextEdit]()) { pc =>
+          new JavaReplaceTypeWithVarProvider(pc, params).textEdits().asJava
+        }
       case CodeActionId.InlineValue =>
         val default: Either[String, util.List[TextEdit]] =
           Right(util.Collections.emptyList[TextEdit]())
@@ -344,7 +348,8 @@ case class JavaPresentationCompiler(
     List(
       CodeActionId.ChangeVariableType,
       CodeActionId.InlineValue,
-      CodeActionId.InsertInferredType
+      CodeActionId.InsertInferredType,
+      CodeActionId.ReplaceTypeWithVar
     ).asJava
   }
 
