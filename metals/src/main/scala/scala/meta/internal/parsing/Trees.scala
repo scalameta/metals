@@ -239,6 +239,7 @@ final class Trees(
               () => tokens,
             ) match {
               case Parsed.Success(tree) =>
+                tokenized.remove(path)
                 Parsed.Success(tree)
               case _ =>
                 tokens.foreach(tokens => tokenized(path) = tokens)

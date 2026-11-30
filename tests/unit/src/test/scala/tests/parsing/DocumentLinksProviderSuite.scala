@@ -3,14 +3,18 @@ package tests.parsing
 import java.nio.file.Paths
 
 import scala.meta.internal.metals.Buffers
+import scala.meta.internal.metals.BuildInfo as V
+import scala.meta.internal.metals.EmptyReportContext
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.parsing.DocumentLinksProvider
+import scala.meta.internal.parsing.Trees
 import scala.meta.io.AbsolutePath
 
 import com.google.gson.JsonObject
 import org.eclipse.lsp4j
 import org.eclipse.lsp4j.DocumentLink
 import tests.BaseSuite
+import tests.TreeUtils
 
 class DocumentLinksProviderSuite extends BaseSuite {
   import DocumentLinksProviderSuite.*
@@ -33,7 +37,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class Baz {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val obtained = provider.getLinks(path)
     val expected = List(
       documentLink(3, 44, 63, "https://example.com", "https://example.com"),
@@ -52,7 +56,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
     val path = workspace.resolve("Foo.scala")
     val url = "http://example.com/api/%2Z"
     buffers.put(path, url)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -64,7 +68,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
     val buffers = new Buffers()
     val path = workspace.resolve("Foo.scala")
     buffers.put(path, "// See https://metals.scalameta.org.")
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -77,7 +81,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
     val buffers = new Buffers()
     val path = workspace.resolve("Foo.scala")
     buffers.put(path, "(see http://link.com)")
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -91,7 +95,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
     val path = workspace.resolve("Foo.scala")
     val url = "https://en.wikipedia.org/wiki/Foo_(disambiguation)"
     buffers.put(path, s"// See $url")
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -108,7 +112,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -130,7 +134,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -149,7 +153,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -168,7 +172,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(obtained = links.length, expected = 1)
@@ -186,7 +190,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(obtained = links.length, expected = 1)
@@ -203,7 +207,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -223,7 +227,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -245,7 +249,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -264,7 +268,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -282,7 +286,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -299,7 +303,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 1)
@@ -316,7 +320,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App {}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.length, 2)
@@ -337,7 +341,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(
@@ -352,7 +356,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
     )
   }
 
-  test("scala-wiki-link-only-in-scaladoc") {
+  test("scala-wiki-link-in-any-comment") {
     val buffers = new Buffers()
     val path = workspace.resolve("App.scala")
     val content =
@@ -364,10 +368,42 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |}
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
-    assertEquals(links.map(_.getTooltip), List("a.Scaladoc"))
+    assertEquals(
+      links.map(_.getTooltip),
+      List("a.LineComment", "a.BlockComment", "a.Scaladoc"),
+    )
+  }
+
+  test("scala-wiki-link-after-fallback-dialect-parse") {
+    val buffers = new Buffers()
+    val path = workspace.resolve("A.scala")
+    val trees =
+      new Trees(buffers, TreeUtils.getScalaVersionSelector(Some(V.scala3)))(
+        EmptyReportContext
+      )
+    val provider = new DocumentLinksProvider(buffers, trees, None)
+    buffers.put(
+      path,
+      """|import language.experimental.captureChecking
+         |/** See [[a.Old]] */
+         |class A {
+         |""".stripMargin,
+    )
+    trees.didChange(path)
+    buffers.put(
+      path,
+      """|import language.experimental.captureChecking
+         |/** See [[a.New]] */
+         |class A { def f(x: A^): Unit = () }
+         |""".stripMargin,
+    )
+    trees.didChange(path)
+    val links = provider.getLinks(path).asScala.toList
+
+    assertEquals(links.map(_.getTooltip), List("a.New"))
   }
 
   test("scala-wiki-link-url-left-to-url-link") {
@@ -378,7 +414,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(
@@ -396,7 +432,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.map(_.getTooltip), List("a.B"))
@@ -411,7 +447,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(
@@ -429,7 +465,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.map(_.getTooltip), List("a.B", "a.C"))
@@ -448,14 +484,14 @@ class DocumentLinksProviderSuite extends BaseSuite {
          |class App
          |""".stripMargin
     buffers.put(path, content)
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
     val links = provider.getLinks(path).asScala.toList
 
     assertEquals(links.map(_.getTooltip), List("a.B", "a.D", "a.C"))
   }
 
   test("resolve-link-with-non-file-uri") {
-    val provider = new DocumentLinksProvider(new Buffers(), None)
+    val provider = newProvider(new Buffers())
     val data = new JsonObject()
     data.addProperty("uri", "untitled:Untitled-1")
     val link = new DocumentLink(range(0, 0, 3))
@@ -466,7 +502,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
 
   test("resolve-url-link-unchanged") {
     val buffers = new Buffers()
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
 
     val link = documentLink(0, 0, 20, "https://example.com", "Example")
     val resolved = provider.resolve(link)
@@ -476,7 +512,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
 
   test("resolve-javadoc-link-without-definition-provider") {
     val buffers = new Buffers()
-    val provider = new DocumentLinksProvider(buffers, None)
+    val provider = newProvider(buffers)
 
     val data = new JsonObject()
     data.addProperty("symbol", "java.util.List#add")
@@ -501,6 +537,13 @@ class DocumentLinksProviderSuite extends BaseSuite {
 }
 
 object DocumentLinksProviderSuite {
+
+  def newProvider(buffers: Buffers): DocumentLinksProvider = {
+    val trees = new Trees(buffers, TreeUtils.getScalaVersionSelector(None))(
+      EmptyReportContext
+    )
+    new DocumentLinksProvider(buffers, trees, None)
+  }
 
   def documentLink(
       line: Int,

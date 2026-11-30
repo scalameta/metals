@@ -315,6 +315,7 @@ abstract class MetalsLspService(
   protected lazy val documentLinksProvider =
     new DocumentLinksProvider(
       buffers,
+      trees,
       Some(definitionProvider),
     )
 

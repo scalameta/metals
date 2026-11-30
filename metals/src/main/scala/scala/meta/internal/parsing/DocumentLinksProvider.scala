@@ -25,10 +25,13 @@ import org.eclipse.lsp4j.TextDocumentPositionParams
  * links in source files.
  *
  * @param buffers the file buffers
+ * @param trees the parsed trees, whose cached tokens are scanned for Scaladoc
+ *              entity links
  * @param definitionProvider optional definition provider for resolving symbols
  */
 final class DocumentLinksProvider(
     buffers: Buffers,
+    trees: Trees,
     definitionProvider: Option[DefinitionProvider] = None,
 ) {
 
@@ -57,25 +60,18 @@ final class DocumentLinksProvider(
             linksForLine(line, lineNo, fileUri, isJava)
         }.toSeq
         val scaladocLinks =
-          if (filePath.isScalaFilename) scaladocLinksIn(content, fileUri)
+          if (filePath.isScalaFilename) scaladocLinksIn(filePath, fileUri)
           else Seq.empty
         (lineLinks ++ scaladocLinks).asJava
       }
 
   private def scaladocLinksIn(
-      content: String,
+      path: AbsolutePath,
       fileUri: String,
   ): Seq[DocumentLink] =
     for {
-      tokens <- content
-        .safeTokenize(Trees.defaultTokenizerDialect)
-        .toOption
-        .toSeq
-      comment <- tokens.collect {
-        case comment: Comment
-            if comment.text.startsWith("/**") && comment.text.endsWith("*/") =>
-          comment
-      }
+      tokens <- trees.tokenized(path).toSeq
+      comment <- tokens.collect { case comment: Comment => comment }
       link <- WikiLink.links(comment.text)
       if isSymbolLink(link, comment.text)
     } yield {
@@ -278,11 +274,9 @@ final class DocumentLinksProvider(
       path: AbsolutePath,
       uri: String,
   ): Boolean =
-    buffers.get(path).exists { content =>
-      scaladocLinksIn(content, uri).exists { current =>
-        current.getRange == link.getRange &&
-        dataString(current, "target") == dataString(link, "target")
-      }
+    scaladocLinksIn(path, uri).exists { current =>
+      current.getRange == link.getRange &&
+      dataString(current, "target") == dataString(link, "target")
     }
 
   private def locationTarget(location: Location): String =
