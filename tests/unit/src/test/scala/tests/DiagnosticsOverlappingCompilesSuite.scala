@@ -148,6 +148,15 @@ class DiagnosticsOverlappingCompilesSuite extends BaseSuite {
     assertEquals(lines(diagnostics, path), Seq(0, 1))
   }
 
+  test("next-request-after-lost-finish") {
+    val (diagnostics, path) = setup()
+    val send = publish(diagnostics, path, targetA) _
+    send(0, "first", true)
+    diagnostics.onCompileRequestFinished("first")
+    send(1, "second", false)
+    assertEquals(lines(diagnostics, path), Seq(0, 1))
+  }
+
   test("mill-next-compile") {
     val (diagnostics, path) = setup()
     val send = publish(diagnostics, path, targetA) _

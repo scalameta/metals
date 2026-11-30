@@ -119,7 +119,7 @@ final class Diagnostics(
   ): Unit = {
     val target = report.getTarget()
 
-    // Mill sets the origin id only on the compile report.
+    // Bloop and Mill set the origin id only on the compile report.
     for {
       finishedId <- Option(originId).orElse(Option(report.getOriginId()))
       (path, origin) <- lastResetOrigin
@@ -164,6 +164,13 @@ final class Diagnostics(
     val status = CompilationStatus(statusCode, report.getErrors())
     compilationStatus.update(target, status)
   }
+
+  // Covers compiles whose build/taskFinish was dropped or never sent.
+  def onCompileRequestFinished(originId: String): Unit =
+    for {
+      (path, origin @ (resetId, _)) <- lastResetOrigin
+      if resetId == originId
+    } lastResetOrigin.remove(path, origin)
 
   def onSyntaxError(path: AbsolutePath, diags: List[Diagnostic]): Unit = {
     diags.headOption match {
