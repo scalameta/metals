@@ -145,7 +145,8 @@ object SemanticTokensProvider {
   private sealed trait Interpolator
   private object Interpolator {
     case object NonSQL extends Interpolator
-    case class SQL(lastToken: Option[SQLToken] = None) extends Interpolator
+    case class SQL(lastToken: Option[SQLToken] = None, isStart: Boolean = true)
+        extends Interpolator
   }
 
   private def handleTokenWithSQLSupport(
@@ -165,10 +166,10 @@ object SemanticTokensProvider {
         )
       case (
             tk: Token.Interpolation.Part,
-            Interpolator.SQL(lastSQLToken) :: interpolationStackTail,
+            Interpolator.SQL(lastSQLToken, isStart) :: interpolationStackTail,
           ) =>
         val buffer = ListBuffer.empty[Integer]
-        val sqlTokens = SQLTokenizer.tokenize(tk.text, lastSQLToken)
+        val sqlTokens = SQLTokenizer.tokenize(tk.text, lastSQLToken, isStart)
 
         val (delta0, lastToken0) =
           sqlTokens.foldLeft((delta, Option.empty[SQLToken])) {
@@ -179,7 +180,10 @@ object SemanticTokensProvider {
           }
         (
           (buffer.toList, nodesIterator, delta0),
-          Interpolator.SQL(lastToken0) :: interpolationStackTail,
+          Interpolator.SQL(
+            lastToken0,
+            isStart = false,
+          ) :: interpolationStackTail,
         )
       case (Token.Interpolation.End(), _ :: interpolationStackTail) =>
         (
@@ -197,11 +201,8 @@ object SemanticTokensProvider {
       tk: SQLToken,
       delta: Line,
   ): (List[Integer], Line) = {
-    def emitToken(token: String, tokenTypeId: Int) = convertTokensToIntList(
-      token,
-      delta,
-      tokenTypeId,
-    )
+    def emitToken(token: String, tokenTypeId: Int, tokenModifier: Int = 0) =
+      convertTokensToIntList(token, delta, tokenTypeId, tokenModifier)
 
     tk match {
       case Keyword(value) =>
@@ -214,8 +215,18 @@ object SemanticTokensProvider {
         emitToken(value, getTypeId(SemanticTokenTypes.Number))
       case Operator(value) =>
         emitToken(value, getTypeId(SemanticTokenTypes.Operator))
-      case Literal(value, _) =>
+      case Literal(value, _, _) =>
         emitToken(value, getTypeId(SemanticTokenTypes.String))
+      case Comment(value, _, _) =>
+        emitToken(value, getTypeId(SemanticTokenTypes.Comment))
+      case Parameter(value) =>
+        emitToken(
+          value,
+          getTypeId(SemanticTokenTypes.Variable),
+          1 << getModifierId(SemanticTokenModifiers.Readonly),
+        )
+      case QuotedIdentifier(value, _, _) =>
+        emitToken(value, getTypeId(SemanticTokenTypes.Variable))
       case Whitespace(value) => emitToken(value, -1)
       case Other(value) => emitToken(value, -1)
     }
