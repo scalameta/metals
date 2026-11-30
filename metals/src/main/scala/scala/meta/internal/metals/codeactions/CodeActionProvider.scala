@@ -73,6 +73,7 @@ final class CodeActionProvider(
     new JavaExtractMethodCodeAction(javaTrees, compilers),
     new JavaExtractTypeToFile(javaTrees, buffers),
     new JavaReplaceVarWithType(compilers, buffers),
+    new JavaReplaceTypeWithVar(compilers, buffers),
   )
 
   def actionsForParams(params: l.CodeActionParams): List[CodeAction] = {
