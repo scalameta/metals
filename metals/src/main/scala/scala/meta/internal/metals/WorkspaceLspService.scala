@@ -1318,9 +1318,9 @@ class WorkspaceLspService(
       case ServerCommands.PresentationCompilerRestart() =>
         foreachSeqIncludeFallback(_.restartCompiler(), ignoreValue = true)
       case ServerCommands.GotoPosition(location) =>
-        Future {
-          languageClient.showLocation(location.getUri(), location.getRange())
-        }.asJavaObject
+        languageClient
+          .showLocation(location.getUri(), location.getRange())
+          .asJavaObject
 
       case ServerCommands.GotoSymbol(symbol) =>
         Future {
