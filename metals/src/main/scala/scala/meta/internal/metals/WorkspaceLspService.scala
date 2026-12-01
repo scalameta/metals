@@ -1324,14 +1324,16 @@ class WorkspaceLspService(
 
       case ServerCommands.GotoSymbol(symbol) =>
         Future {
-          for {
-            location <- folderServices.foldLeft(Option.empty[Location]) {
-              case (None, service) => service.getLocationForSymbol(symbol)
-              case (someLoc, _) => someLoc
-            }
-          } {
-            languageClient.showLocation(location.getUri(), location.getRange())
+          folderServices.foldLeft(Option.empty[Location]) {
+            case (None, service) => service.getLocationForSymbol(symbol)
+            case (someLoc, _) => someLoc
           }
+        }.flatMap {
+          case Some(location) =>
+            languageClient
+              .showLocation(location.getUri(), location.getRange())
+              .map(_ => ())
+          case None => Future.unit
         }.asJavaObject
       case ServerCommands.GotoLog() =>
         onCurrentFolder(
@@ -1340,14 +1342,14 @@ class WorkspaceLspService(
               val log = service.path.resolve(Directories.log)
               val linesCount = log.readText.linesIterator.size
               val pos = new lsp4j.Position(linesCount, 0)
-              val location = new Location(
+              new Location(
                 log.toURI.toString(),
                 new lsp4j.Range(pos, pos),
               )
-              languageClient.showLocation(
-                location.getUri(),
-                location.getRange(),
-              )
+            }.flatMap { location =>
+              languageClient
+                .showLocation(location.getUri(), location.getRange())
+                .map(_ => ())
             },
           ServerCommands.GotoLog.title,
         ).asJavaObject
