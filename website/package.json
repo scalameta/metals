@@ -8,7 +8,7 @@
     "serve": "docusaurus serve"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.11"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
