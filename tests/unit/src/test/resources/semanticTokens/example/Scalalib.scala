@@ -19,7 +19,7 @@
   ](<<null>>/*keyword*/)
   <<lst>>/*variable,readonly*/.<<isInstanceOf>>/*method*/[<<Any>>/*class,abstract*/]
   <<lst>>/*variable,readonly*/.<<asInstanceOf>>/*method*/[<<Any>>/*class,abstract*/]
-  <<println>>/*method*/(<<lst>>/*variable,readonly*/.<<##>>/*method*/)
+  <<println>>/*method,static*/(<<lst>>/*variable,readonly*/.<<##>>/*method*/)
   <<lst>>/*variable,readonly*/ <<ne>>/*method*/ <<lst>>/*variable,readonly*/
   <<lst>>/*variable,readonly*/ <<eq>>/*method*/ <<lst>>/*variable,readonly*/
   <<lst>>/*variable,readonly*/ <<==>>/*method*/ <<lst>>/*variable,readonly*/

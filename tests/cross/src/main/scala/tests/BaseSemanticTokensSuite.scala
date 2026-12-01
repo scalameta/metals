@@ -10,6 +10,12 @@ import munit.TestOptions
 
 class BaseSemanticTokensSuite extends BasePCSuite {
 
+  // The Scala 3 presentation compiler (in scala/scala3) doesn't emit
+  // the `static` modifier, so it is dropped from the expected output.
+  override val compatProcess: Map[String, String => String] = Map(
+    "3" -> (_.replace(",static", ""))
+  )
+
   // We check only if correct symbol tokens are added here.
   // Other tokens (e.g. keywords) are added outside the compiler.
   def check(
