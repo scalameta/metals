@@ -5,7 +5,6 @@ import scala.concurrent.Future
 import scala.util.Success
 
 import scala.meta.internal.implementation.Supermethods.formatMethodSymbolForQuickPick
-import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.Compilers
 import scala.meta.internal.metals.DefinitionProvider
 import scala.meta.internal.metals.MetalsEnrichments.*
@@ -25,7 +24,6 @@ import scala.meta.internal.semanticdb.TextDocument
 import scala.meta.internal.semanticdb.TypeRef
 import scala.meta.io.AbsolutePath
 
-import org.eclipse.lsp4j.ExecuteCommandParams
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
@@ -46,15 +44,16 @@ class Supermethods(
     if (userConfig().protobufLspEnabled) List(new ProtoSuperMethodFallback(mbt))
     else Nil
 
-  def getGoToSuperMethodCommand(
+  def jumpToSuperMethod(
       commandParams: TextDocumentPositionParams
-  ): Option[ExecuteCommandParams] = {
-    getGoToSuperMethodLocation(commandParams)
-      .map(location =>
-        ClientCommands.GotoLocation.toExecuteCommandParams(
-          ClientCommands.WindowLocation(location.getUri(), location.getRange())
-        )
-      )
+  ): Future[Unit] = {
+    val location = getGoToSuperMethodLocation(commandParams)
+    location
+      .map { loc =>
+        scribe.debug(s"Executing GoToSuperMethod ${loc}")
+        client.showLocation(loc.getUri(), loc.getRange()).map(_ => ())
+      }
+      .getOrElse(Future.unit)
   }
 
   def jumpToSelectedSuperMethod(
@@ -65,15 +64,14 @@ class Supermethods(
         path: AbsolutePath,
     ): Future[Unit] = {
       askUserToSelectSuperMethod(methodSymbols)
-        .map(
+        .flatMap(
           _.flatMap(findDefinitionLocation(_, path))
             .map(location =>
-              ClientCommands.GotoLocation.toExecuteCommandParams(
-                ClientCommands
-                  .WindowLocation(location.getUri(), location.getRange())
-              )
+              client
+                .showLocation(location.getUri(), location.getRange())
+                .map(_ => ())
             )
-            .foreach(client.metalsExecuteClientCommand)
+            .getOrElse(Future.unit)
         )
     }
 

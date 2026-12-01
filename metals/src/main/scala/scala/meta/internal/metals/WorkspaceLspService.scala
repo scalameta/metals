@@ -1267,18 +1267,12 @@ class WorkspaceLspService(
           val zip =
             ZipReportsProvider.zip(folderServices.map(_.folderReportsZippper))
           val pos = new lsp4j.Position(0, 0)
-          val location = new Location(
+          new Location(
             zip.toURI.toString(),
             new lsp4j.Range(pos, pos),
           )
-          languageClient.metalsExecuteClientCommand(
-            ClientCommands.GotoLocation.toExecuteCommandParams(
-              ClientCommands.WindowLocation(
-                location.getUri(),
-                location.getRange(),
-              )
-            )
-          )
+        }.flatMap { location =>
+          languageClient.showLocation(location.getUri(), location.getRange())
         }.asJavaObject
       case ServerCommands.ListBuildTargets() =>
         Future {
@@ -1325,14 +1319,7 @@ class WorkspaceLspService(
         foreachSeqIncludeFallback(_.restartCompiler(), ignoreValue = true)
       case ServerCommands.GotoPosition(location) =>
         Future {
-          languageClient.metalsExecuteClientCommand(
-            ClientCommands.GotoLocation.toExecuteCommandParams(
-              ClientCommands.WindowLocation(
-                location.getUri(),
-                location.getRange(),
-              )
-            )
-          )
+          languageClient.showLocation(location.getUri(), location.getRange())
         }.asJavaObject
 
       case ServerCommands.GotoSymbol(symbol) =>
@@ -1343,14 +1330,7 @@ class WorkspaceLspService(
               case (someLoc, _) => someLoc
             }
           } {
-            languageClient.metalsExecuteClientCommand(
-              ClientCommands.GotoLocation.toExecuteCommandParams(
-                ClientCommands.WindowLocation(
-                  location.getUri(),
-                  location.getRange(),
-                )
-              )
-            )
+            languageClient.showLocation(location.getUri(), location.getRange())
           }
         }.asJavaObject
       case ServerCommands.GotoLog() =>
@@ -1364,13 +1344,9 @@ class WorkspaceLspService(
                 log.toURI.toString(),
                 new lsp4j.Range(pos, pos),
               )
-              languageClient.metalsExecuteClientCommand(
-                ClientCommands.GotoLocation.toExecuteCommandParams(
-                  ClientCommands.WindowLocation(
-                    location.getUri(),
-                    location.getRange(),
-                  )
-                )
+              languageClient.showLocation(
+                location.getUri(),
+                location.getRange(),
               )
             },
           ServerCommands.GotoLog.title,

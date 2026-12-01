@@ -108,15 +108,10 @@ class GotoTestProvider(
       .distinctBy(_._2.getUri())
   }
 
-  private def gotoLocation(location: Location): Unit =
-    languageClient.metalsExecuteClientCommand(
-      ClientCommands.GotoLocation.toExecuteCommandParams(
-        ClientCommands.WindowLocation(
-          location.getUri(),
-          location.getRange(),
-        )
-      )
-    )
+  private def gotoLocation(location: Location): Future[Unit] =
+    languageClient
+      .showLocation(location.getUri(), location.getRange())
+      .map(_ => ())
 
   private def showQuickPick(
       results: List[(String, Location, String)]

@@ -8,7 +8,6 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 
 import scala.meta.internal.metals.BuildTargets
-import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.ClientConfiguration
 import scala.meta.internal.metals.Compilers
 import scala.meta.internal.metals.Directories
@@ -155,16 +154,9 @@ class ExplainDiagnostic(
 
   private def showFileToUser(path: AbsolutePath): Future[Unit] = Future {
     val startPosition = new l.Position(0, 0)
-    val range = new Range(startPosition, startPosition)
-
-    languageClient.metalsExecuteClientCommand(
-      ClientCommands.GotoLocation.toExecuteCommandParams(
-        ClientCommands.WindowLocation(
-          path.toURI.toString,
-          range,
-        )
-      )
-    )
+    new Range(startPosition, startPosition)
+  }.flatMap { range =>
+    languageClient.showLocation(path.toURI.toString, range).map(_ => ())
   }
 
 }

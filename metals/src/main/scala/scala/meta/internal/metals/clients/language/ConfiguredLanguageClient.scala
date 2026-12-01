@@ -25,8 +25,11 @@ import org.eclipse.lsp4j.ExecuteCommandParams
 import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.MessageParams
 import org.eclipse.lsp4j.MessageType
+import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.ProgressParams
+import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.ShowDocumentParams
+import org.eclipse.lsp4j.ShowDocumentResult
 import org.eclipse.lsp4j.ShowMessageRequestParams
 import org.eclipse.lsp4j.WorkDoneProgressCreateParams
 
@@ -241,27 +244,36 @@ final class ConfiguredLanguageClient(
       null.asInstanceOf[T]
     }
 
-  /**
-   * Prefer the standard `window/showDocument` request (LSP 3.16) for
-   * navigating to locations whenever the client supports it, and only fall
-   * back to the Metals specific `metals-goto-location` client command.
-   */
   override def metalsExecuteClientCommand(
       params: ExecuteCommandParams
   ): Unit =
-    params match {
-      case ClientCommands.GotoLocation(location)
-          if clientConfig.isShowDocumentSupported() =>
-        val showDocumentParams = new ShowDocumentParams(location.uri)
-        showDocumentParams.setSelection(location.range)
-        showDocumentParams.setTakeFocus(true)
-        withTimeout(underlying.showDocument(showDocumentParams)).asScala
-          .foreach { result =>
-            if (result != null && !result.isSuccess())
-              scribe.warn(s"Client failed to show document ${location.uri}")
-          }
-      case _ =>
-        underlying.metalsExecuteClientCommand(params)
+    underlying.metalsExecuteClientCommand(params)
+
+  /**
+   * Use the standard `window/showDocument` request (LSP 3.16) when the client
+   * supports it, otherwise fall back to the Metals specific
+   * `metals-goto-location` client command.
+   */
+  override def showDocument(
+      params: ShowDocumentParams
+  ): CompletableFuture[ShowDocumentResult] =
+    if (clientConfig.isShowDocumentSupported()) {
+      withTimeout(underlying.showDocument(params)).thenApply { result =>
+        if (result != null && !result.isSuccess())
+          scribe.warn(s"Client failed to show document ${params.getUri}")
+        result
+      }
+    } else {
+      val range = Option(params.getSelection).getOrElse {
+        val start = new Position(0, 0)
+        new Range(start, start)
+      }
+      underlying.metalsExecuteClientCommand(
+        ClientCommands.GotoLocation.toExecuteCommandParams(
+          ClientCommands.WindowLocation(params.getUri, range)
+        )
+      )
+      CompletableFuture.completedFuture(new ShowDocumentResult(true))
     }
 
   override def rawMetalsInputBox(

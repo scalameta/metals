@@ -7,10 +7,10 @@ import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.InitializationOptions
 import scala.meta.internal.metals.MetalsEnrichments.*
 
+import org.eclipse.lsp4j.CodeLens
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.TextDocumentPositionParams
-import org.eclipse.lsp4j.CodeLens
 
 class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
 
