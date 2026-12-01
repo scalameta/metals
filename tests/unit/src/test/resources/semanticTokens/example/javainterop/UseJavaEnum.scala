@@ -3,7 +3,7 @@
 <<import>>/*keyword*/ <<example>>/*namespace*/.<<JavaEnum>>/*enum*/
 
 <<object>>/*keyword*/ <<UseJavaEnum>>/*class*/ {
-  <<def>>/*keyword*/ <<main>>/*method,definition*/(): <<Unit>>/*class,abstract*/ = {
-    <<println>>/*method*/(<<JavaEnum>>/*enum*/.<<A>>/*enumMember*/)
+  <<def>>/*keyword*/ <<main>>/*method,definition,static*/(): <<Unit>>/*class,abstract*/ = {
+    <<println>>/*method,static*/(<<JavaEnum>>/*enum*/.<<A>>/*enumMember,static*/)
   }
 }

@@ -129,7 +129,11 @@ final class PcSemanticTokensProvider(
     // Modifiers except by ReadOnly
     if (sym.isAbstract) addPwrToMod(SemanticTokenModifiers.Abstract)
     if (sym.isDeprecated) addPwrToMod(SemanticTokenModifiers.Deprecated)
-    if (sym.owner.isModule) addPwrToMod(SemanticTokenModifiers.Static)
+    // Members of objects and static Java members are owned by a module class
+    if (
+      sym.isTerm && !sym.isModule && !isValObject(sym) &&
+      sym.owner.isModuleClass && !sym.owner.hasPackageFlag
+    ) addPwrToMod(SemanticTokenModifiers.Static)
     if (isDeclaration) addPwrToMod(SemanticTokenModifiers.Declaration)
     if (isDefinition) addPwrToMod(SemanticTokenModifiers.Definition)
 

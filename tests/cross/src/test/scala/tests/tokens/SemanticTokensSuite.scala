@@ -19,7 +19,7 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
         |  var <<postStr>>/*variable,definition*/= "in a house. "
         |  <<wkStr>>/*variable*/=<<nameStr>>/*variable,readonly*/ <<+>>/*method*/ "Cat-"
         |
-        |  <<testC>>/*class*/.<<bc>>/*method*/(<<preStr>>/*variable,readonly*/
+        |  <<testC>>/*class*/.<<bc>>/*method,static*/(<<preStr>>/*variable,readonly*/
         |    <<+>>/*method*/ <<wkStr>>/*variable*/
         |    <<+>>/*method*/ <<preStr>>/*variable,readonly*/)
         | }
@@ -27,8 +27,8 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
         |
         |object <<testC>>/*class*/{
         |
-        | def <<bc>>/*method,definition*/(<<msg>>/*parameter,declaration,readonly*/:<<String>>/*type*/)={
-        |   <<println>>/*method*/(<<msg>>/*parameter,readonly*/)
+        | def <<bc>>/*method,definition,static*/(<<msg>>/*parameter,declaration,readonly*/:<<String>>/*type*/)={
+        |   <<println>>/*method,static*/(<<msg>>/*parameter,readonly*/)
         | }
         |}
         |""".stripMargin
@@ -42,9 +42,9 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
         |
         |   /**
         |   * Test of Comment Block
-        |   */  val <<x>>/*variable,definition,readonly*/ = 1
+        |   */  val <<x>>/*variable,definition,readonly,static*/ = 1
         |
-        |  def <<add>>/*method,definition*/(<<a>>/*parameter,declaration,readonly*/ : <<Int>>/*class,abstract*/) = {
+        |  def <<add>>/*method,definition,static*/(<<a>>/*parameter,declaration,readonly*/ : <<Int>>/*class,abstract*/) = {
         |    // Single Line Comment
         |    <<a>>/*parameter,readonly*/ <<+>>/*method,abstract*/ 1 // com = 1
         |   }
@@ -74,16 +74,16 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
     s"""|package <<example>>/*namespace*/
         |
         |object <<ab>>/*class*/ {
-        |  var  <<iVar>>/*variable,definition*/:<<Int>>/*class,abstract*/ = 1
-        |  val  <<iVal>>/*variable,definition,readonly*/:<<Double>>/*class,abstract*/ = 4.94065645841246544e-324d
-        |  val  <<fVal>>/*variable,definition,readonly*/:<<Float>>/*class,abstract*/ = 1.40129846432481707e-45
-        |  val  <<lVal>>/*variable,definition,readonly*/:<<Long>>/*class,abstract*/ = 9223372036854775807L
+        |  var  <<iVar>>/*variable,definition,static*/:<<Int>>/*class,abstract*/ = 1
+        |  val  <<iVal>>/*variable,definition,readonly,static*/:<<Double>>/*class,abstract*/ = 4.94065645841246544e-324d
+        |  val  <<fVal>>/*variable,definition,readonly,static*/:<<Float>>/*class,abstract*/ = 1.40129846432481707e-45
+        |  val  <<lVal>>/*variable,definition,readonly,static*/:<<Long>>/*class,abstract*/ = 9223372036854775807L
         |}
         |
         |object <<sample10>>/*class*/ {
-        |  def <<main>>/*method,definition*/(<<args>>/*parameter,declaration,readonly*/: <<Array>>/*class*/[<<String>>/*type*/]) ={
-        |    <<println>>/*method*/(
-        |     (<<ab>>/*class*/.<<iVar>>/*variable*/ <<+>>/*method,abstract*/ <<ab>>/*class*/.<<iVal>>/*variable,readonly*/).<<toString>>/*method*/
+        |  def <<main>>/*method,definition,static*/(<<args>>/*parameter,declaration,readonly*/: <<Array>>/*class*/[<<String>>/*type*/]) ={
+        |    <<println>>/*method,static*/(
+        |     (<<ab>>/*class*/.<<iVar>>/*variable,static*/ <<+>>/*method,abstract*/ <<ab>>/*class*/.<<iVal>>/*variable,readonly,static*/).<<toString>>/*method*/
         |    )
         |  }
         |}
@@ -118,11 +118,11 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
         |object <<Sample5>>/*class*/ {
         |
         |  type <<PP>>/*type,definition*/ = <<Int>>/*class,abstract*/
-        |  def <<main>>/*method,definition*/(<<args>>/*parameter,declaration,readonly*/: <<Array>>/*class*/[<<String>>/*type*/]) ={
+        |  def <<main>>/*method,definition,static*/(<<args>>/*parameter,declaration,readonly*/: <<Array>>/*class*/[<<String>>/*type*/]) ={
         |      val <<itr>>/*variable,definition,readonly*/ = new <<IntIterator>>/*class*/(5)
         |      var <<str>>/*variable,definition*/ = <<itr>>/*variable,readonly*/.<<next>>/*method*/().<<toString>>/*method*/ <<+>>/*method*/ ","
         |          <<str>>/*variable*/ += <<itr>>/*variable,readonly*/.<<next>>/*method*/().<<toString>>/*method*/
-        |      <<println>>/*method*/("count:"<<+>>/*method*/<<str>>/*variable*/)
+        |      <<println>>/*method,static*/("count:"<<+>>/*method*/<<str>>/*variable*/)
         |  }
         |
         |  trait <<Iterator>>/*interface,abstract*/[<<A>>/*typeParameter,declaration,abstract*/] {
@@ -130,7 +130,7 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
         |  }
         |
         |  abstract class <<hasLogger>>/*class,abstract*/ {
-        |    def <<log>>/*method,definition*/(<<str>>/*parameter,declaration,readonly*/:<<String>>/*type*/) = {<<println>>/*method*/(<<str>>/*parameter,readonly*/)}
+        |    def <<log>>/*method,definition*/(<<str>>/*parameter,declaration,readonly*/:<<String>>/*type*/) = {<<println>>/*method,static*/(<<str>>/*parameter,readonly*/)}
         |  }
         |
         |  class <<IntIterator>>/*class*/(<<to>>/*variable,declaration,readonly*/: <<Int>>/*class,abstract*/)
@@ -196,11 +196,11 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
     s"""|package <<example>>/*namespace*/
         |object <<sample9>>/*class*/ {
         |  @<<deprecated>>/*class*/("this method will be removed", "FooLib 12.0")
-        |  def <<oldMethod>>/*method,definition,deprecated*/(<<x>>/*parameter,declaration,readonly*/: <<Int>>/*class,abstract*/) = <<x>>/*parameter,readonly*/
+        |  def <<oldMethod>>/*method,definition,static,deprecated*/(<<x>>/*parameter,declaration,readonly*/: <<Int>>/*class,abstract*/) = <<x>>/*parameter,readonly*/
         |
-        |  def <<main>>/*method,definition*/(<<args>>/*parameter,declaration,readonly*/: <<Array>>/*class*/[<<String>>/*type*/]) ={
-        |    val <<str>>/*variable,definition,readonly*/ = <<oldMethod>>/*method,deprecated*/(2).<<toString>>/*method*/
-        |     <<println>>/*method*/("Hello, world!"<<+>>/*method*/ <<str>>/*variable,readonly*/)
+        |  def <<main>>/*method,definition,static*/(<<args>>/*parameter,declaration,readonly*/: <<Array>>/*class*/[<<String>>/*type*/]) ={
+        |    val <<str>>/*variable,definition,readonly*/ = <<oldMethod>>/*method,static,deprecated*/(2).<<toString>>/*method*/
+        |     <<println>>/*method,static*/("Hello, world!"<<+>>/*method*/ <<str>>/*variable,readonly*/)
         |  }
         |}
         |""".stripMargin
@@ -213,7 +213,7 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
         |
         |object <<sample3>>/*class*/ {
         |
-        |  def <<sorted1>>/*method,definition*/(<<x>>/*parameter,declaration,readonly*/: <<Int>>/*class,abstract*/)
+        |  def <<sorted1>>/*method,definition,static*/(<<x>>/*parameter,declaration,readonly*/: <<Int>>/*class,abstract*/)
         |     = <<SortedSet>>/*class*/(<<x>>/*parameter,readonly*/)
         |}
         |
@@ -231,7 +231,7 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
         |  abstract class <<Alp>>/*class,abstract*/(<<alp>>/*variable,declaration,readonly*/: <<Int>>/*class,abstract*/) extends <<Methodable>>/*interface,abstract*/[<<String>>/*type*/] {
         |    def <<method>>/*method,definition*/(<<adf>>/*parameter,declaration,readonly*/: <<String>>/*type*/) = 123
         |  }
-        |  val <<a>>/*variable,definition,readonly*/ = new <<Alp>>/*class,abstract*/(<<alp>>/*parameter,readonly*/ = 10) {
+        |  val <<a>>/*variable,definition,readonly,static*/ = new <<Alp>>/*class,abstract*/(<<alp>>/*parameter,readonly*/ = 10) {
         |    override def <<method>>/*method,definition*/(<<adf>>/*parameter,declaration,readonly*/: <<String>>/*type*/): <<Int>>/*class,abstract*/ = 321
         |  }
         |}""".stripMargin,
@@ -285,10 +285,10 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
     s"""|package <<example>>/*namespace*/
         |
         |object <<A>>/*class*/ {
-        |  val <<x>>/*variable,definition,readonly*/ = <<List>>/*class*/(1,2,3)
-        |  val <<s>>/*variable,definition,readonly*/ = <<Some>>/*class*/(1)
-        |  val <<Some>>/*class*/(<<s1>>/*variable,definition,readonly*/) = <<s>>/*variable,readonly*/
-        |  val <<Some>>/*class*/(<<s2>>/*variable,definition,readonly*/) = <<s>>/*variable,readonly*/
+        |  val <<x>>/*variable,definition,readonly,static*/ = <<List>>/*class*/(1,2,3)
+        |  val <<s>>/*variable,definition,readonly,static*/ = <<Some>>/*class*/(1)
+        |  val <<Some>>/*class*/(<<s1>>/*variable,definition,readonly*/) = <<s>>/*variable,readonly,static*/
+        |  val <<Some>>/*class*/(<<s2>>/*variable,definition,readonly*/) = <<s>>/*variable,readonly,static*/
         |}
         |""".stripMargin
   )
@@ -297,7 +297,7 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
     "predef",
     """
       |object <<Main>>/*class*/ {
-      |  val <<a>>/*variable,definition,readonly*/ = <<List>>/*class*/(1,2,3)
+      |  val <<a>>/*variable,definition,readonly,static*/ = <<List>>/*class*/(1,2,3)
       |  val <<y>>/*class,definition*/ = <<List>>/*class*/
       |  val <<z>>/*class,definition*/ = <<scala>>/*namespace*/.<<collection>>/*namespace*/.<<immutable>>/*namespace*/.<<List>>/*class*/
       |}
@@ -311,7 +311,7 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
        |
        |object <<Main>>/*class*/ {
        |  val <<x>>/*class,definition*/ = <<X>>/*class*/
-       |  val <<y>>/*variable,definition,readonly*/ = <<X>>/*class*/(1)
+       |  val <<y>>/*variable,definition,readonly,static*/ = <<X>>/*class*/(1)
        |}
        |""".stripMargin
   )
@@ -324,9 +324,9 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
     s"""|package <<example>>/*namespace*/
         |
         |object <<B>>/*class*/ {
-        |  val <<a>>/*variable,definition,readonly*/ = for {
+        |  val <<a>>/*variable,definition,readonly,static*/ = for {
         |    <<foo>>/*variable,definition,readonly*/ <- <<List>>/*class*/("a", "b", "c")
-        |    _ = <<println>>/*method*/("print!")
+        |    _ = <<println>>/*method,static*/("print!")
         |  } yield <<foo>>/*variable,readonly*/
         |}
         |""".stripMargin,
@@ -347,8 +347,8 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
   check(
     "named-arg-backtick",
     """|object <<Main>>/*class*/ {
-       |  def <<foo>>/*method,definition*/(<<`type`>>/*parameter,declaration,readonly*/: <<String>>/*type*/): <<String>>/*type*/ = <<`type`>>/*parameter,readonly*/
-       |  val <<x>>/*variable,definition,readonly*/ = <<foo>>/*method*/(
+       |  def <<foo>>/*method,definition,static*/(<<`type`>>/*parameter,declaration,readonly*/: <<String>>/*type*/): <<String>>/*type*/ = <<`type`>>/*parameter,readonly*/
+       |  val <<x>>/*variable,definition,readonly,static*/ = <<foo>>/*method,static*/(
        |    <<`type`>>/*parameter,readonly*/ = "abc"
        |  )
        |}
@@ -371,7 +371,7 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
       |object <<Main>>/*class*/ {
       |  class <<Abc>>/*class*/[<<T>>/*typeParameter,declaration,abstract*/](<<abc>>/*variable,declaration,readonly*/: <<T>>/*typeParameter,abstract*/)
       |  object <<Abc>>/*class*/
-      |  val <<x>>/*variable,definition,readonly*/ = new <<Abc>>/*class*/(123)
+      |  val <<x>>/*variable,definition,readonly,static*/ = new <<Abc>>/*class*/(123)
       |}""".stripMargin,
     compat = Map(
       "3" -> """
@@ -389,9 +389,9 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
       |object <<Main>>/*class*/ {
       |  class <<Abc>>/*class*/[<<T>>/*typeParameter,declaration,abstract*/](<<abc>>/*variable,declaration,readonly*/: <<T>>/*typeParameter,abstract*/)
       |  object <<Abc>>/*class*/ {
-      |    def <<apply>>/*method,definition*/[<<T>>/*typeParameter,declaration,abstract*/](<<abc>>/*parameter,declaration,readonly*/: <<T>>/*typeParameter,abstract*/, <<bde>>/*parameter,declaration,readonly*/: <<T>>/*typeParameter,abstract*/) = new <<Abc>>/*class*/(<<abc>>/*parameter,readonly*/)
+      |    def <<apply>>/*method,definition,static*/[<<T>>/*typeParameter,declaration,abstract*/](<<abc>>/*parameter,declaration,readonly*/: <<T>>/*typeParameter,abstract*/, <<bde>>/*parameter,declaration,readonly*/: <<T>>/*typeParameter,abstract*/) = new <<Abc>>/*class*/(<<abc>>/*parameter,readonly*/)
       |  }
-      |  val <<x>>/*variable,definition,readonly*/ = <<Abc>>/*class*/(123, 456)
+      |  val <<x>>/*variable,definition,readonly,static*/ = <<Abc>>/*class*/(123, 456)
       |}""".stripMargin,
     compat = Map(
       "3" ->
@@ -404,6 +404,28 @@ class SemanticTokensSuite extends BaseSemanticTokensSuite {
           |  val <<x>>/*variable,definition,readonly*/ = <<Abc>>/*class*/(123, 456)
           |}""".stripMargin
     )
+  )
+
+  check(
+    "static",
+    s"""|package <<example>>/*namespace*/
+        |
+        |import <<java>>/*namespace*/.<<awt>>/*namespace*/.<<image>>/*namespace*/.<<BufferedImage>>/*class*/
+        |
+        |object <<Consts>>/*class*/ {
+        |  val <<Limit>>/*variable,definition,readonly,static*/: <<Int>>/*class,abstract*/ = 3
+        |  def <<twice>>/*method,definition,static*/(<<x>>/*parameter,declaration,readonly*/: <<Int>>/*class,abstract*/): <<Int>>/*class,abstract*/ = <<x>>/*parameter,readonly*/ * 2
+        |}
+        |
+        |class <<Holder>>/*class*/ {
+        |  val <<field>>/*variable,definition,readonly*/: <<Int>>/*class,abstract*/ = 1
+        |  def <<run>>/*method,definition*/(): <<Int>>/*class,abstract*/ = {
+        |    val <<local>>/*variable,definition,readonly*/ = <<Consts>>/*class*/.<<twice>>/*method,static*/(<<Consts>>/*class*/.<<Limit>>/*variable,readonly,static*/)
+        |    val <<img>>/*variable,definition,readonly*/ = new <<BufferedImage>>/*class*/(1, 1, <<BufferedImage>>/*class*/.<<TYPE_INT_RGB>>/*variable,readonly,static*/)
+        |    <<local>>/*variable,readonly*/ <<+>>/*method,abstract*/ <<field>>/*variable,readonly*/ <<+>>/*method,abstract*/ <<img>>/*variable,readonly*/.<<getWidth>>/*method*/()
+        |  }
+        |}
+        |""".stripMargin
   )
 
 }

@@ -7,24 +7,24 @@
     }
 )
 <<object>>/*keyword*/ <<NamedArguments>>/*class*/ {
-  <<final>>/*modifier*/ <<val>>/*keyword*/ <<susan>>/*variable,definition,readonly*/ = <<"Susan">>/*string*/
-  <<val>>/*keyword*/ <<user1>>/*variable,definition,readonly*/ =
+  <<final>>/*modifier*/ <<val>>/*keyword*/ <<susan>>/*variable,definition,readonly,static*/ = <<"Susan">>/*string*/
+  <<val>>/*keyword*/ <<user1>>/*variable,definition,readonly,static*/ =
     <<User>>/*class*/
-      .<<apply>>/*method*/(
+      .<<apply>>/*method,static*/(
         <<name>>/*parameter,readonly*/ = <<"John">>/*string*/
       )
-  <<val>>/*keyword*/ <<user2>>/*variable,definition,readonly*/: <<User>>/*class*/ =
+  <<val>>/*keyword*/ <<user2>>/*variable,definition,readonly,static*/: <<User>>/*class*/ =
     <<User>>/*class*/(
-      <<name>>/*parameter,readonly*/ = <<susan>>/*variable,readonly*/
+      <<name>>/*parameter,readonly*/ = <<susan>>/*variable,readonly,static*/
     ).<<copy>>/*method*/(
-      <<name>>/*parameter,readonly*/ = <<susan>>/*variable,readonly*/
+      <<name>>/*parameter,readonly*/ = <<susan>>/*variable,readonly,static*/
     )
 
   <<// anonymous classes>>/*comment*/
   <<@>>/*keyword*/<<deprecated>>/*class*/(
     <<message>>/*parameter,readonly*/ = <<"a">>/*string*/,
-    <<since>>/*parameter,readonly*/ = <<susan>>/*variable,readonly*/,
-  ) <<def>>/*keyword*/ <<b>>/*method,definition,deprecated*/ = <<1>>/*number*/
+    <<since>>/*parameter,readonly*/ = <<susan>>/*variable,readonly,static*/,
+  ) <<def>>/*keyword*/ <<b>>/*method,definition,static,deprecated*/ = <<1>>/*number*/
 
   <<// vararg>>/*comment*/
   <<List>>/*class*/(
