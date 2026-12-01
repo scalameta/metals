@@ -649,6 +649,8 @@ final case class TestingServer(
     val textDocumentCapabilities = new TextDocumentClientCapabilities
     val windowCapabilities = new l.WindowClientCapabilities()
     windowCapabilities.setWorkDoneProgress(true)
+    if (client.showDocumentSupport)
+      windowCapabilities.setShowDocument(new l.ShowDocumentCapabilities(true))
     textDocumentCapabilities.setFoldingRange(new FoldingRangeCapabilities)
     val completionItemCapabilities = new l.CompletionItemCapabilities(true)
     textDocumentCapabilities.setCompletion(
@@ -756,6 +758,16 @@ final case class TestingServer(
     Debug.printEnclosing()
     scribe.debug(s"Executing command [${command.id}]")
     fullServer.executeCommand(command.toExecuteCommandParams(param*)).asScala
+  }
+
+  def executeCommand(command: l.Command): Future[Any] = {
+    Debug.printEnclosing()
+    scribe.debug(s"Executing command [${command.getCommand}]")
+    fullServer
+      .executeCommand(
+        new ExecuteCommandParams(command.getCommand, command.getArguments)
+      )
+      .asScala
   }
 
   def executeCommand[T](command: Command): Future[Any] = {

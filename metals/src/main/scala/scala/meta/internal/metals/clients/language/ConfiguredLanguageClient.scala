@@ -26,6 +26,7 @@ import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.MessageParams
 import org.eclipse.lsp4j.MessageType
 import org.eclipse.lsp4j.ProgressParams
+import org.eclipse.lsp4j.ShowDocumentParams
 import org.eclipse.lsp4j.ShowMessageRequestParams
 import org.eclipse.lsp4j.WorkDoneProgressCreateParams
 
@@ -240,10 +241,28 @@ final class ConfiguredLanguageClient(
       null.asInstanceOf[T]
     }
 
+  /**
+   * Prefer the standard `window/showDocument` request (LSP 3.16) for
+   * navigating to locations whenever the client supports it, and only fall
+   * back to the Metals specific `metals-goto-location` client command.
+   */
   override def metalsExecuteClientCommand(
       params: ExecuteCommandParams
   ): Unit =
-    underlying.metalsExecuteClientCommand(params)
+    params match {
+      case ClientCommands.GotoLocation(location)
+          if clientConfig.isShowDocumentSupported() =>
+        val showDocumentParams = new ShowDocumentParams(location.uri)
+        showDocumentParams.setSelection(location.range)
+        showDocumentParams.setTakeFocus(true)
+        withTimeout(underlying.showDocument(showDocumentParams)).asScala
+          .foreach { result =>
+            if (result != null && !result.isSuccess())
+              scribe.warn(s"Client failed to show document ${location.uri}")
+          }
+      case _ =>
+        underlying.metalsExecuteClientCommand(params)
+    }
 
   override def rawMetalsInputBox(
       params: MetalsInputBoxParams

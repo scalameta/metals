@@ -103,6 +103,13 @@ final class ClientConfiguration(
       workDoneProgress <- Option(window.getWorkDoneProgress())
     } yield workDoneProgress.booleanValue()).getOrElse(false)
 
+  def isShowDocumentSupported(): Boolean =
+    (for {
+      capabilities <- clientCapabilities
+      window <- Option(capabilities.getWindow())
+      showDocument <- Option(window.getShowDocument())
+    } yield showDocument.isSupport()).getOrElse(false)
+
   def isExecuteClientCommandProvider(): Boolean =
     extract(
       initializationOptions.executeClientCommandProvider,

@@ -526,6 +526,19 @@ class TestingClient(workspace: AbsolutePath, val buffers: Buffers)
 
   override def metalsSyncModes(params: MetalsSyncModesParams): Unit = {}
 
+  /** Declare `window.showDocument` support in the client capabilities. */
+  var showDocumentSupport = false
+
+  /** Stores `window/showDocument` requests sent to the client */
+  val showDocumentRequests = new ConcurrentLinkedDeque[l.ShowDocumentParams]()
+
+  override def showDocument(
+      params: l.ShowDocumentParams
+  ): CompletableFuture[l.ShowDocumentResult] = {
+    showDocumentRequests.addLast(params)
+    CompletableFuture.completedFuture(new l.ShowDocumentResult(true))
+  }
+
   /** Declare `workspace.configuration` support and answer it with `null`, like IntelliJ. */
   var answerConfigurationWithNull = false
 
