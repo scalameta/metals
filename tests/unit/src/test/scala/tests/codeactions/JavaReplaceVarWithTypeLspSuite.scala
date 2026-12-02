@@ -1,5 +1,6 @@
 package tests.codeactions
 
+import scala.meta.internal.metals.codeactions.JavaReplaceTypeWithVar
 import scala.meta.internal.metals.codeactions.JavaReplaceVarWithType
 
 import org.eclipse.lsp4j.CodeAction
@@ -21,6 +22,57 @@ class JavaReplaceVarWithTypeLspSuite
 
   private val onlyReplaceVar: CodeAction => Boolean =
     _.getTitle() == JavaReplaceVarWithType.title
+
+  private val onlyReplaceTypeWithVar: CodeAction => Boolean =
+    _.getTitle() == JavaReplaceTypeWithVar.title
+
+  check(
+    "type-to-var",
+    """|package a;
+       |
+       |public class Example {
+       |  public void run() {
+       |    String na<<>>me = "hello";
+       |  }
+       |}
+       |""".stripMargin,
+    s"${JavaReplaceTypeWithVar.title}\n",
+    """|package a;
+       |
+       |public class Example {
+       |  public void run() {
+       |    var name = "hello";
+       |  }
+       |}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = onlyReplaceTypeWithVar,
+  )
+
+  check(
+    "not-offered-for-selection-in-initializer",
+    """|package a;
+       |
+       |public class Example {
+       |  int twice(int i) { return i * 2; }
+       |  public void run() {
+       |    int n = <<twice(1) + 2>>;
+       |  }
+       |}
+       |""".stripMargin,
+    "",
+    """|package a;
+       |
+       |public class Example {
+       |  int twice(int i) { return i * 2; }
+       |  public void run() {
+       |    int n = twice(1) + 2;
+       |  }
+       |}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = onlyReplaceTypeWithVar,
+  )
 
   check(
     "string",
