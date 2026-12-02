@@ -197,6 +197,18 @@ class MbtWorkspaceSymbolSearchSuite extends munit.FunSuite {
         |Method openAccount com.
         |""".stripMargin,
     )
+    // A new provider reads the Kotlin entries from .metals/index.mbt.
+    val reopened = newProvider()
+    assertEquals(
+      reopened.onReindex().awaitBackgroundJobs(),
+      IndexingStats(totalFiles = 1, updatedFiles = 0),
+    )
+    assertNoDiff(
+      formatSymbols(reopened.queryWorkspaceSymbol("openAcc")),
+      """
+        |Method openAccount com.
+        |""".stripMargin,
+    )
   }
 
   test("turbine-indexes-proto-java-package-with-protobuf-lsp-disabled") {

@@ -2,6 +2,7 @@ package tests
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.DriverManager
 import java.sql.PreparedStatement
 import java.sql.Statement
 
@@ -13,6 +14,8 @@ import scala.meta.internal.mtags.ToplevelMember
 import scala.meta.internal.mtags.UnresolvedOverriddenSymbol
 import scala.meta.internal.semanticdb.Range
 import scala.meta.io.AbsolutePath
+
+import org.flywaydb.core.Flyway
 
 class JarTopLevelsSuite extends BaseTablesSuite {
   private def jarSymbols: JarTopLevels = tables.jarSymbols
@@ -151,5 +154,30 @@ class JarTopLevelsSuite extends BaseTablesSuite {
     val overrides =
       List((filePath, "foo/Hello#", UnresolvedOverriddenSymbol("AnyVal")))
     assertEquals(indexingInfo.addTypeHierarchyInfo(jar1, overrides), 0)
+  }
+
+  test("migration-v9-reindexes-source-jars") {
+    val url = s"jdbc:h2:file:${workspace.resolve("v9").resolve("metals")}"
+    def migrate(target: String): Unit =
+      Flyway.configure
+        .dataSource(url, "sa", null)
+        .locations("classpath:/db/migration")
+        .target(target)
+        .load()
+        .migrate()
+    def withStatement[T](f: Statement => T): T = {
+      val connection = DriverManager.getConnection(url, "sa", null)
+      try f(connection.createStatement())
+      finally connection.close()
+    }
+    migrate("8")
+    withStatement(_.executeUpdate("insert into indexed_jar (md5) values ('a')"))
+    migrate("9")
+    val count = withStatement { statement =>
+      val rs = statement.executeQuery("select count(*) from indexed_jar")
+      rs.next()
+      rs.getInt(1)
+    }
+    assertEquals(count, 0)
   }
 }
