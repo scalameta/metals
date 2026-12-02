@@ -429,6 +429,42 @@ class CompletionLspSuite extends BaseCompletionLspSuite("completion") {
     } yield ()
   }
 
+  test("java-resolve-package-named-local") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        """/metals.json
+          |{
+          |  "a": {}
+          |}
+          |/a/src/main/java/a/A.java
+          |package local;
+          |
+          |public class A {
+          |  /** The name of this A. */
+          |  String name = "";
+          |}
+          |/a/src/main/java/a/B.java
+          |package local;
+          |
+          |public class B {
+          |  A a = new A();
+          |  public void main(){
+          |    // @@
+          |  }
+          |}
+          |""".stripMargin
+      )
+      _ <- server.didSave("a/src/main/java/a/B.java")
+      _ <- assertCompletionItemResolve(
+        "a.nam@@",
+        expectedLabel = "name",
+        expectedDoc = Some("The name of this A."),
+        filename = Some("a/src/main/java/a/B.java"),
+      )
+    } yield ()
+  }
+
   // Override completions for Java raw types, see
   // https://github.com/scalameta/metals/issues/2554
   private def rawTypeLayout(naivetyBody: String): String =
