@@ -1267,18 +1267,12 @@ class WorkspaceLspService(
           val zip =
             ZipReportsProvider.zip(folderServices.map(_.folderReportsZippper))
           val pos = new lsp4j.Position(0, 0)
-          val location = new Location(
+          new Location(
             zip.toURI.toString(),
             new lsp4j.Range(pos, pos),
           )
-          languageClient.metalsExecuteClientCommand(
-            ClientCommands.GotoLocation.toExecuteCommandParams(
-              ClientCommands.WindowLocation(
-                location.getUri(),
-                location.getRange(),
-              )
-            )
-          )
+        }.flatMap { location =>
+          languageClient.showLocation(location.getUri(), location.getRange())
         }.asJavaObject
       case ServerCommands.ListBuildTargets() =>
         Future {
@@ -1324,34 +1318,22 @@ class WorkspaceLspService(
       case ServerCommands.PresentationCompilerRestart() =>
         foreachSeqIncludeFallback(_.restartCompiler(), ignoreValue = true)
       case ServerCommands.GotoPosition(location) =>
-        Future {
-          languageClient.metalsExecuteClientCommand(
-            ClientCommands.GotoLocation.toExecuteCommandParams(
-              ClientCommands.WindowLocation(
-                location.getUri(),
-                location.getRange(),
-              )
-            )
-          )
-        }.asJavaObject
+        languageClient
+          .showLocation(location.getUri(), location.getRange())
+          .asJavaObject
 
       case ServerCommands.GotoSymbol(symbol) =>
         Future {
-          for {
-            location <- folderServices.foldLeft(Option.empty[Location]) {
-              case (None, service) => service.getLocationForSymbol(symbol)
-              case (someLoc, _) => someLoc
-            }
-          } {
-            languageClient.metalsExecuteClientCommand(
-              ClientCommands.GotoLocation.toExecuteCommandParams(
-                ClientCommands.WindowLocation(
-                  location.getUri(),
-                  location.getRange(),
-                )
-              )
-            )
+          folderServices.foldLeft(Option.empty[Location]) {
+            case (None, service) => service.getLocationForSymbol(symbol)
+            case (someLoc, _) => someLoc
           }
+        }.flatMap {
+          case Some(location) =>
+            languageClient
+              .showLocation(location.getUri(), location.getRange())
+              .map(_ => ())
+          case None => Future.unit
         }.asJavaObject
       case ServerCommands.GotoLog() =>
         onCurrentFolder(
@@ -1360,18 +1342,14 @@ class WorkspaceLspService(
               val log = service.path.resolve(Directories.log)
               val linesCount = log.readText.linesIterator.size
               val pos = new lsp4j.Position(linesCount, 0)
-              val location = new Location(
+              new Location(
                 log.toURI.toString(),
                 new lsp4j.Range(pos, pos),
               )
-              languageClient.metalsExecuteClientCommand(
-                ClientCommands.GotoLocation.toExecuteCommandParams(
-                  ClientCommands.WindowLocation(
-                    location.getUri(),
-                    location.getRange(),
-                  )
-                )
-              )
+            }.flatMap { location =>
+              languageClient
+                .showLocation(location.getUri(), location.getRange())
+                .map(_ => ())
             },
           ServerCommands.GotoLog.title,
         ).asJavaObject

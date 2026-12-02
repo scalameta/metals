@@ -3,9 +3,11 @@ package tests
 import scala.concurrent.Future
 
 import scala.meta.internal.metals.BuildInfo as V
+import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.InitializationOptions
 import scala.meta.internal.metals.MetalsEnrichments.*
 
+import org.eclipse.lsp4j.CodeLens
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.TextDocumentPositionParams
@@ -230,6 +232,64 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
         |""".stripMargin
 
     checkSuperMethod(code)
+  }
+
+  def toLenseString(lens: CodeLens): String = {
+    s"""|${lens.getCommand.getCommand}:${lens.getCommand.getTitle}
+        |""".stripMargin
+  }
+  test("show-document") {
+    // window/showDocument is preferred over metals-goto-location
+    client.showDocumentSupport = true
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        """|/metals.json
+           |{ "a": {} }
+           |/a/src/main/scala/a/A.scala
+           |package a
+           |trait A { def xxx: String = "A" }
+           |trait B extends A { override def xxx: String = "B" }
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/a/A.scala")
+      _ <- server.didChangeConfiguration(
+        this.userConfig.copy(superMethodLensesEnabled = true).toString()
+      )
+      _ = assertNoDiagnostics()
+      lenses <- server.codeLenses("a/src/main/scala/a/A.scala")
+      _ = assertNoDiff(
+        lenses.map(toLenseString(_)).mkString("\n"),
+        """|goto: xxx
+           |""".stripMargin,
+      )
+      _ <- server.executeCommand(lenses.head.getCommand)
+    } yield {
+      val gotoCommands = client.clientCommands.asScala.collect {
+        case ClientCommands.GotoLocation(location) => location
+      }
+      assertEquals(gotoCommands.toList, Nil)
+      val requests = client.showDocumentRequests.asScala.toList
+      assertNoDiff(
+        requests.mkString("\n"),
+        s"""|ShowDocumentParams [
+            |  uri = "${workspace.toURI.toString}a/src/main/scala/a/A.scala"
+            |  external = null
+            |  takeFocus = true
+            |  selection = Range [
+            |    start = Position [
+            |      line = 1
+            |      character = 14
+            |    ]
+            |    end = Position [
+            |      line = 1
+            |      character = 17
+            |    ]
+            |  ]
+            |]
+            |""".stripMargin,
+      )
+    }
   }
 
   test("library member") {
