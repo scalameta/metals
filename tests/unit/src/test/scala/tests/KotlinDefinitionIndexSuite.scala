@@ -54,23 +54,18 @@ class KotlinDefinitionIndexSuite extends BaseSuite {
     )
     zip.closeEntry()
     zip.close()
-    val index = OnDemandSymbolIndex.empty()
-    index.addSourceJar(AbsolutePath(jar), dialects.Scala213)
-    assertEquals(definitionFile(index, "okhttp3/OkHttpClient#"), "Client.kt")
-    assertEquals(
-      definitionFile(index, "okhttp3/OkHttpClient#newCall()."),
-      "Client.kt",
-    )
-    assertEquals(definitionFile(index, "okhttp3/defaultClient()."), "Client.kt")
+    // A new index for each symbol: a lookup caches all definitions of a file.
+    def file(symbol: String) = {
+      val index = OnDemandSymbolIndex.empty()
+      index.addSourceJar(AbsolutePath(jar), dialects.Scala213)
+      definitionFile(index, symbol)
+    }
+    assertEquals(file("okhttp3/OkHttpClient#"), "Client.kt")
+    assertEquals(file("okhttp3/OkHttpClient#newCall()."), "Client.kt")
+    assertEquals(file("okhttp3/defaultClient()."), "Client.kt")
     // Java and Scala callers see top-level callables in the class `ClientKt`.
-    assertEquals(
-      definitionFile(index, "okhttp3/ClientKt#defaultClient()."),
-      "Client.kt",
-    )
-    assertEquals(
-      definitionFile(index, "okhttp3/ClientKt#getTimeout()."),
-      "Client.kt",
-    )
+    assertEquals(file("okhttp3/ClientKt#defaultClient()."), "Client.kt")
+    assertEquals(file("okhttp3/ClientKt#getTimeout()."), "Client.kt")
   }
 
   test("source-directory") {
