@@ -23,7 +23,7 @@ object V {
 
   val betterMonadicFor = "0.3.1"
 
-  val bloop = "2.1.3"
+  val bloop = "2.1.4"
 
   val bloopConfig = "2.3.3"
 
