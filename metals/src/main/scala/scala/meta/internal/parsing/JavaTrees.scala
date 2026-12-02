@@ -54,19 +54,16 @@ class JavaTrees(buffers: Buffers) {
    * Top-level type declarations of the file, with the offsets of the whole
    * declaration (modifiers and annotations included, a leading Javadoc is not).
    */
-  def topLevelTypes(source: AbsolutePath): List[JavaTopLevelType] =
-    (for {
-      cu <- get(source)
-    } yield {
-      val positions = new TreePositions(cu)
-      cu.getTypeDecls().asScala.toList.collect { case cls: ClassTree =>
-        JavaTopLevelType(
-          cls,
-          positions.startPos(cls),
-          positions.endPos(cls),
-        )
-      }
-    }).getOrElse(Nil)
+  def topLevelTypes(source: AbsolutePath): List[JavaTopLevelType] = (for {
+    cu <- get(source)
+    positions = new TreePositions(cu)
+  } yield cu.getTypeDecls().asScala.toList.collect { case cls: ClassTree =>
+    JavaTopLevelType(
+      cls,
+      positions.startPos(cls),
+      positions.endPos(cls),
+    )
+  }).getOrElse(Nil)
 
   def findEnclosingJavaClass(
       source: AbsolutePath,

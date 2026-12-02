@@ -1,5 +1,7 @@
 package scala.meta.internal.metals.codeactions
 
+import javax.lang.model.element.Modifier
+
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.util.control.NonFatal
@@ -44,47 +46,45 @@ class JavaExtractTypeToFile(javaTrees: JavaTrees, buffers: Buffers)
       if !target.exists
       if isOnDeclarationName(text, tpe, range)
       cu <- javaTrees.get(path).toSeq
-    } yield {
-      val start = startWithJavadoc(text, tpe.startOffset)
-      val newContent = newFileContent(
+      start = startWithJavadoc(text, tpe.startOffset)
+      newContent = newFileContent(
         Option(cu.getPackageName()).map(_.toString()),
         cu.getImports().asScala.map(_.toString().trim).toList,
         text.substring(start, tpe.endOffset),
       )
-      val input = scala.meta.inputs.Input.VirtualFile(path.toURI.toString, text)
-      val (removeStart, removeEnd) = removalRange(text, start, tpe.endOffset)
-      val removal = new l.TextEdit(
+      input = scala.meta.inputs.Input.VirtualFile(path.toURI.toString, text)
+      (removeStart, removeEnd) = removalRange(text, start, tpe.endOffset)
+      removal = new l.TextEdit(
         scala.meta.inputs.Position.Range(input, removeStart, removeEnd).toLsp,
         "",
       )
-      val targetUri = target.toURI.toString
-      CodeActionBuilder.build(
-        title(tpe.name),
-        kind,
-        documentChanges = List(
-          Right(new l.CreateFile(targetUri)),
-          Left(
-            new l.TextDocumentEdit(
-              new l.VersionedTextDocumentIdentifier(targetUri, null),
-              java.util.List.of(
-                edit(
-                  new l.TextEdit(
-                    new l.Range(new l.Position(0, 0), new l.Position(0, 0)),
-                    newContent,
-                  )
+      targetUri = target.toURI.toString
+    } yield CodeActionBuilder.build(
+      title(tpe.name),
+      kind,
+      documentChanges = List(
+        Right(new l.CreateFile(targetUri)),
+        Left(
+          new l.TextDocumentEdit(
+            new l.VersionedTextDocumentIdentifier(targetUri, null),
+            java.util.List.of(
+              edit(
+                new l.TextEdit(
+                  new l.Range(new l.Position(0, 0), new l.Position(0, 0)),
+                  newContent,
                 )
-              ),
-            )
-          ),
-          Left(
-            new l.TextDocumentEdit(
-              new l.VersionedTextDocumentIdentifier(path.toURI.toString, null),
-              java.util.List.of(edit(removal)),
-            )
-          ),
+              )
+            ),
+          )
         ),
-      )
-    }
+        Left(
+          new l.TextDocumentEdit(
+            new l.VersionedTextDocumentIdentifier(path.toURI.toString, null),
+            java.util.List.of(edit(removal)),
+          )
+        ),
+      ),
+    )
   }
 }
 
@@ -96,7 +96,7 @@ object JavaExtractTypeToFile {
 
   // A sealed type without `permits` infers its subtypes from the file.
   private def isSealed(tpe: JavaTopLevelType): Boolean =
-    tpe.tree.getModifiers().getFlags().asScala.exists(_.toString == "sealed")
+    tpe.tree.getModifiers().getFlags().contains(Modifier.SEALED)
 
   /** The cursor has to be on the type keyword and name, e.g. `class Foo`. */
   private def isOnDeclarationName(
