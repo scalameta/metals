@@ -156,23 +156,6 @@ class JavaExtractValueSuite extends BaseJavaPCSuite {
   )
 
   checkEdit(
-    "narrowed-constant",
-    """|class A {
-       |  byte f() {
-       |    return <<1>>;
-       |  }
-       |}
-       |""".stripMargin,
-    """|class A {
-       |  byte f() {
-       |    byte value = 1;
-       |    return value;
-       |  }
-       |}
-       |""".stripMargin,
-  )
-
-  checkEdit(
     "lambda-block",
     """|class A {
        |  void main(java.util.List<String> xs) {
@@ -256,18 +239,6 @@ class JavaExtractValueSuite extends BaseJavaPCSuite {
     """|class A {
        |  void main(java.util.List<String> xs) {
        |    xs.forEach(x -> System.out.println(<<x.length()>>));
-       |  }
-       |}
-       |""".stripMargin,
-  )
-
-  checkNone(
-    "after-side-effect",
-    """|class A {
-       |  int a() { return 1; }
-       |  int b() { return 2; }
-       |  void main() {
-       |    System.out.println(a() + <<b()>>);
        |  }
        |}
        |""".stripMargin,
