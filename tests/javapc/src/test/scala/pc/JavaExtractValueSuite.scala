@@ -245,6 +245,27 @@ class JavaExtractValueSuite extends BaseJavaPCSuite {
   )
 
   checkNone(
+    "multi-declarator",
+    """|class A {
+       |  int f() { return 1; }
+       |  void main() {
+       |    int a = 1, b = <<a + f()>>;
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkNone(
+    "pattern-binding",
+    """|class A {
+       |  void main(Object o) {
+       |    if (<<o instanceof String s>> && s.isEmpty()) {}
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkNone(
     "field-initializer",
     """|class A {
        |  int x = <<Integer.parseInt("1")>>;

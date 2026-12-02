@@ -6,6 +6,7 @@ import javax.lang.model.element.TypeElement
 
 import scala.annotation.tailrec
 import scala.collection.mutable
+import scala.jdk.CollectionConverters._
 
 import scala.meta.pc.OffsetParams
 
@@ -55,6 +56,10 @@ final class JavaExtractValueProvider(
     def edits(): Option[List[l.TextEdit]] = for {
       exprPath <- selectedExpression()
       statementPath <- enclosingStatement(exprPath)
+      // `int a = 1, b = a + f();` has several statements starting at one spot
+      if !sharesStart(statementPath)
+      // the binding of `o instanceof String s` has to stay visible to the statement
+      if !introducesBinding(exprPath.getLeaf)
       tpe <- Option(trees.getTypeMirror(exprPath))
       if isValueType(tpe.getKind)
       shortener = JavaTypeShortener.forPath(
@@ -248,9 +253,34 @@ final class JavaExtractValueProvider(
       )
     }
 
+    private def sharesStart(statementPath: TreePath): Boolean = {
+      val siblings = statementPath.getParentPath.getLeaf match {
+        case block: BlockTree => block.getStatements.asScala.toList
+        case caseTree: CaseTree => caseTree.getStatements.asScala.toList
+        case _ => Nil
+      }
+      siblings.count(startOf(_) == startOf(statementPath.getLeaf)) > 1
+    }
+
+    private def lineStart(offset: Int): Int =
+      text.lastIndexOf('\n', offset - 1) + 1
+
+    private def introducesBinding(expr: Tree): Boolean = {
+      var found = false
+      new TreeScanner[Void, Void] {
+        override def visitBindingPattern(
+            tree: BindingPatternTree,
+            p: Void
+        ): Void = {
+          found = true
+          null
+        }
+      }.scan(expr, null)
+      found
+    }
+
     private def indentation(offset: Int): String = {
-      val lineStart = text.lastIndexOf('\n', offset - 1) + 1
-      text.substring(lineStart).takeWhile(c => c == ' ' || c == '\t')
+      text.substring(lineStart(offset)).takeWhile(c => c == ' ' || c == '\t')
     }
 
     private def baseName(expr: Tree): String = {

@@ -33,15 +33,15 @@ class JavaExtractValueCodeAction(
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()
     // avoid compiling the file for lines that can't contain an expression
+    val startLine = range.getStart().getLine()
+    val endLine = range.getEnd().getLine()
     val hasCode = buffers
       .get(path)
-      .flatMap(_.linesIterator.drop(range.getStart().getLine()).nextOption())
-      .exists { line =>
+      .exists(_.linesIterator.slice(startLine, endLine + 1).exists { line =>
         val trimmed = line.trim
         trimmed.nonEmpty && !trimmed.startsWith("//") &&
-        !trimmed.startsWith("*") && !trimmed.startsWith("import ") &&
-        !trimmed.startsWith("package ")
-      }
+        !trimmed.startsWith("import ") && !trimmed.startsWith("package ")
+      })
     if (!hasCode) Future.successful(Nil)
     else
       compilers
