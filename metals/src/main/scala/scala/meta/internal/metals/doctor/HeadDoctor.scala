@@ -15,6 +15,8 @@ import scala.meta.internal.metals.Urls
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
 import scala.meta.internal.metals.config.DoctorFormat
 
+import org.eclipse.lsp4j.MessageType
+
 class HeadDoctor(
     doctors: () => List[Doctor],
     httpServer: () => Future[Option[MetalsHttpServer]],
@@ -100,6 +102,13 @@ class HeadDoctor(
         }
         val params = clientCommand.toExecuteCommandParams(output)
         languageClient.metalsExecuteClientCommand(params)
+      } else if (clientConfig.isHttpExplicitlyDisabled()) {
+        if (clientCommand == ClientCommands.RunDoctor) {
+          languageClient.showMessage(
+            MessageType.Info,
+            "Metals Doctor requires the HTTP server for this client. It is disabled by the isHttpEnabled initialization option.",
+          )
+        }
       } else {
         httpServer().map {
           case Some(server) =>

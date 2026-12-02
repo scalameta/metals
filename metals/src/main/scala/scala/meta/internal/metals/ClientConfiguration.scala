@@ -150,6 +150,9 @@ final class ClientConfiguration(
   def isHttpEnabled(): Boolean =
     initializationOptions.isHttpEnabled.getOrElse(initialConfig.isHttpEnabled)
 
+  def isHttpExplicitlyDisabled(): Boolean =
+    initializationOptions.isHttpEnabled.contains(false)
+
   def isExitOnShutdown(): Boolean =
     initializationOptions.isExitOnShutdown.getOrElse(
       initialConfig.isExitOnShutdown

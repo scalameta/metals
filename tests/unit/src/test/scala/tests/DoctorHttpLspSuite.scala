@@ -31,7 +31,7 @@ class DoctorHttpLspSuite extends BaseLspSuite("doctor-http") {
     } yield {
       server.fullServer.doctor.executeRefreshDoctor()
 
-      assert(client.messageRequests.contains(startHttpMessage))
+      assert(!client.messageRequests.contains(startHttpMessage))
       assert(client.showMessages.isEmpty)
     }
   }
@@ -43,8 +43,20 @@ class DoctorHttpLspSuite extends BaseLspSuite("doctor-http") {
       _ = client.messageRequests.clear()
       _ <- server.executeCommand(ServerCommands.RunDoctor)
     } yield {
-      assert(client.messageRequests.contains(startHttpMessage))
-      assert(client.showMessages.isEmpty)
+      assert(!client.messageRequests.contains(startHttpMessage))
+      assertEquals(client.showMessages.size(), 1)
+      assertEquals(
+        client.showMessages.peek().getType(),
+        org.eclipse.lsp4j.MessageType.Info,
+      )
+      assert(
+        client.showMessages
+          .peek()
+          .getMessage()
+          .contains(
+            "disabled by the isHttpEnabled"
+          )
+      )
     }
   }
 }
