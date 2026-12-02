@@ -100,6 +100,8 @@ class KotlinBspIndexingLspSuite extends BaseLspSuite("kotlin-bsp-indexing") {
       cleanWorkspace()
       val scala = "a/src/main/scala/a/UseScala.scala"
       val java = "a/src/main/java/a/UseJava.java"
+      // Each function below comes after another function of its file, so a
+      // jump to the JVM class of the file shows a different line.
       // The declaration line at each location.
       def definition(file: String, query: String) =
         server.definitionSubstringQuery(file, query).map { locations =>
@@ -120,13 +122,14 @@ class KotlinBspIndexingLspSuite extends BaseLspSuite("kotlin-bsp-indexing") {
               |/$scala
               |package a
               |object UseScala {
-              |  val r = kotlin.random.RandomKt.Random(1)
+              |  val r = kotlin.random.RandomKt.Random(1L)
               |}
               |/$java
               |package a;
               |class UseJava {
-              |  Object xs = kotlin.collections.CollectionsKt.listOf(1);
-              |  Object r = kotlin.random.RandomKt.Random(1);
+              |  Object xs = kotlin.collections.CollectionsKt.shuffled(
+              |    java.util.List.of(1), new java.util.Random());
+              |  Object r = kotlin.random.RandomKt.Random(1L);
               |  Object ys = kotlin.collections.CollectionsKt.listOf(1, 2);
               |}
               |""".stripMargin
@@ -137,21 +140,21 @@ class KotlinBspIndexingLspSuite extends BaseLspSuite("kotlin-bsp-indexing") {
         )
         _ <- server.didOpen(scala)
         _ <- server.didOpen(java)
-        scalaRandom <- definition(scala, "Rando@@m(1")
-        javaListOf <- definition(java, "listO@@f(")
-        javaRandom <- definition(java, "Rando@@m(1")
+        scalaRandom <- definition(scala, "Rando@@m(1L")
+        javaShuffled <- definition(java, "shuffl@@ed(")
+        javaRandom <- definition(java, "Rando@@m(1L")
         javaVararg <- definition(java, "listO@@f(1, 2")
       } yield {
-        val listOf =
+        val shuffled =
           List(
-            "CollectionsJVM.kt: public actual fun <T> listOf(element: T): List<T> = java.util.Collections.singletonList(element)"
+            "CollectionsJVM.kt: public fun <T> Iterable<T>.shuffled(random: java.util.Random): List<T> = toMutableList().apply { shuffle(random) }"
           )
         val random =
           List(
-            "Random.kt: public fun Random(seed: Int): Random = XorWowRandom(seed, seed.shr(31))"
+            "Random.kt: public fun Random(seed: Long): Random = XorWowRandom(seed.toInt(), seed.shr(32).toInt())"
           )
         assertEquals(scalaRandom, random)
-        assertEquals(javaListOf, listOf)
+        assertEquals(javaShuffled, shuffled)
         assertEquals(javaRandom, random)
         assertEquals(
           javaVararg,
