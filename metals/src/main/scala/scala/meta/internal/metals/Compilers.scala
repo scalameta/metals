@@ -261,24 +261,20 @@ class Compilers(
             scalaVersionSelector.fallbackScalaVersion()
 
           Option(value) match {
+            case Some(lazyPc) if language.isJava =>
+              // Always use the same compiler for Java because the fallback
+              // Java compiler is not switching between compiler versions like
+              // we do for the fallback Scala 2.12/2.13/3 Scala compilers.
+              lazyPc
+            case Some(standalone: StandaloneCompiler)
+                if isCompilerFor(standalone, scalaVersion) =>
+              standalone
             case Some(lazyPc) =>
-              if (language.isJava) {
-                // Always use the same compiler for Java because the fallback
-                // Java compiler is not switching between compiler versions like
-                // we do for the fallback Scala 2.12/2.13/3 Scala compilers.
-                lazyPc
-              } else {
-                val presentationCompiler = lazyPc.await
-                if (presentationCompiler.scalaVersion() == scalaVersion) {
-                  lazyPc
-                } else {
-                  presentationCompiler.shutdown()
-                  standaloneScalaCompiler(
-                    scalaVersion,
-                    fallbackClasspaths.scalaCompilerClasspath(),
-                  )
-                }
-              }
+              lazyPc.await.shutdown()
+              standaloneScalaCompiler(
+                scalaVersion,
+                fallbackClasspaths.scalaCompilerClasspath(),
+              )
             case None =>
               if (language.isJava) {
                 StandaloneJavaCompiler(
@@ -334,8 +330,9 @@ class Compilers(
           val scalaVersion =
             scalaVersionSelector.fallbackScalaVersion(scalaBinaryVersion)
           Option(value) match {
-            case Some(lazyPc) if lazyPc.await.scalaVersion() == scalaVersion =>
-              lazyPc
+            case Some(standalone: StandaloneCompiler)
+                if isCompilerFor(standalone, scalaVersion) =>
+              standalone
             case existing =>
               existing.foreach(_.await.shutdown())
               standaloneScalaCompiler(
@@ -346,6 +343,16 @@ class Compilers(
         },
       )
       .await
+
+  // We can't use `PresentationCompiler.scalaVersion()` directly due to a bug:
+  // https://github.com/scala/scala3/issues/27698
+  // e.g. for 3.10.1 3.10.1-bin-nonbootstrapped is reported instead.
+  // The overriden StandaloneCompiler.scalaVersion works fine.
+  private def isCompilerFor(
+      pc: StandaloneCompiler,
+      scalaVersion: String,
+  ): Boolean =
+    pc.scalaVersion == scalaVersion
 
   private def standaloneScalaCompiler(
       scalaVersion: String,
