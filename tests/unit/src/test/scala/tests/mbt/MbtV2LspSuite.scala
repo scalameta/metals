@@ -120,7 +120,7 @@ class MbtV2LspSuite extends tests.BaseLspSuite("mbt-v2") {
         _.replace(
           "fun deposit(amount: Long) {}",
           "fun deposit(amount: Long) {}\n  fun withdraw(amount: Long) {}",
-        )
+        ) + "fun openAccount(owner: String): Account = Account(owner)\n"
       )
       _ <- server.didSave(account)
       _ = assertNoDiff(
@@ -128,6 +128,7 @@ class MbtV2LspSuite extends tests.BaseLspSuite("mbt-v2") {
         "a.Account#withdraw",
         "a function added in a saved Kotlin file was not indexed",
       )
+      _ = assertNoDiff(workspaceSymbols("openAccount"), "a.openAccount")
       _ = FileLayout.fromString(
         s"""|/$ledger
             |package a
