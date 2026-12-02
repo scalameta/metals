@@ -1,7 +1,5 @@
 package scala.meta.internal.metals.codeactions
 
-import javax.lang.model.element.Modifier
-
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.util.control.NonFatal
@@ -37,9 +35,10 @@ class JavaExtractTypeToFile(javaTrees: JavaTrees, buffers: Buffers)
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()
     val types = javaTrees.topLevelTypes(path)
+    val hasSealed = javaTrees.hasSealedWithoutPermits(path)
     for {
       text <- buffers.get(path).orElse(path.readTextOpt).toSeq
-      if types.length > 1 && !types.exists(isSealed)
+      if types.length > 1 && !hasSealed
       tpe <- types
       if tpe.name != path.filename.stripSuffix(".java")
       target = path.parent.resolve(s"${tpe.name}.java")
@@ -94,55 +93,62 @@ object JavaExtractTypeToFile {
 
   def title(name: String): String = s"Extract `$name` to a separate file"
 
-  // A sealed type without `permits` infers its subtypes from the file.
-  private def isSealed(tpe: JavaTopLevelType): Boolean =
-    tpe.tree.getModifiers().getFlags().contains(Modifier.SEALED)
-
   /** The cursor has to be on the type keyword and name, e.g. `class Foo`. */
   private def isOnDeclarationName(
       text: String,
       tpe: JavaTopLevelType,
       range: l.Range,
-  ): Boolean = {
-    val header =
-      s"\\b(class|interface|enum|record|@interface)\\s+${tpe.name}\\b".r
-    header
-      .findFirstMatchIn(text.substring(tpe.startOffset, tpe.endOffset))
-      .exists { m =>
-        val input = scala.meta.inputs.Input.String(text)
-        scala.meta.inputs.Position
-          .Range(
-            input,
-            tpe.startOffset + m.start,
-            tpe.startOffset + m.end,
-          )
-          .toLsp
-          .overlapsWith(range)
-      }
-  }
+  ): Boolean =
+    scala.meta.inputs.Position
+      .Range(
+        scala.meta.inputs.Input.String(text),
+        tpe.headerStart,
+        tpe.nameEnd,
+      )
+      .toLsp
+      .overlapsWith(range)
 
   /** Includes a Javadoc right above the declaration. */
   private def startWithJavadoc(text: String, start: Int): Int = {
     val before = text.substring(0, start).stripTrailing()
     if (before.endsWith("*/")) {
-      val open = before.lastIndexOf("/*")
+      // comments don't nest, so the one ending here starts at the first `/*`
+      // after the previous comment end
+      val previousEnd = before.lastIndexOf("*/", before.length - 3)
+      val open =
+        before.indexOf("/*", if (previousEnd < 0) 0 else previousEnd + 2)
       if (open >= 0 && before.startsWith("/**", open)) open else start
     } else start
   }
 
-  /** Removes whole lines, collapsing the blank lines left around the type. */
+  /**
+   * Removes whole lines, collapsing the blank lines left around the type. If
+   * other code shares a line with the type, only the type is removed.
+   */
   private def removalRange(text: String, start: Int, end: Int): (Int, Int) = {
     val lineStart = text.lastIndexOf('\n', start - 1) + 1
-    var e = text.indexOf('\n', end) match {
+    val lineEnd = text.indexOf('\n', end) match {
       case -1 => text.length
-      case i => i + 1
+      case i => i
     }
-    val blankBefore =
-      lineStart == 0 || text.substring(0, lineStart).endsWith("\n\n")
-    if (blankBefore) {
-      while (e < text.length && text.charAt(e) == '\n') e += 1
+    val ownsLines = text.substring(lineStart, start).isBlank &&
+      text.substring(end, lineEnd).isBlank
+    if (!ownsLines) {
+      val spaces = text
+        .substring(0, start)
+        .reverseIterator
+        .takeWhile(c => c == ' ' || c == '\t')
+        .length
+      (start - spaces, end)
+    } else {
+      var e = math.min(lineEnd + 1, text.length)
+      val blankBefore =
+        lineStart == 0 || text.substring(0, lineStart).endsWith("\n\n")
+      if (blankBefore) {
+        while (e < text.length && text.charAt(e) == '\n') e += 1
+      }
+      (lineStart, e)
     }
-    (lineStart, e)
   }
 
   private def newFileContent(

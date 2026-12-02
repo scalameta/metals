@@ -153,4 +153,144 @@ class JavaExtractTypeToFileLspSuite
     fileName = "Example.java",
     filterAction = isExtract,
   )
+  check(
+    "nested-sealed-without-permits-blocks",
+    """|package a;
+       |
+       |public class Example {
+       |  static sealed class Base {}
+       |}
+       |
+       |final class <<Helper>> extends Example.Base {}
+       |""".stripMargin,
+    "",
+    """|package a;
+       |
+       |public class Example {
+       |  static sealed class Base {}
+       |}
+       |
+       |final class Helper extends Example.Base {}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = isExtract,
+  )
+
+  check(
+    "sealed-with-permits-is-allowed",
+    """|package a;
+       |
+       |public class Example {}
+       |
+       |sealed interface Shape permits Circle {}
+       |
+       |final class <<Circle>> implements Shape {}
+       |""".stripMargin,
+    s"""|${JavaExtractTypeToFile.title("Circle")}
+        |""".stripMargin,
+    """|package a;
+       |
+       |public class Example {}
+       |
+       |sealed interface Shape permits Circle {}
+       |""".stripMargin,
+    fileName = "Example.java",
+    expectNoDiagnostics = false, // the new file is only in the editor buffer
+    filterAction = isExtract,
+    extraOperations = assertFile(
+      "Circle.java",
+      """|package a;
+         |
+         |final class Circle implements Shape {}
+         |""".stripMargin,
+    ),
+  )
+
+  check(
+    "dollar-in-name",
+    """|package a;
+       |
+       |public class Example {}
+       |
+       |class <<Helper$Impl>> {}
+       |""".stripMargin,
+    s"""|${JavaExtractTypeToFile.title("Helper$Impl")}
+        |""".stripMargin,
+    """|package a;
+       |
+       |public class Example {}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = isExtract,
+  )
+
+  check(
+    "annotation-string-mentions-name",
+    """|package a;
+       |
+       |public class Example {}
+       |
+       |@SuppressWarnings("class Helper")
+       |class <<Helper>> {}
+       |""".stripMargin,
+    s"""|${JavaExtractTypeToFile.title("Helper")}
+        |""".stripMargin,
+    """|package a;
+       |
+       |public class Example {}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = isExtract,
+    extraOperations = assertFile(
+      "Helper.java",
+      """|package a;
+         |
+         |@SuppressWarnings("class Helper")
+         |class Helper {}
+         |""".stripMargin,
+    ),
+  )
+
+  check(
+    "javadoc-containing-comment-opener",
+    """|package a;
+       |
+       |public class Example {}
+       |
+       |/** The token /* starts a comment. */
+       |class <<Helper>> {}
+       |""".stripMargin,
+    s"""|${JavaExtractTypeToFile.title("Helper")}
+        |""".stripMargin,
+    """|package a;
+       |
+       |public class Example {}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = isExtract,
+    extraOperations = assertFile(
+      "Helper.java",
+      """|package a;
+         |
+         |/** The token /* starts a comment. */
+         |class Helper {}
+         |""".stripMargin,
+    ),
+  )
+
+  check(
+    "keeps-declaration-on-the-same-line",
+    """|package a;
+       |
+       |class Example {} class <<Helper>> {}
+       |""".stripMargin,
+    s"""|${JavaExtractTypeToFile.title("Helper")}
+        |""".stripMargin,
+    """|package a;
+       |
+       |class Example {}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = isExtract,
+  )
 }
