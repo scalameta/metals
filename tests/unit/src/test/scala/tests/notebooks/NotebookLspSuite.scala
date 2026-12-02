@@ -821,7 +821,12 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
       _ = openNotebook("c1" -> "val y: Int = \"\"")
       _ <- real
     } yield {
-      assert(client.diagnostics.contains(cellPath("c1")))
+      // `nextCellDiagnostics` only warns on timeout, so check the type error
+      // really arrived: otherwise the check below proves nothing.
+      assert(
+        client.diagnostics.get(cellPath("c1")).exists(_.nonEmpty),
+        "real notebook cell should get the type mismatch diagnostic",
+      )
       assert(
         !client.diagnostics.contains(NotebookProvider.uriToPath(gitCellUri)),
         "git: notebook copy should not get diagnostics",
