@@ -784,6 +784,51 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     } yield ()
   }
 
+  test("git-scheme-notebook-is-ignored") {
+    // VS Code's git extension opens read-only `git:` copies of modified
+    // notebooks for quick-diff (#9111). They must not be typechecked: their
+    // cells would otherwise get (fallback compiler) diagnostics of their own.
+    cleanWorkspace()
+    def gitNotebookUri =
+      s"git:${ipynb.toURI.getRawPath}?%7B%22ref%22%3A%22~%22%7D"
+    def gitCellUri = s"${cellUri("c1")}W0sZ2l0"
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = server.fullServer.notebookDidOpen(
+        new l.DidOpenNotebookDocumentParams(
+          new l.NotebookDocument(
+            gitNotebookUri,
+            "jupyter-notebook",
+            1,
+            List(new l.NotebookCell(l.NotebookCellKind.Code, gitCellUri)).asJava,
+          ),
+          List(
+            new l.TextDocumentItem(gitCellUri, "scala", 1, "val x: Int = \"\"")
+          ).asJava,
+        )
+      )
+      // The real notebook is handled after the git copy, so once its
+      // diagnostics arrive the git copy would have published too.
+      real = nextCellDiagnostics(cellPath("c1"), _.nonEmpty)
+      _ = openNotebook("c1" -> "val y: Int = \"\"")
+      _ <- real
+    } yield {
+      assert(client.diagnostics.contains(cellPath("c1")))
+      assert(
+        !client.diagnostics.contains(NotebookProvider.uriToPath(gitCellUri)),
+        "git: notebook copy should not get diagnostics",
+      )
+    }
+  }
+
   test("cell-under-a-target's-source-root-prefers-that-target") {
     // bestTarget must prefer a location-compatible candidate from
     // BuildTargets.sourceBuildTargets (same preference inverseSources gives
