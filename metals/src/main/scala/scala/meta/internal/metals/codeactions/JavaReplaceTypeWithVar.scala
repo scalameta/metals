@@ -30,14 +30,20 @@ class JavaReplaceTypeWithVar(
       token: CancelToken,
   )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
     val path = params.getTextDocument().getUri().toAbsolutePath
-    val position = params.getRange().getStart()
+    val range = params.getRange()
+    val position = range.getStart()
     // avoid compiling the file unless the line looks like an initialized declaration
     val maybeDeclaration = buffers
       .get(path)
       .flatMap(_.linesIterator.drop(position.getLine()).nextOption())
-      .exists(line =>
-        JavaReplaceTypeWithVar.Declaration.findFirstIn(line).isDefined
-      )
+      .flatMap(JavaReplaceTypeWithVar.Declaration.findFirstMatchIn(_))
+      .exists { declaration =>
+        // a selection beyond the declared type and name is not a request to change the type
+        val end = range.getEnd()
+        range.getStart() == end ||
+        (end.getLine() == position.getLine() &&
+          end.getCharacter() <= declaration.end - 1)
+      }
     if (!maybeDeclaration) Future.successful(Nil)
     else
       compilers
@@ -63,5 +69,5 @@ class JavaReplaceTypeWithVar(
 
 object JavaReplaceTypeWithVar {
   val title = "Replace explicit type with `var`"
-  private val Declaration = """[\w$>\]]\s+[\w$]+\s*=[^=]""".r
+  private val Declaration = """[\w$>\]]\s+[\w$]+\s*=(?!=)""".r
 }
