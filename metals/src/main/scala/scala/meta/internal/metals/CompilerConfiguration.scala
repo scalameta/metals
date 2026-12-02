@@ -168,7 +168,7 @@ class CompilerConfiguration(
     private val pc =
       configure(JavaPresentationCompiler(), search, completionItemPriority)
         .newInstance(
-          "default-java",
+          CompilerConfiguration.StandaloneJavaTarget,
           classpath.asJava,
           List.empty[String].asJava,
         )
@@ -683,6 +683,10 @@ class CompilerConfiguration(
 }
 
 object CompilerConfiguration {
+
+  /** Target id of the Java presentation compiler used for files without a build target. */
+  val StandaloneJavaTarget = "default-java"
+
   private val excludedJavaPcOptionPrefixes = List(
     "-J", "@", "-Xplugin:", "-Xep", "-proc:",
   )

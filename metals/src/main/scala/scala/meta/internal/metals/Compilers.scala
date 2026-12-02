@@ -729,11 +729,16 @@ class Compilers(
       data <- item.data
       target = new BuildTargetIdentifier(data.target)
       compiler <-
-        if (data.kind == CompletionItemData.JavaKind)
-          cache.get(PresentationCompilerKey.JavaBuildTarget(target)).collect {
+        if (data.kind == CompletionItemData.JavaKind) {
+          // files without a build target are served by the default Java compiler
+          val key =
+            if (data.target == CompilerConfiguration.StandaloneJavaTarget)
+              PresentationCompilerKey.Default(s.Language.JAVA)
+            else PresentationCompilerKey.JavaBuildTarget(target)
+          cache.get(key).collect {
             case lazyPc if lazyPc != null => lazyPc.await
           }
-        else buildTargetPCFromCache(target)
+        } else buildTargetPCFromCache(target)
     } yield compiler.completionItemResolve(item, data.symbol).asScala
   }.getOrElse(Future.successful(item))
 

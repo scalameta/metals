@@ -569,9 +569,10 @@ class JavaCompletionProvider(
 
     item.setDetail(detail)
 
-    // local symbols have no documentation, so there is nothing to resolve
+    // local symbols (`local` + digits, not a package named `local`) have no
+    // documentation, so there is nothing to resolve
     val symbol = SemanticdbSymbol.fromElement(element)
-    if (!symbol.startsWith("local"))
+    if (!symbol.matches("local\\d+"))
       item.setData(
         CompletionItemData(
           symbol,
