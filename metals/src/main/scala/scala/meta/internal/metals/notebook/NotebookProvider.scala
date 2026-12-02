@@ -72,7 +72,7 @@ final class NotebookProvider(
       params: DidOpenNotebookDocumentParams
   ): CellChanges = {
     val result = for {
-      ipynbPath <- params.getNotebookDocument.getUri.toAbsolutePathSafe
+      ipynbPath <- notebookPath(params.getNotebookDocument.getUri)
       languageById =
         params.getCellTextDocuments.asScala.toMapBy(_.getUri, _.getLanguageId)
       // The full cell order, any kind/language: `applyStructureChange`'s
@@ -103,7 +103,7 @@ final class NotebookProvider(
       params: DidChangeNotebookDocumentParams
   ): CellChanges = {
     val result = for {
-      ipynbPath <- params.getNotebookDocument.getUri.toAbsolutePathSafe
+      ipynbPath <- notebookPath(params.getNotebookDocument.getUri)
     } yield {
       val cellsChange =
         Option(params.getChange).flatMap(c => Option(c.getCells))
@@ -150,7 +150,7 @@ final class NotebookProvider(
   }
 
   def didClose(params: DidCloseNotebookDocumentParams): CellChanges =
-    params.getNotebookDocument.getUri.toAbsolutePathSafe
+    notebookPath(params.getNotebookDocument.getUri)
       .map(ipynbPath => CellChanges(closed = forgetNotebook(ipynbPath)))
       .getOrElse(CellChanges())
 
@@ -464,6 +464,17 @@ object NotebookProvider {
   val scheme: String = "vscode-notebook-cell"
 
   def isNotebookCellUri(uri: String): Boolean = uri.startsWith(s"$scheme:")
+
+  /**
+   * Only notebooks backed by a real file get language support. Others, like
+   * the read-only `git:` copies VS Code opens for quick-diff, would otherwise
+   * share synthetic cell/script paths with the real notebook (see
+   * [[notebookScratchDir]]) and get typechecked a second time.
+   */
+  def isFileNotebookUri(uri: String): Boolean = uri.startsWith("file:")
+
+  private def notebookPath(uri: String): Option[AbsolutePath] =
+    if (isFileNotebookUri(uri)) uri.toAbsolutePathSafe else None
 
   /**
    * Deterministic, registry-free mapping from a `vscode-notebook-cell:` uri

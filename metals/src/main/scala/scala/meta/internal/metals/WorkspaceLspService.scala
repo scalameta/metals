@@ -29,6 +29,7 @@ import scala.meta.internal.metals.doctor.DoctorVisibilityDidChangeParams
 import scala.meta.internal.metals.doctor.HeadDoctor
 import scala.meta.internal.metals.findfiles.FindTextInDependencyJarsRequest
 import scala.meta.internal.metals.logging.LanguageClientLogger
+import scala.meta.internal.metals.notebook.NotebookProvider
 import scala.meta.internal.parsing.ClassFinderGranularity
 import scala.meta.internal.pc
 import scala.meta.internal.tvp.MetalsTreeViewChildrenResult
@@ -512,18 +513,38 @@ class WorkspaceLspService(
     getServiceFor(params.getTextDocument().getUri()).didSave(params)
 
   override def notebookDidOpen(params: DidOpenNotebookDocumentParams): Unit =
-    getServiceFor(params.getNotebookDocument.getUri).notebookDidOpen(params)
+    withFileNotebook(params.getNotebookDocument.getUri)(
+      _.notebookDidOpen(params)
+    )
 
   override def notebookDidChange(
       params: DidChangeNotebookDocumentParams
   ): Unit =
-    getServiceFor(params.getNotebookDocument.getUri).notebookDidChange(params)
+    withFileNotebook(params.getNotebookDocument.getUri)(
+      _.notebookDidChange(params)
+    )
 
   override def notebookDidSave(params: DidSaveNotebookDocumentParams): Unit =
-    getServiceFor(params.getNotebookDocument.getUri).notebookDidSave(params)
+    withFileNotebook(params.getNotebookDocument.getUri)(
+      _.notebookDidSave(params)
+    )
 
   override def notebookDidClose(params: DidCloseNotebookDocumentParams): Unit =
-    getServiceFor(params.getNotebookDocument.getUri).notebookDidClose(params)
+    withFileNotebook(params.getNotebookDocument.getUri)(
+      _.notebookDidClose(params)
+    )
+
+  /**
+   * Editors also open read-only copies of notebooks under other uri schemes,
+   * e.g. VS Code's git extension opens `git:` copies of modified notebooks
+   * for its quick-diff gutter. These aren't real files we can give language
+   * support to, so ignore them instead of failing to resolve their path.
+   */
+  private def withFileNotebook(
+      uri: String
+  )(f: MetalsLspService => Unit): Unit =
+    if (NotebookProvider.isFileNotebookUri(uri)) f(getServiceFor(uri))
+    else scribe.debug(s"Ignoring notebook with a non-file uri: $uri")
 
   override def definition(
       position: TextDocumentPositionParams
