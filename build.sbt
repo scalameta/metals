@@ -339,7 +339,6 @@ publish / skip := true
 lazy val interfaces = project
   .in(file("mtags-interfaces"))
   .settings(
-    onScala213,
     moduleName := "mtags-interfaces",
     autoScalaLibrary := false,
     mimaPreviousArtifacts := Set(
@@ -364,7 +363,7 @@ lazy val interfaces = project
 
 lazy val turbine = project
   .in(file("vendor/turbine"))
-  .settings(sharedSettings, onScala213)
+  .settings(sharedSettings)
   .settings(
     moduleName := "turbine",
     Compile / packageSrc / publishArtifact := true,
@@ -388,7 +387,7 @@ lazy val turbine = project
   )
 lazy val jsemanticdb = project
   .in(file("jsemanticdb"))
-  .settings(sharedSettings, onScala213)
+  .settings(sharedSettings)
   .settings(
     moduleName := "jsemanticdb",
     Compile / packageSrc / publishArtifact := true,
