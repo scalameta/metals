@@ -35,13 +35,19 @@ trait GlobalProxy { this: MetalsGlobal =>
     var result = r.get(MetalsAskPollMillis)
     while (result.isEmpty) {
       if (!compileRunner.isAlive) {
-        logger.warn(
-          "the presentation compiler thread is not alive, " +
-            "giving up on waiting for its response"
-        )
-        throw new MissingResponse
+        // The thread could have completed the response right before it exited.
+        if (r.isComplete) {
+          result = Some(r.get)
+        } else {
+          logger.warn(
+            "the presentation compiler thread is not alive, " +
+              "giving up on waiting for its response"
+          )
+          throw new MissingResponse
+        }
+      } else {
+        result = r.get(MetalsAskPollMillis)
       }
-      result = r.get(MetalsAskPollMillis)
     }
     result.get match {
       case Left(value) =>

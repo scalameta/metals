@@ -17,4 +17,4 @@
 --add-exports=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED
 -Dcoursier.exception-retry=8
 -Dcoursier.exception-retry-backoff-initial-delay=1s
--Dcoursier.exception-retry-backoff-max-delay=20s
+-Dcoursier.exception-retry-backoff-multiplier=1.5
