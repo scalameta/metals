@@ -74,13 +74,17 @@ class MbtReferenceCacheSuite
       )
       cacheDir = workspace.resolve(Directories.semanticdbCache)
       _ = assert(cacheDir.exists, s"Cache directory should exist: $cacheDir")
-      cacheFiles = cacheDir.listRecursive.filter(_.isFile).toList
+      cacheFiles = cacheDir.listRecursive
+        .filter(_.isFile)
+        .map(file => cacheDir.toNIO.relativize(file.toNIO).toString)
+        .map(_.replace('\\', '/'))
+        .toList
       _ = assertNoDiff(
-        cacheFiles.sortBy(_.toString).mkString("\n"),
-        s"""
-           |${cacheDir}/a/src/main/scala/a/Downstream.java.semanticdb
-           |${cacheDir}/a/src/main/scala/a/Upstream.java.semanticdb
-           |""".stripMargin,
+        cacheFiles.sorted.mkString("\n"),
+        """
+          |a/src/main/scala/a/Downstream.java.semanticdb
+          |a/src/main/scala/a/Upstream.java.semanticdb
+          |""".stripMargin,
       )
     } yield ()
   }
