@@ -12,6 +12,7 @@ import scala.meta.internal.metals.ScalaVersions
 import scala.meta.internal.metals.ScalacDiagnostic
 import scala.meta.internal.metals.codeactions.CodeAction
 import scala.meta.io.AbsolutePath
+import scala.meta.pc.AutoImportsResult
 import scala.meta.pc.CancelToken
 
 import org.eclipse.lsp4j as l
@@ -47,6 +48,7 @@ sealed abstract class ImportMissingSymbol(
 
     val uri = params.getTextDocument().getUri()
     val file = uri.toAbsolutePath
+    val isJavaFile = file.toLanguage.isJava
     lazy val isScala3 =
       buildTargets.scalaVersion(file).exists(ScalaVersions.isScala3Version)
 
@@ -83,40 +85,19 @@ sealed abstract class ImportMissingSymbol(
       mainAction
     }
 
-    def importMissingSymbol(
+    def toActions(
         diagnostic: l.Diagnostic,
         name: String,
-        findExtensionMethods: Boolean,
-    ): Future[Seq[l.CodeAction]] = {
-      val offset =
-        if (isScala3) diagnostic.getRange().getEnd()
-        else diagnostic.getRange().getStart()
-
-      val textDocumentPositionParams = new l.TextDocumentPositionParams(
-        params.getTextDocument(),
-        offset,
-      )
-      compilers
-        .autoImports(
-          textDocumentPositionParams,
-          name,
-          findExtensionMethods,
-          token,
+        imports: Seq[AutoImportsResult],
+    ): Seq[l.CodeAction] =
+      imports.map { result =>
+        CodeActionBuilder.build(
+          title = ImportMissingSymbol.title(name, result.packageName),
+          kind = this.kind,
+          diagnostics = List(diagnostic),
+          changes = List(file -> result.edits.asScala.toSeq),
         )
-        .map { imports =>
-          imports.asScala.map { i =>
-            val uri = params.getTextDocument().getUri()
-            val edit = List(uri.toAbsolutePath -> i.edits.asScala.toSeq)
-
-            CodeActionBuilder.build(
-              title = ImportMissingSymbol.title(name, i.packageName),
-              kind = this.kind,
-              diagnostics = List(diagnostic),
-              changes = edit,
-            )
-          }.toSeq
-        }
-    }
+      }
 
     def importMissingSymbols(
         codeActions: Seq[l.CodeAction]
@@ -151,22 +132,48 @@ sealed abstract class ImportMissingSymbol(
     Future
       .sequence(
         getDiagnostics(params)
+          .filter(diagnostic =>
+            isImportAllSourceAction || params
+              .getRange()
+              .overlapsWith(diagnostic.getRange())
+          )
           .collect {
-            case d @ MissingSymbol(name, findExtensionMethods)
-                if this.isImportAllSourceAction || params
-                  .getRange()
-                  .overlapsWith(d.getRange()) =>
-              importMissingSymbol(d, name, findExtensionMethods)
+            case diagnostic @ JavacDiagnostic.MissingPackage() if isJavaFile =>
+              val position = new l.TextDocumentPositionParams(
+                params.getTextDocument(),
+                diagnostic.getRange().getStart(),
+              )
+              compilers.autoImportsForJavaQualifier(position, token).map {
+                _.map { case (name, imports) =>
+                  Some(name) -> toActions(diagnostic, name, imports)
+                }
+              }
+            case diagnostic @ MissingSymbol(name, findExtensionMethods) =>
+              val offset =
+                if (isScala3) diagnostic.getRange().getEnd()
+                else diagnostic.getRange().getStart()
+              val position =
+                new l.TextDocumentPositionParams(
+                  params.getTextDocument(),
+                  offset,
+                )
+              val groupName = diagnostic match {
+                case _ if isJavaFile => Some(name)
+                case ScalacDiagnostic.SymbolNotFound(name) => Some(name)
+                case _ => None
+              }
+              compilers
+                .autoImports(position, name, findExtensionMethods, token)
+                .map { imports =>
+                  val actions =
+                    toActions(diagnostic, name, imports.asScala.toSeq)
+                  Option
+                    .when(isJavaFile || actions.nonEmpty)(groupName -> actions)
+                }
           }
       )
       .map { actions =>
-        val groupedByImported = actions
-          .filter(_.nonEmpty)
-          .groupBy(
-            _.head.getDiagnostics().asScala.headOption.collect {
-              case ScalacDiagnostic.SymbolNotFound(name) => name
-            }
-          )
+        val groupedByImported = actions.flatten.groupMap(_._1)(_._2)
         val deduplicated = groupedByImported.flatMap {
           case (None, actions) =>
             actions

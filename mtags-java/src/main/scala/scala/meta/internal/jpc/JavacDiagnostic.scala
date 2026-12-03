@@ -44,6 +44,13 @@ object JavacDiagnostic {
       }
   }
 
+  object MissingPackage {
+    private val Code = "compiler.err.doesnt.exist"
+
+    def unapply(d: l.Diagnostic): Boolean =
+      d.getCode != null && d.getCode.isLeft && d.getCode.getLeft == Code
+  }
+
   // Example errors:
   // error: incompatible types: java.lang.String cannot be converted to int
   // error: incompatible types: possible lossy conversion from double to int

@@ -233,9 +233,16 @@ case class JavaPresentationCompiler(
       isExtension: lang.Boolean
   ): CompletableFuture[util.List[AutoImportsResult]] = {
     request(params, util.Collections.emptyList[AutoImportsResult]()) { pc =>
-      new JavaAutoImportProvider(pc, params, name).autoImports().asJava
+      new JavaAutoImportProvider(pc, params).autoImports(name).asJava
     }
   }
+
+  def autoImportsForQualifier(
+      params: OffsetParams
+  ): CompletableFuture[Option[(String, List[AutoImportsResult])]] =
+    request[Option[(String, List[AutoImportsResult])]](params, None) { pc =>
+      new JavaAutoImportProvider(pc, params).autoImportsForQualifier()
+    }
 
   override def implementAbstractMembers(
       params: OffsetParams

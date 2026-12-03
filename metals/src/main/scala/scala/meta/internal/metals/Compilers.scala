@@ -27,6 +27,7 @@ import scala.meta.inputs.Input
 import scala.meta.inputs.Position
 import scala.meta.internal
 import scala.meta.internal.async.CompletableCancelToken
+import scala.meta.internal.jpc.JavaPresentationCompiler
 import scala.meta.internal.metals.CompilerOffsetParamsUtils
 import scala.meta.internal.metals.CompilerRangeParamsUtils
 import scala.meta.internal.metals.Compilers.PresentationCompilerKey
@@ -1042,21 +1043,36 @@ class Compilers(
       token: CancelToken,
   ): Future[ju.List[AutoImportsResult]] = {
     withPCAndAdjustLsp(params) { (pc, pos, adjust) =>
-      pc.autoImports(
-        name,
-        CompilerOffsetParamsUtils.fromPos(
-          pos,
-          token,
-          outlineFilesProvider.getOutlineFiles(pc.buildTargetId()),
-        ),
-        findExtensionMethods,
-      ).asScala
+      val offset = CompilerOffsetParamsUtils.fromPos(
+        pos,
+        token,
+        outlineFilesProvider.getOutlineFiles(pc.buildTargetId()),
+      )
+      pc.autoImports(name, offset, findExtensionMethods)
+        .asScala
         .map { list =>
           list.map(adjust.adjustImportResult)
           list
         }
     }
   }.getOrElse(Future.successful(Nil.asJava))
+
+  def autoImportsForJavaQualifier(
+      params: TextDocumentPositionParams,
+      token: CancelToken,
+  ): Future[Option[(String, List[AutoImportsResult])]] = {
+    withPCAndAdjustLsp(params) {
+      case (java: JavaPresentationCompiler, pos, adjust) =>
+        val offset = CompilerOffsetParamsUtils.fromPos(pos, token)
+        java.autoImportsForQualifier(offset).asScala.map { result =>
+          result.foreach { case (_, imports) =>
+            imports.foreach(adjust.adjustImportResult)
+          }
+          result
+        }
+      case _ => Future.successful(None)
+    }.getOrElse(Future.successful(None))
+  }
 
   def insertInferredType(
       params: TextDocumentPositionParams,

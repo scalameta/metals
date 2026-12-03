@@ -94,8 +94,10 @@ class ImportMissingSymbolJavaLspSuite
        |  String tag = Locale<<.ROOT>>.toLanguageTag();
        |}
        |""".stripMargin,
-    "",
+    ImportMissingSymbol.title("Locale", "java.util"),
     """|package a;
+       |
+       |import java.util.Locale;
        |
        |public class Example {
        |  String tag = Locale.ROOT.toLanguageTag();
@@ -103,7 +105,6 @@ class ImportMissingSymbolJavaLspSuite
        |""".stripMargin,
     fileName = "Example.java",
     filterAction = onlyImport,
-    expectNoDiagnostics = false,
     awaitDiagnostics = Some(
       _.exists(
         _.getCode.getLeft ==
@@ -168,15 +169,16 @@ class ImportMissingSymbolJavaLspSuite
          |}
          |""".stripMargin
     ),
-    "",
+    SourceAddMissingImports.title,
     """|package a;
+       |
+       |import first.Factory;
        |public class Example {
        |  int x = Factory.X.length();
        |  int y = Factory.X.length();
        |}
        |""".stripMargin,
     kind = List(SourceAddMissingImports.kind),
-    expectNoDiagnostics = false,
     awaitDiagnostics = Some(
       _.count(_.getCode.getLeft == missingPackageCode) == 2
     ),
@@ -221,7 +223,7 @@ class ImportMissingSymbolJavaLspSuite
        |  Object category = Locale<<.Category>>.DISPLAY;
        |}
        |""".stripMargin,
-    "",
+    ImportMissingSymbol.title("Locale", "java.util"),
     "",
     fileName = "Example.java",
     expectNoDiagnostics = false,
@@ -270,7 +272,7 @@ class ImportMissingSymbolJavaLspSuite
       actions <- server.fullServer.codeAction(params).asScala
     } yield assertEquals(
       actions.asScala.filter(onlyImport).map(_.getTitle).toList,
-      Nil,
+      List(ImportMissingSymbol.title("Locale", "java.util")),
     )
   }
 
@@ -495,15 +497,16 @@ class ImportMissingSymbolJavaLspSuite
        |  Object value = new Locale<<.Builder>>();
        |}
        |""".stripMargin,
-    "",
+    ImportMissingSymbol.title("Locale", "java.util"),
     """|package a;
+       |
+       |import java.util.Locale;
        |public class Example {
        |  Object value = new Locale.Builder();
        |}
        |""".stripMargin,
     fileName = "Example.java",
     filterAction = onlyImport,
-    expectNoDiagnostics = false,
     awaitDiagnostics = Some(_.exists(_.getCode.getLeft == missingPackageCode)),
   )
 
@@ -514,15 +517,16 @@ class ImportMissingSymbolJavaLspSuite
        |  Object value = new AbstractMap<<.SimpleEntry>><>("key", "value");
        |}
        |""".stripMargin,
-    "",
+    ImportMissingSymbol.title("AbstractMap", "java.util"),
     """|package a;
+       |
+       |import java.util.AbstractMap;
        |public class Example {
        |  Object value = new AbstractMap.SimpleEntry<>("key", "value");
        |}
        |""".stripMargin,
     fileName = "Example.java",
     filterAction = onlyImport,
-    expectNoDiagnostics = false,
     awaitDiagnostics = Some(_.exists(_.getCode.getLeft == missingPackageCode)),
   )
 
@@ -554,8 +558,10 @@ class ImportMissingSymbolJavaLspSuite
          |package fields;
          |public class Indirect extends Hidden {}
          |""".stripMargin,
-    "",
+    SourceAddMissingImports.title,
     """|package a;
+       |
+       |import fields.Inherited;
        |public class Example {
        |  int x = Hidden.X.length();
        |  int y = Inherited.X.length();
@@ -599,8 +605,10 @@ class ImportMissingSymbolJavaLspSuite
          |interface BranchTwo extends Left {}
          |public class Shared implements BranchOne, BranchTwo {}
          |""".stripMargin,
-    "",
+    SourceAddMissingImports.title,
     """|package a;
+       |
+       |import nested.Shared;
        |public class Example {
        |  Hidden.X hidden;
        |  Indirect.X indirect;
@@ -637,7 +645,7 @@ class ImportMissingSymbolJavaLspSuite
           |interface Root { String X = ""; }
           |${diamondLayers}public class Diamond implements Left25, Right25 {}
           |""".stripMargin,
-    "",
+    ImportMissingSymbol.title("Diamond", "diamond"),
     "",
     filterAction = onlyImport,
     expectNoDiagnostics = false,

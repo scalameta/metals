@@ -104,7 +104,7 @@ object TurbineCompiler {
       Optional.empty(),
     )
     val lowered = Lower.lowerAll(
-      Lower.LowerOptions.createDefault(),
+      Lower.LowerOptions.builder().emitPrivateFields(true).build(),
       result.units(),
       result.modules(),
       result.classPathEnv(),
