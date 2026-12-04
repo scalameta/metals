@@ -270,7 +270,7 @@ class BuildServerConnection private[metals] (
         )
       )
       register(
-        // still used for build servers without buildTarget/jvmRunEnvironment
+        // Metals doesn't use buildTarget/jvmRunEnvironment for main class discovery yet
         server =>
           server.buildTargetScalaMainClasses(params): @nowarn(
             "cat=deprecation"
@@ -298,7 +298,7 @@ class BuildServerConnection private[metals] (
         )
       )
       register(
-        // still used for build servers without buildTarget/jvmRunEnvironment
+        // BSP has no non-deprecated request that lists test classes
         server =>
           server.buildTargetScalaTestClasses(params): @nowarn(
             "cat=deprecation"

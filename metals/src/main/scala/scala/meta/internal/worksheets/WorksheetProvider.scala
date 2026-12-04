@@ -374,6 +374,7 @@ class WorksheetProvider(
       def run(): Unit = {
         if (thread.isAlive()) {
           scribe.warn(s"thread stop: ${thread.getName()}")
+          // Thread.stop() throws UnsupportedOperationException on JDK 20+
           thread.stop(): @nowarn("cat=deprecation")
         }
       }
