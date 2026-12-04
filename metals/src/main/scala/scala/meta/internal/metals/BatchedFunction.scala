@@ -116,7 +116,7 @@ final class BatchedFunction[A, B](
   }
   private def runAcquire(): Unit = {
     lazy val promise = {
-      val p = Promise[B]
+      val p = Promise[B]()
       p.future.onComplete { _ => unlock() }
       p
     }

@@ -135,8 +135,8 @@ final class Debugger(server: RemoteServer)(implicit ec: ExecutionContext) {
           callback(completions)
           step(threadId, DebugStep.Continue)
         }
-      case cause =>
-        val error = s"Unsupported debug step $cause"
+      case null =>
+        val error = "Unsupported debug step null"
         Future.failed(new IllegalStateException(error))
     }
   }
