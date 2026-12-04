@@ -118,7 +118,7 @@ abstract class SupportedScalaVersions {
       }
       .toList
       .sortBy(_._1)
-      .map { case (major, vers) =>
+      .map { (major, vers) =>
         formatSingle(major, vers.sortBy(_.patch).map(_.toString()))
       }
       .mkString("")

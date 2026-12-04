@@ -67,7 +67,7 @@ abstract class BaseRenameLspSuite(name: String) extends BaseLspSuite(name) {
       val files = FileLayout.mapFromString(input)
 
       val expectedFiles = (renamedTo: String) =>
-        files.map { case (file, code) =>
+        files.map { (file, code) =>
           fileRenames.getOrElse(file, file) -> {
             val expectedName = Identifier.backtickWrap(renamedTo)
             val expected = if (!notRenamed) {
@@ -133,7 +133,7 @@ abstract class BaseRenameLspSuite(name: String) extends BaseLspSuite(name) {
                   _ =>
                     Future
                       .sequence {
-                        files.map { case (file, code) =>
+                        files.map { (file, code) =>
                           for {
                             _ <- server.didChange(file)(_ =>
                               code.replaceAll(allMarkersRegex, "")

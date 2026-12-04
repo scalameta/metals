@@ -14,7 +14,7 @@ object BazelLabels {
   }
 
   def packageKey(ruleLabel: String): Option[String] =
-    splitLabel(ruleLabel).map { case (pkg, _) => s"//$pkg" }
+    splitLabel(ruleLabel).map { (pkg, _) => s"//$pkg" }
 
   /**
    * Map a Bazel file label `//path/to:File.ext` to a workspace-relative path

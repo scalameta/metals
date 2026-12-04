@@ -34,7 +34,7 @@ class BazelMavenMatchExternalDepsSuite extends BaseSuite {
       coordsToVersion: Seq[(String, String)],
   ): MavenHub = {
     val entries = coordsToVersion
-      .map { case (coord, version) =>
+      .map { (coord, version) =>
         s""""$coord": { "version": "$version" }"""
       }
       .mkString(",\n    ")

@@ -159,7 +159,7 @@ object SuppressWarnings {
           ann.argsRange
       }
       .flatten
-      .map { case (open, close) => ExistingSuppressWarnings(open, close) }
+      .map { (open, close) => ExistingSuppressWarnings(open, close) }
 
   private def appendWarningEdit(
       text: String,

@@ -45,7 +45,7 @@ final class TimerProvider(time: Time, metrics: infra.MonitoringClient)(implicit
       metricName: Option[String] = None,
       transformEvent: infra.Event => infra.Event = identity,
   )(thunk: => Future[T]): Future[T] = {
-    withTimer(didWhat, reportStatus, onlyIf)(thunk).map { case (timer, value) =>
+    withTimer(didWhat, reportStatus, onlyIf)(thunk).map { (timer, value) =>
       metricName.foreach { name =>
         val baseEvent = infra.Event.duration(name, timer.elapsed)
         val event = transformEvent(baseEvent)

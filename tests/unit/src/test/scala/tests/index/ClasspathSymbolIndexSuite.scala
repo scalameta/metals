@@ -34,7 +34,7 @@ class ClasspathDefinitionIndexSuite extends munit.FunSuite {
       libs().asModules.foreach(module => index.addDependencyModule(module))
 
       val defns = index.definitions(Symbol(symbol))
-      val obtained = defns.map { case (module, d) =>
+      val obtained = defns.map { (module, d) =>
         val Array(_, jarpath) = d.path.toURI.toString().split("!")
         val input = d.path.toInputFromBuffers(buffers).copy(path = jarpath)
         val range = d.range.get

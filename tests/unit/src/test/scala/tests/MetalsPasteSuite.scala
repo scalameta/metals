@@ -319,7 +319,7 @@ class MetalsPasteSuite
 
       val files = FileLayout.mapFromString(layout)
       val (originFile, originFileContent) = files
-        .find { case (_, content) =>
+        .find { (_, content) =>
           content.contains(fromMarkerStart)
         }
         .getOrElse(
@@ -342,7 +342,7 @@ class MetalsPasteSuite
         .take(originEndRange - originStartRange)
 
       val (destinationFile, destinationFileContent) = files
-        .find { case (_, content) =>
+        .find { (_, content) =>
           content.contains(toMarkerStart)
         }
         .getOrElse(throw new RuntimeException("No from marker specified"))

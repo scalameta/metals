@@ -80,7 +80,7 @@ class FallbackDefinitionProvider(
           case None => List("_empty_")
           case Some(value) =>
             // generate packages from all the package statements
-            value.foldLeft(Seq.empty[String]) { case (pre, suffix) =>
+            value.foldLeft(Seq.empty[String]) { (pre, suffix) =>
               if (pre.isEmpty) List(suffix)
               else pre :+ (pre.last + "." + suffix)
             }

@@ -32,7 +32,7 @@ final class Fingerprints(conn: () => Connection) {
       symbolStmt = conn().prepareStatement(
         s"insert into fingerprints (path, text, md5) values (?, ?, ?)"
       )
-      all.foreach { case (path, fingerprints) =>
+      all.foreach { (path, fingerprints) =>
         scribe.debug(s"Saving ${fingerprints.length} fingerprints for $path")
         fingerprints.foreach { fingerprint =>
           symbolStmt.setString(1, path.toString())
@@ -58,10 +58,10 @@ final class Fingerprints(conn: () => Connection) {
         val md5 = rs.getString(3)
         AbsolutePath(Paths.get(path)) -> Fingerprint(text, md5)
       }
-      .groupBy { case (path, _) => path }
-      .map { case (path, fingerprints) =>
+      .groupBy { (path, _) => path }
+      .map { (path, fingerprints) =>
         scribe.debug(s"Loading ${fingerprints.length} fingerprints for $path")
-        path -> fingerprints.map { case (_, finger) => finger }
+        path -> fingerprints.map { (_, finger) => finger }
       }
       .toMap
     clearAll()

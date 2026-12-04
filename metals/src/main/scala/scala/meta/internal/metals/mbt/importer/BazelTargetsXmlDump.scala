@@ -93,7 +93,7 @@ class BazelTargetsXmlDump(xmlDump: String) {
   def externalDepsByTarget(
       reachableLabelsByTarget: Map[String, List[String]]
   ): Map[String, List[String]] =
-    reachableLabelsByTarget.map { case (target, deps) =>
+    reachableLabelsByTarget.map { (target, deps) =>
       target -> deps.filter(isExternalDep)
     }
 

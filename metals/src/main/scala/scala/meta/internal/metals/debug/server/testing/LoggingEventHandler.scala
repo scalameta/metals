@@ -31,7 +31,7 @@ class LoggingEventHandler(listener: DebuggeeListener)
 
   protected def formatMetrics(metrics: List[(Int, String)]): String = {
     val relevant = metrics.iterator.filter(_._1 > 0)
-    relevant.map { case (value, metric) => value + " " + metric }.mkString(", ")
+    relevant.map { (value, metric) => value + " " + metric }.mkString(", ")
   }
 
   override def handle(event: TestSuiteEvent): Unit = event match {
@@ -127,9 +127,9 @@ class LoggingEventHandler(listener: DebuggeeListener)
       if (testsFailedBySuite.nonEmpty) {
         info("")
         info("Failed:")
-        testsFailedBySuite.foreach { case (suiteName, failedTests) =>
+        testsFailedBySuite.foreach { (suiteName, failedTests) =>
           info(s"- $suiteName:")
-          val summary = failedTests.map { case (suiteName, failureMsg) =>
+          val summary = failedTests.map { (suiteName, failureMsg) =>
             TestSuiteEventHandler.formatError(
               suiteName,
               failureMsg,

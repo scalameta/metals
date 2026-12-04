@@ -75,7 +75,7 @@ case class MbtBuild(
     } else {
       val knownNamespaces = getNamespaces.keySet.asScala.toSet
       val modulesById = getDependencyModules().asScala.map(m => m.id -> m).toMap
-      getNamespaces.asScala.toSeq.map { case (name, namespace) =>
+      getNamespaces.asScala.toSeq.map { (name, namespace) =>
         val dependsOnIds =
           namespace.getDependsOn.asScala.toSeq.distinct.flatMap { depName =>
             if (knownNamespaces.contains(depName)) {
@@ -221,7 +221,7 @@ object MbtBuild {
 
     val mergedNamespaces =
       new ju.LinkedHashMap[String, MbtNamespace](a.getNamespaces)
-    b.getNamespaces.asScala.foreach { case (key, ns) =>
+    b.getNamespaces.asScala.foreach { (key, ns) =>
       if (mergedNamespaces.containsKey(key))
         scribe.warn(
           s"mbt-merge: namespace '$key' is defined by multiple importers; last one wins."

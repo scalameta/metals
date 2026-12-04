@@ -131,7 +131,7 @@ case class UserConfiguration(
   override def toString(): String = {
     val fields = LinkedHashMap.empty[String, Any]
     for (option <- UserConfiguration.settings)
-      option.jsonEntry(this).foreach { case (key, value) =>
+      option.jsonEntry(this).foreach { (key, value) =>
         fields.put(key, value)
       }
     val gson = new GsonBuilder().setPrettyPrinting().create()

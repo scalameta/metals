@@ -79,7 +79,7 @@ class MunitTestFinder(
         template.body.children.foreach {
           // test("testname".only|ignore|tag) {}
           case appl: Term.Apply if hasTestCall(appl, occurences) =>
-            getTestCallWithTestName(appl).foreach { case (test, testname) =>
+            getTestCallWithTestName(appl).foreach { (test, testname) =>
               val location = test.pos.toLsp.toLocation(uri)
               val entry = TestCaseEntry(testname.value, location)
               testcases.addOne(entry)
@@ -88,7 +88,7 @@ class MunitTestFinder(
           // helper_function("testname", ...) where helper_function was previously found as a potential test function
           case appl: Term.Apply =>
             val nameOpt = extractFunctionName(appl)
-            nameOpt.foreach { case (helperFunction, testName) =>
+            nameOpt.foreach { (helperFunction, testName) =>
               val location = helperFunction.pos.toLsp.toLocation(uri)
               val entry = TestCaseEntry(testName, location)
               testcases.addOne(entry)

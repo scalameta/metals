@@ -52,7 +52,7 @@ object McpTomlConfig {
       serverName: String,
   ): Option[Int] = {
     val lines = input.linesIterator.toList
-    sectionBounds(lines, tableName, serverName).flatMap { case (start, end) =>
+    sectionBounds(lines, tableName, serverName).flatMap { (start, end) =>
       lines
         .slice(start, end)
         .collectFirst {

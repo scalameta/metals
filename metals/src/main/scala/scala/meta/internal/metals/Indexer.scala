@@ -928,7 +928,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
     }
     val overrides = indexResult.flatMap {
       case IndexingResult(path, _, list, _) =>
-        list.flatMap { case (symbol, overridden) =>
+        list.flatMap { (symbol, overridden) =>
           overridden.map((path, symbol, _))
         }
     }

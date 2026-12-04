@@ -155,12 +155,12 @@ class PackageProvider(
       }
       .map(_.mergeChanges)
 
-    val shortestPkg = filesWithTrees.minByOption { case (_, oldPkg, _, _) =>
+    val shortestPkg = filesWithTrees.minByOption { (_, oldPkg, _, _) =>
       oldPkg.size
     }
 
     val changesInReferences = shortestPkg.map {
-      case (_, oldPkgParts, newPkgParts, _) =>
+      (_, oldPkgParts, newPkgParts, _) =>
         calcRefsEditsForDirMove(
           oldPkgParts,
           newPkgParts,
@@ -488,7 +488,7 @@ class PackageProvider(
   ): ImportEdits[TopLevelDeclaration] = {
     lazy val directlyImportedSymbols =
       importersAndParts
-        .withFilter { case (_, parts) =>
+        .withFilter { (_, parts) =>
           importerRenamer.renames.exists(rename =>
             parts.startsWith(rename.oldPackageParts)
           )
@@ -507,7 +507,7 @@ class PackageProvider(
         .toSet
 
     val importEdits =
-      importersAndParts.map { case (importer, importParts) =>
+      importersAndParts.map { (importer, importParts) =>
         calcImportEditsForFileMove(
           importer,
           importParts,
@@ -533,11 +533,11 @@ class PackageProvider(
     val wildcardSyntax = if (dialect.allowStarWildcardImport) "*" else "_"
     importerRenamer
       .renameFor(importParts)
-      .map { case (newPackageName, referencesNames) =>
+      .map { (newPackageName, referencesNames) =>
         lazy val wildcardImportsOnlyFromMovedFiles = {
           val symbolsImportedByWildcard = defProvider
             .symbolOccurrence(source, importer.ref.pos.toLsp.getEnd)
-            .map { case (so, _) => so.symbol }
+            .map { (so, _) => so.symbol }
             .toList
             .flatMap(symbol =>
               refProvider
@@ -578,7 +578,7 @@ class PackageProvider(
           result
         }
         val (handledRefs0, refsImportees, refsIndices) =
-          importees.zipWithIndex.flatMap { case (imp, indx) =>
+          importees.zipWithIndex.flatMap { (imp, indx) =>
             findReference(imp).map((_, imp, indx))
           }.unzip3
         val handledRefs = handledRefs0.flatten
@@ -717,7 +717,7 @@ class PackageProvider(
           (decl.innerPackageParts, decl.name)
         ) ++ toImportGivens.map(decl => (decl.innerPackageParts, "given")))
           .groupMap(_._1)(_._2)
-          .map { case (innerPackageParts, names) =>
+          .map { (innerPackageParts, names) =>
             (innerPackageParts :+ mkImportees(names.toList.sorted))
               .mkString(".")
           }
@@ -1001,10 +1001,10 @@ class PackageProvider(
         List(PackageEdit(oldPackage, newPackages))
       case PackageWithName(oldPackage, oldPackageName) :: nextOld =>
         newPackages.zipWithIndex
-          .filter { case (s, _) =>
+          .filter { (s, _) =>
             oldPackageName.lastOption.contains(s)
           }
-          .minByOption { case (_, i) =>
+          .minByOption { (_, i) =>
             (i - oldPackageName.length).abs
           } match {
           case None =>
@@ -1041,7 +1041,7 @@ class PackageProvider(
               extend(pkg.pos.end - 1, pkg.pos.end),
             )
           } else List(topEditRange)
-        editRanges.map { case (startOffset, endOffset) =>
+        editRanges.map { (startOffset, endOffset) =>
           workspaceEdit(
             oldPath.value,
             "",
@@ -1226,7 +1226,7 @@ class ImporterRenamer(
       : Map[List[String], Set[TopLevelDeclaration]] =
     references
       .groupMap(_.definition.innerPackageParts)(_.definition)
-      .map { case (key, v) =>
+      .map { (key, v) =>
         (key, v.toSet)
       }
 

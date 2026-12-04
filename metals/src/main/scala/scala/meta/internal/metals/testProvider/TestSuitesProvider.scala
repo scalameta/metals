@@ -154,7 +154,7 @@ final class TestSuitesProvider(
     if (isExplorerEnabled) {
       val removeEvents = removed
         .groupBy(_.buildTarget)
-        .map { case (buildTarget, entries) =>
+        .map { (buildTarget, entries) =>
           buildTargetUpdate(
             buildTarget,
             entries.map(_.suiteDetails.asRemoveEvent),
@@ -246,7 +246,7 @@ final class TestSuitesProvider(
             getTestCasesForPath(path0, None)
           }
       case None =>
-        val result = index.allSuites.map { case (buildTarget, entries) =>
+        val result = index.allSuites.map { (buildTarget, entries) =>
           buildTargetUpdate(
             buildTarget,
             entries.map(_.suiteDetails.asAddEvent).toList,
@@ -349,11 +349,11 @@ final class TestSuitesProvider(
     }
 
     events
-      .groupBy { case (target, _) => target }
-      .map { case (buildTarget, events) =>
+      .groupBy { (target, _) => target }
+      .map { (buildTarget, events) =>
         buildTargetUpdate(
           buildTarget,
-          events.map { case (_, event) => event },
+          events.map { (_, event) => event },
         )
       }
       .toList
@@ -498,7 +498,7 @@ final class TestSuitesProvider(
     val deletedSuites = removeStaleTestSuites(symbolsPerTarget)
     val addedEntries = getTestEntries(symbolsPerTarget)
     // update cached suites with currently discovered
-    addedEntries.foreach { case (_, entries) =>
+    addedEntries.foreach { (_, entries) =>
       entries.foreach(index.put(_))
     }
 
@@ -556,7 +556,7 @@ final class TestSuitesProvider(
         val cached = index.getSuiteNames(buildTarget)
         val diff = (cached -- fromBSP)
         val removed = diff.foldLeft(List.empty[TestExplorerEvent]) {
-          case (deleted, unusedClassName) =>
+          (deleted, unusedClassName) =>
             index.remove(buildTarget, unusedClassName) match {
               case Some(entry) => entry.suiteDetails.asRemoveEvent :: deleted
               case None => deleted
@@ -582,7 +582,7 @@ final class TestSuitesProvider(
         // will be grouped, and the class will come before companion object (i.e.
         // `a.b.WordSpec#` < `a.b.WordSpec.`). This ensures that the class is put into the cache
         // instead of the companion object.
-        .sortBy { case (symbol, _) => symbol }
+        .sortBy { (symbol, _) => symbol }
         .foldLeft(List.empty[TestEntry]) {
           case (entries, (symbol, testSymbolInfo)) =>
             val fullyQualifiedName =
@@ -626,9 +626,9 @@ final class TestSuitesProvider(
             val prev = acc.getOrElse(target, List.empty)
             acc.updated(target, events ++ prev)
         }
-        .filter { case (_, events) => events.nonEmpty }
+        .filter { (_, events) => events.nonEmpty }
 
-    aggregated.map { case (target, events) =>
+    aggregated.map { (target, events) =>
       buildTargetUpdate(target, events)
     }.toList
   }

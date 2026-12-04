@@ -1624,7 +1624,7 @@ object UserConfigurationOptions {
       },
       writeValue = prefixes =>
         Some(
-          prefixes.map { case (key, value) =>
+          prefixes.map { (key, value) =>
             key.toString() -> value.toString()
           }.asJava
         ),
@@ -1657,7 +1657,7 @@ object UserConfigurationOptions {
       },
       writeValue = globs =>
         Some(
-          globs.map { case (key, values) =>
+          globs.map { (key, values) =>
             key.toString() -> values.map(_.toString()).asJava
           }.asJava
         ),

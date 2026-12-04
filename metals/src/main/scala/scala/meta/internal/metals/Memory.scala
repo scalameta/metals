@@ -70,7 +70,7 @@ object Memory {
    */
   def logMemory(objects: List[(String, Object)]): Unit =
     objects.headOption
-      .flatMap { case (source, value) =>
+      .flatMap { (source, value) =>
         footprint(source, value)
       } match {
       case Some(footprint) =>

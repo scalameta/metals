@@ -92,7 +92,7 @@ final class ReferenceProvider(
   override def onDelete(file: AbsolutePath): Unit = {
     index.get(file.toNIO).foreach {
       case IdentifierIndex.MaybeStaleIndexEntry(_, bloom, _) =>
-        workspaceMemberPriority.foreach { case (symbol, _) =>
+        workspaceMemberPriority.foreach { (symbol, _) =>
           if (bloom.mightContain(symbol))
             updateWorkspaceMemberPriority(symbol, -1)
         }
@@ -126,7 +126,7 @@ final class ReferenceProvider(
           }
         }
       }
-      workspaceMemberPriority.foreach { case (symbol, _) =>
+      workspaceMemberPriority.foreach { (symbol, _) =>
         val shift = oldEntry
           .exists(_.bloom.mightContain(symbol))
           .compare(
@@ -229,7 +229,7 @@ final class ReferenceProvider(
                     Report(
                       "empty-references",
                       index
-                        .map { case (path, entry) =>
+                        .map { (path, entry) =>
                           s"$path -> ${entry.bloom.approximateElementCount()}"
                         }
                         .mkString("\n"),
@@ -390,16 +390,15 @@ final class ReferenceProvider(
       }
     val lazyResults = pathsWithId
       .groupMap(_._1)(_._2)
-      .map { case (id, searchFiles) =>
-        (isCancelled: IsCancelled) =>
-          compilers.references(
-            id,
-            searchFiles.flatten,
-            includeDeclaration,
-            symbols,
-            adjustLocation,
-            isCancelled,
-          )
+      .map { (id, searchFiles) => (isCancelled: IsCancelled) =>
+        compilers.references(
+          id,
+          searchFiles.flatten,
+          includeDeclaration,
+          symbols,
+          adjustLocation,
+          isCancelled,
+        )
       }
       .toList
     val lock = new Lock
@@ -483,7 +482,7 @@ final class ReferenceProvider(
     workspaceMemberPriority.getOrElseUpdate(
       symbol, {
         val visited = scala.collection.mutable.Set.empty[AbsolutePath]
-        index.iterator.count { case (path, entry) =>
+        index.iterator.count { (path, entry) =>
           if (entry.bloom.mightContain(symbol)) {
             val sourcePath = AbsolutePath(path)
             visited.add(sourcePath) && sourcePath.exists

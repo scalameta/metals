@@ -253,7 +253,7 @@ class GoogleJavaFormatterSuite extends BaseSuite {
       assert(edits.nonEmpty)
       val positions = edits.map(_.getRange.toMeta(input).get)
       assert(positions.forall(p => p.start > 0 || p.end < code.length))
-      assert(positions.zip(positions.drop(1)).forall { case (left, right) =>
+      assert(positions.zip(positions.drop(1)).forall { (left, right) =>
         left.end <= right.start
       })
       assertEquals(TextEdits.applyEdits(code, edits), expected)

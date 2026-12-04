@@ -185,7 +185,7 @@ abstract class BaseLspSuite(
       expectError: Boolean,
   ): Future[InitializeResult] = {
     Debug.printEnclosing()
-    layout.foreach { case (folderName, layout) =>
+    layout.foreach { (folderName, layout) =>
       writeLayout(layout, folderName)
     }
     scribe.info(s"Initializing with $initializer")

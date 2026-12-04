@@ -254,7 +254,7 @@ class WorksheetProvider(
           val toExport = new StringBuilder
           val originalLines = input.value.split("\n").toBuffer.zipWithIndex
 
-          originalLines.foreach { case (lineContent, lineNumber) =>
+          originalLines.foreach { (lineContent, lineNumber) =>
             val lineHasOutput = worksheetSnapshot.evaluatedWorksheet
               .statements()
               .asScala

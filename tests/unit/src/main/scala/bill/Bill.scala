@@ -277,7 +277,7 @@ object Bill {
         )
       }
       hasError --= fixedErrors
-      byFile.foreach { case (file, infos) =>
+      byFile.foreach { (file, infos) =>
         def toBspPos(pos: r.Position, offset: Int): b.Position = {
           val line = pos.source.offsetToLine(offset)
           val column0 = pos.source.lineToOffset(line)

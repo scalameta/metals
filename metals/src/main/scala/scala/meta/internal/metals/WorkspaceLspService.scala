@@ -808,7 +808,7 @@ class WorkspaceLspService(
             (event, getServiceFor(event.getUri()))
           })
           .groupBy(_._2)
-          .map { case (service, paths) =>
+          .map { (service, paths) =>
             service.didChangeWatchedFiles(paths.map(_._1))
           }
       )
@@ -1005,7 +1005,7 @@ class WorkspaceLspService(
     Future
       .sequence(folderServices.map(service => mapTo(service).map((service, _))))
       .flatMap { services =>
-        services.find { case (_, value) => satisfies(value) } match {
+        services.find { (_, value) => satisfies(value) } match {
           case Some(found) => Future.successful(Some(found))
           case None if fallbackIsInitialized.get() =>
             mapTo(fallbackService).map { value =>
@@ -1255,7 +1255,7 @@ class WorkspaceLspService(
         focusedDocument
           .get()
           .zip(currentFolder)
-          .map { case (focused, service) =>
+          .map { (focused, service) =>
             service.maybeImportFileAndLoad(
               focused,
               () => Future.successful(moduleStatus.refresh()),
@@ -1830,7 +1830,7 @@ class WorkspaceLspService(
         folderServices.map(folder => folder.resetWorkspace().map((folder, _)))
       )
       .flatMap { states =>
-        val bloopProjects = states.filter { case (_, state) =>
+        val bloopProjects = states.filter { (_, state) =>
           state.didResetBloop
         }
 
@@ -1844,14 +1844,14 @@ class WorkspaceLspService(
           bloopProjects match {
             case Nil => Future.unit
             case _ =>
-              val restOfProjects = bloopProjects.tail.map { case (folder, _) =>
+              val restOfProjects = bloopProjects.tail.map { (folder, _) =>
                 folder.connect(CreateSession(shutdownBuildServer = false))
               }
               Future.sequence(restOfProjects)
           }
         }
         val restartBspServers = states
-          .filter { case (_, state) =>
+          .filter { (_, state) =>
             !state.didResetBloop
           }
           .collect { case (folder, _) =>

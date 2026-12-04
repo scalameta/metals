@@ -16,13 +16,13 @@ final class MutableMd5Fingerprints extends Md5Fingerprints {
     new ConcurrentHashMap[AbsolutePath, ConcurrentLinkedQueue[Fingerprint]]()
 
   def getAllFingerprints(): Map[AbsolutePath, List[Fingerprint]] = {
-    fingerprints.asScala.toMap.map { case (path, queue) =>
+    fingerprints.asScala.toMap.map { (path, queue) =>
       path -> queue.asScala.toList
     }
   }
 
   def addAll(fingerprints: Map[AbsolutePath, List[Fingerprint]]): Unit = {
-    fingerprints.foreach { case (path, fingerprints) =>
+    fingerprints.foreach { (path, fingerprints) =>
       fingerprints.foreach { fingerprint =>
         add(path, fingerprint)
       }

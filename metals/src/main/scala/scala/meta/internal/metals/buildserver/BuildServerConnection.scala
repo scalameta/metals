@@ -617,7 +617,7 @@ class BuildServerConnection private[metals] (
             if implicitly[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
           val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
           val message = onFail
-            .map { case (_, msg) => msg }
+            .map { (_, msg) => msg }
             .getOrElse(s"Failed to run request with params ${name}")
 
           t match {
@@ -629,7 +629,7 @@ class BuildServerConnection private[metals] (
               scribe.info(message, t)
           }
           onFail
-            .map { case (defaultResult, _) =>
+            .map { (defaultResult, _) =>
               Future.successful(defaultResult)
             }
             .getOrElse({

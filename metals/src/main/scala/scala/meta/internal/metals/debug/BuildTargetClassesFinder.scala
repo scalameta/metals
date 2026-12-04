@@ -136,7 +136,7 @@ class BuildTargetClassesFinder(
             .collect { case (clazz, BuildTargetIdOf(buildTarget)) =>
               (clazz, buildTarget)
             }
-            .sortBy { case (_, target) =>
+            .sortBy { (_, target) =>
               buildTargets.buildTargetsOrder(target.getId())
             }
             .reverse

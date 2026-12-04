@@ -12,10 +12,10 @@ case class WorkspaceSymbolReferences(
     locations
       .groupBy(_.symbol)
       .toSeq
-      .sortBy { case (symbol, _) =>
+      .sortBy { (symbol, _) =>
         symbol
       }
-      .flatMap { case (symbol, refs) =>
+      .flatMap { (symbol, refs) =>
         val header = "=" * (symbol.length + 2)
         Seq(
           header,

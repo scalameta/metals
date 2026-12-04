@@ -237,7 +237,7 @@ case class MultilineString(userConfig: () => UserConfiguration)
         defaultIndent + 2
       else defaultIndent
     val interpolationString = getIndexOfLastOpenQuote(previousLine)
-      .map { case (lastQuoteIndex, _) =>
+      .map { (lastQuoteIndex, _) =>
         if (lastQuoteIndex > 0 && previousLine(lastQuoteIndex - 1) == 's') "s"
         else ""
       }

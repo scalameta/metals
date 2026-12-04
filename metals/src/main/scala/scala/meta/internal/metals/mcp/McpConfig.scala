@@ -73,7 +73,7 @@ object McpConfig {
     }
 
     // Find first existing file, or use last one as default
-    files.find { case (file, _) => file.exists }.getOrElse(files.last)
+    files.find { (file, _) => file.exists }.getOrElse(files.last)
   }
 
   def deleteConfig(
@@ -214,7 +214,7 @@ object McpConfig {
     val config = JsonParser.parseString(inputConfig).getAsJsonObject
 
     // Add root-level properties (e.g., $schema)
-    editor.rootProperties.foreach { case (key, value) =>
+    editor.rootProperties.foreach { (key, value) =>
       config.addProperty(key, value)
     }
 
@@ -233,7 +233,7 @@ object McpConfig {
       "url",
       mcpUrl(port),
     )
-    editor.additionalProperties.foreach { case (key, value) =>
+    editor.additionalProperties.foreach { (key, value) =>
       value match {
         case v: String => serverConfig.addProperty(key, v)
         case v: Boolean => serverConfig.addProperty(key, v)
