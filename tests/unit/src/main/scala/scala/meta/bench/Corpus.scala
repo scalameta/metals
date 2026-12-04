@@ -1,6 +1,6 @@
 package scala.meta.bench
 
-import java.net.URL
+import java.net.URI
 import java.nio.file.Files
 
 import scala.meta.io.AbsolutePath
@@ -31,7 +31,7 @@ object Corpus {
       AbsolutePath(BuildInfo.targetDirectory).resolve(name)
     Files.createDirectories(zip.toNIO.getParent)
     if (!zip.isFile) {
-      val in = new URL(url).openStream()
+      val in = URI.create(url).toURL().openStream()
       try Files.copy(in, zip.toNIO)
       finally in.close()
     }

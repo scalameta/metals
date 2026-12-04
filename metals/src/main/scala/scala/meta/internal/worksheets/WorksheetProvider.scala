@@ -10,6 +10,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+import scala.annotation.nowarn
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.Await
 import scala.concurrent.ExecutionContext
@@ -373,7 +374,7 @@ class WorksheetProvider(
       def run(): Unit = {
         if (thread.isAlive()) {
           scribe.warn(s"thread stop: ${thread.getName()}")
-          thread.stop()
+          thread.stop(): @nowarn("cat=deprecation")
         }
       }
     }

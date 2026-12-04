@@ -217,7 +217,7 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
           Files.createDirectories(m2Dir)
 
           // Download file
-          val connection = new java.net.URL(url).openConnection()
+          val connection = java.net.URI.create(url).toURL().openConnection()
           connection.setConnectTimeout(10000)
           connection.setReadTimeout(30000)
 

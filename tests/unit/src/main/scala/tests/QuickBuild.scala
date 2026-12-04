@@ -159,7 +159,7 @@ case class QuickBuild(
       scalaVersion,
       binaryVersion,
       sources = !skipSources,
-      repositories = repositories,
+      repositories = repositories.toSeq,
     )
     def isSourceJar(jarFile: Path): Boolean = {
       jarFile.getFileName.toString.endsWith("-sources.jar")
@@ -185,7 +185,7 @@ case class QuickBuild(
     )
     val pluginJars = QuickBuild.fetchDependencies(
       pluginDependencies,
-      repositories = repositories,
+      repositories = repositories.toSeq,
     )
     val plugins = pluginJars.map(jar => s"-Xplugin:$jar")
     val allScalacOptions =
@@ -277,7 +277,7 @@ case class QuickBuild(
             ),
             scalaVersion,
             binaryVersion,
-            repositories = repositories,
+            repositories = repositories.toSeq,
           ),
           None,
           setup = Some(

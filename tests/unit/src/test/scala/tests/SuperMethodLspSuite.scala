@@ -422,7 +422,7 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
       uri: String,
   ): (Map[Int, (Position, String)], Map[Int, Option[Int]]) = {
     val (mapping, asserts) = parse(code)
-    (mapping.mapValues((_, uri)).toMap, asserts)
+    (mapping.view.mapValues((_, uri)).toMap, asserts)
   }
 
   private def parse(
