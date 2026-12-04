@@ -613,9 +613,8 @@ class BuildServerConnection private[metals] (
           synchronized {
             reconnect().flatMap(conn => runWithCanceling(conn))
           }
-        case t
-            if implicitly[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
-          val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
+        case t if summon[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
+          val name = summon[ClassTag[T]].runtimeClass.getSimpleName
           val message = onFail
             .map { case (_, msg) => msg }
             .getOrElse(s"Failed to run request with params ${name}")

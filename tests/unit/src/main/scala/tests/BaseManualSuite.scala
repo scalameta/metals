@@ -10,7 +10,8 @@ import scala.concurrent.duration.Duration
 import scala.util.Try
 
 import scala.meta.internal.metals.Buffers
-import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePathBuffers
+import scala.meta.internal.metals.MetalsEnrichments.delete
+import scala.meta.internal.metals.MetalsEnrichments.deleteRecursively
 import scala.meta.internal.metals.MetalsServerConfig
 import scala.meta.internal.metals.StatisticsConfig
 import scala.meta.internal.metals.Testing
