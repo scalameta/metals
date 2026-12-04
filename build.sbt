@@ -412,7 +412,8 @@ lazy val mtagsShared = project
     moduleName := "mtags-shared",
     crossTarget := target.value / s"scala-${scalaVersion.value}",
     // Dotty depends on Scala 2.13 for compatibility guarantees for from-source compilation.
-    crossScalaVersions := V.supportedScalaVersions,
+    // Scala 3 is built too, so that modules running on Scala 3 can use mtags-shared directly.
+    crossScalaVersions := V.supportedScalaVersions :+ V.scala3,
     scalacOptions --= crossSetting(
       scalaVersion.value,
       if213 = List("-target:17"),
