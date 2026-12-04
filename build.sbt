@@ -562,7 +562,6 @@ val toolchainJavaOptions = List(
 ) ++ sharedJavaOptions.filter(_.startsWith("--add-exports="))
 lazy val `java-header-compiler` = project
   .settings(
-    onScala213,
     moduleName := "java-header-compiler",
     autoScalaLibrary := false,
     crossPaths := false,
@@ -590,7 +589,6 @@ lazy val `java-header-compiler` = project
 
 lazy val `semanticdb-javac` = project
   .settings(
-    onScala213,
     moduleName := "semanticdb-javac",
     autoScalaLibrary := false,
     crossPaths := false,
@@ -628,7 +626,6 @@ lazy val `mtags-java` = project
 
 lazy val `semanticdb-protoc` = project
   .settings(
-    onScala213,
     moduleName := "semanticdb-protoc",
     autoScalaLibrary := false,
     crossPaths := false,
