@@ -55,7 +55,7 @@ case class BazelBuildTool(
     with VersionRecommendation
     with MbtDebugLauncher {
 
-  private implicit val executionContext: ExecutionContext = ec
+  private given executionContext: ExecutionContext = ec
 
   override def digest(workspace: AbsolutePath): Option[String] = {
     BazelDigest.current(projectRoot)

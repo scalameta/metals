@@ -696,7 +696,7 @@ object Embedded {
    */
   private def isValidCoursier(path: Path): Boolean = {
     try {
-      implicit val ec: ExecutionContextExecutor = ExecutionContext.global
+      given ec: ExecutionContextExecutor = ExecutionContext.global
       val result = ShellRunner.runSync(
         List(path.toString(), "--version"),
         AbsolutePath(userHome),
@@ -725,7 +725,7 @@ object Embedded {
       useJarBasedCoursier: Boolean = false,
   ): List[Path] = {
     // This is a fallback so it should be fine to use the global execution context
-    implicit val ec: ExecutionContextExecutor = ExecutionContext.global
+    given ec: ExecutionContextExecutor = ExecutionContext.global
 
     /* Metals VS Code extension will download coursier for us most of the times */
     def inVsCodeMetals: Option[Path] = {

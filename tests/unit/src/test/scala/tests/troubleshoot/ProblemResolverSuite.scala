@@ -35,7 +35,7 @@ import tests.TestMtagsResolver
 
 class ProblemResolverSuite extends FunSuite {
 
-  implicit val ctx: ExecutionContext = this.munitExecutionContext
+  given ctx: ExecutionContext = this.munitExecutionContext
 
   checkRecommendation(
     "unsupported-scala-version",

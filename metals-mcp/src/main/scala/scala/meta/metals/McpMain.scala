@@ -272,7 +272,7 @@ object McpMain {
     }
 
     val exec = Executors.newCachedThreadPool()
-    implicit val ec: ExecutionContextExecutorService =
+    given ec: ExecutionContextExecutorService =
       ExecutionContext.fromExecutorService(exec)
     val sh = Executors.newSingleThreadScheduledExecutor()
     if (config.transport == Transport.Stdio) {

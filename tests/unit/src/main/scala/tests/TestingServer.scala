@@ -131,7 +131,7 @@ import org.eclipse.lsp4j.WorkspaceClientCapabilities
 import org.eclipse.lsp4j.WorkspaceEdit
 import org.eclipse.lsp4j.WorkspaceFolder
 import tests.MetalsTestEnrichments.*
-import tests.TestOrderings.*
+import tests.TestOrderings.given
 
 /**
  * Wrapper around `MetalsLanguageServer` with helpers methods for testing purposes.
@@ -184,7 +184,7 @@ final case class TestingServer(
   def headServer: m.internal.metals.ProjectMetalsLspService =
     fullServer.folderServices.head
 
-  implicit val reports: ReportContext =
+  given reports: ReportContext =
     new StdReportContext(workspace.toNIO, _ => None)
 
   private val virtualDocSources = TrieMap.empty[String, AbsolutePath]

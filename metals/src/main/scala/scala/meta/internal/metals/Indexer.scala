@@ -50,7 +50,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
 ) {
   import indexProviders.*
 
-  private implicit def ec: ExecutionContextExecutorService = executionContext
+  private given ec: ExecutionContextExecutorService = executionContext
   val sharedIndices: SqlSharedIndices = new SqlSharedIndices
 
   var bspSession: Option[BspSession] = Option.empty[BspSession]
