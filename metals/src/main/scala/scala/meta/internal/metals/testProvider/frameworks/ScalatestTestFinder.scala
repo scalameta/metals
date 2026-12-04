@@ -154,8 +154,8 @@ object ScalatestTestFinder {
           // format: off
           case Term.Apply(appl @ Term.Apply(Term.Name(funName), Lit.String(testname) :: _), _)
               if style.leafMethods.contains(funName) =>
+            TestCaseEntry(testname, appl.pos.toLsp.toLocation(path.toURI))
           // format: on
-        TestCaseEntry(testname, appl.pos.toLsp.toLocation(path.toURI))
     }.toVector
   }
 
