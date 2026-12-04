@@ -101,9 +101,7 @@ class RequestRegistry(
   def addOngoingRequest(values: Iterable[Cancelable]): MutableCancelable =
     ongoingRequests.addAll(values)
 
-  def cancel(): Unit = {
-    ongoingRequests.cancel()
-  }
+  export ongoingRequests.cancel
 
   def getTimeout(timeout: Timeout): Duration = timeouts.getTimeout(timeout)
 
