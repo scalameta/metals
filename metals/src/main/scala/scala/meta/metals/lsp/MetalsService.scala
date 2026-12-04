@@ -67,7 +67,7 @@ trait MetalsService {
   @JsonNotification("metals/didFocusTextDocument")
   def didFocus(
       params: AnyRef
-  ): CompletableFuture[DidFocusResult.Value]
+  ): CompletableFuture[DidFocusResult]
 
   @JsonNotification("metals/sync")
   def sync(
