@@ -111,7 +111,7 @@ object SystemProcess {
         out: OutputStream,
     ): Thread = {
       // `out` is caller-owned, so it is released by flushing
-      implicit val flushSink: Releasable[OutputStream] = _.flush()
+      given flushSink: Releasable[OutputStream] = _.flush()
       spawnReader(name)(
         Using.resource(stream)(in => Using.resource(out)(in.transferTo))
       )

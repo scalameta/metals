@@ -34,7 +34,7 @@ object SemanticTokensProvider {
 
   def getTokens(isScala3: Boolean, text: String): Tokens = {
     if (isScala3) {
-      implicit val dialect = scala.meta.dialects.Scala3
+      given dialect: scala.meta.Dialect = scala.meta.dialects.Scala3
       text.safeTokenize.get
     } else {
       text.safeTokenize.get

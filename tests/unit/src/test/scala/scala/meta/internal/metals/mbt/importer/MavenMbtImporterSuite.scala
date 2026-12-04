@@ -13,7 +13,7 @@ import munit.FunSuite
 
 class MavenMbtImporterSuite extends FunSuite {
 
-  private implicit val ec: ExecutionContext = ExecutionContext.global
+  private given ec: ExecutionContext = ExecutionContext.global
 
   private def importer(version: String): MavenMbtImporter = {
     val root = AbsolutePath(Files.createTempDirectory("maven-mbt-importer"))

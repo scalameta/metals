@@ -21,7 +21,7 @@ import ch.epfl.scala.bsp4j.ScalaTestSuites
 class GradleBuildToolSuite extends BaseSuite {
 
   private def gradleBuildTool(workspace: AbsolutePath): GradleBuildTool = {
-    implicit val ec: ExecutionContext = ExecutionContext.global
+    given ec: ExecutionContext = ExecutionContext.global
     val config = UserConfiguration.default.copy(gradleScript = Some("gradle"))
     GradleBuildTool(() => config, workspace)
   }

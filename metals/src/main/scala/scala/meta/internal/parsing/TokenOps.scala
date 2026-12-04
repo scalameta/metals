@@ -19,7 +19,7 @@ trait TokenOps[T] {
 
 object TokenOps {
 
-  implicit val scalaTokenOps: TokenOps[Token] = new TokenOps[Token] {
+  given scalaTokenOps: TokenOps[Token] = new TokenOps[Token] {
     override def pos(token: Token): Position = token.pos
     override def input(token: Token): Input = token.input
     override def start(token: Token): Int = token.start
@@ -33,7 +33,7 @@ object TokenOps {
     override def equalizer: Equalizer[Token] = ScalaTokenEqualizer
   }
 
-  implicit val javaTokenOps: TokenOps[JavaToken] = new TokenOps[JavaToken] {
+  given javaTokenOps: TokenOps[JavaToken] = new TokenOps[JavaToken] {
     override def pos(token: JavaToken): Position = token.pos
     override def input(token: JavaToken): Input = token.input
     override def start(token: JavaToken): Int = token.start

@@ -32,7 +32,7 @@ abstract class BaseToplevelSuite extends BaseSuite {
       errorExpected: Boolean = false,
   )(using location: munit.Location): Unit = {
     test(options) {
-      implicit val testReportContext = new TestReportContext()
+      given testReportContext: TestReportContext = new TestReportContext()
       if (!allowedModes(mode)) {
         throw new Exception(s"Mode $mode is not allowed.")
       }

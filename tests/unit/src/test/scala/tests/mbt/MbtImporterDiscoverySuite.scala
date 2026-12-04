@@ -20,7 +20,7 @@ import tests.BaseSuite
 
 class MbtImporterDiscoverySuite extends BaseSuite {
 
-  private implicit val ec: ExecutionContext = ExecutionContext.global
+  private given ec: ExecutionContext = ExecutionContext.global
 
   private def buildTools(workspace: AbsolutePath): BuildTools =
     new BuildTools(

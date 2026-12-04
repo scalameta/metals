@@ -71,7 +71,7 @@ trait CodeAction {
       token: CancelToken,
   )(using ec: ExecutionContext): Future[Seq[l.CodeAction]]
 
-  implicit val actionDiagnosticOrdering: Ordering[l.CodeAction] =
+  given actionDiagnosticOrdering: Ordering[l.CodeAction] =
     new Ordering[l.CodeAction] {
 
       override def compare(

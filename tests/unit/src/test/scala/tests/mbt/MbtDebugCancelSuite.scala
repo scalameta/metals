@@ -36,7 +36,7 @@ import tests.BaseSuite
 
 class MbtDebugCancelSuite extends BaseSuite {
 
-  implicit val ec: ExecutionContext = ExecutionContext.global
+  given ec: ExecutionContext = ExecutionContext.global
 
   private val sleepCommand: List[String] =
     if (Properties.isWin) List("ping", "-n", "30", "127.0.0.1")

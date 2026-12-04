@@ -23,7 +23,7 @@ import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.ShowMessageRequestParams
 
 class RequestRegistrySuite extends FunSuite {
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   val duration: FiniteDuration = FiniteDuration(1, TimeUnit.SECONDS)
   def createRegistry(

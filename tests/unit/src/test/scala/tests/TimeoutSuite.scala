@@ -20,7 +20,7 @@ import scala.meta.internal.metals.utils.Timeouts
 import munit.FunSuite
 
 class TimeoutSuite extends FunSuite {
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   val duration: FiniteDuration = Duration(1, TimeUnit.SECONDS)
   val onTimeout: Duration => Future[FutureWithTimeout.OnTimeout] = _ =>

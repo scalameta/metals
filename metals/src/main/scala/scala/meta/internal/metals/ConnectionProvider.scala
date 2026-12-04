@@ -555,7 +555,7 @@ class ConnectionProvider(
       }
 
       for (request <- optRequest) {
-        implicit val cancelPromise: CancelSwitch =
+        given cancelPromise: CancelSwitch =
           CancelSwitch(request.cancelPromise)
         val result =
           if (request.cancelPromise.isCompleted)
