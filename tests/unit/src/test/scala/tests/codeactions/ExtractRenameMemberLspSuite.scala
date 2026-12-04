@@ -5,7 +5,8 @@ import java.nio.file.Paths
 import scala.meta.inputs.Input
 import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.EmptyCancelToken
-import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePathBuffers
+import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePath
+import scala.meta.internal.metals.MetalsEnrichments.toTextDocumentIdentifier
 import scala.meta.internal.metals.codeactions.ExtractRenameMember
 import scala.meta.internal.mtags.MtagsEnrichments.XtensionMetaPosition
 import scala.meta.io.AbsolutePath

@@ -432,8 +432,7 @@ object MetalsEnrichments
       path.getFileName.toString.endsWith(".semanticdb")
   }
 
-  implicit class XtensionAbsolutePathBuffers(path: AbsolutePath)
-      extends XtensionAbsolutePath(path) {
+  extension (path: AbsolutePath) {
 
     def isBazelRelatedPath: Boolean = {
       val filename = path.toNIO.getFileName.toString
@@ -563,7 +562,7 @@ object MetalsEnrichments
 
       def retry: AbsolutePath = {
         Thread.sleep(50)
-        this.toFileOnDisk0(workspace, retryCount + 1)
+        path.toFileOnDisk0(workspace, retryCount + 1)
       }
 
       def copyFile(path: AbsolutePath, to: AbsolutePath): AbsolutePath = {
@@ -744,7 +743,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionString(value: String) {
+  extension (value: String) {
 
     /**
      * Returns true if this is a Scala.js or Scala Native target
@@ -888,7 +887,7 @@ object MetalsEnrichments
         .stripSuffix("()")
   }
 
-  implicit class XtensionTextDocumentSemanticdb(textDocument: s.TextDocument) {
+  extension (textDocument: s.TextDocument) {
 
     /**
      * Returns true if the symbol is defined in this document
@@ -927,13 +926,50 @@ object MetalsEnrichments
     }
   }
 
-  // An extension `formatMessage` would be ambiguous with the one from
-  // PositionSyntax when both are imported with a wildcard.
-  implicit class XtensionDiagnosticLSP(d: l.Diagnostic) {
+  extension (p: mdoc.interfaces.RangePosition) {
+    def isNone: Boolean =
+      p.startLine() < 0 &&
+        p.startColumn() < 0 &&
+        p.endColumn() < 0 &&
+        p.endLine() < 0
+    def toLsp: l.Range = {
+      if (isNone) {
+        // Don't construct invalid positions with negative values
+        new l.Range(
+          new l.Position(0, 0),
+          new l.Position(0, 0),
+        )
+      } else {
+        new l.Range(
+          new l.Position(
+            p.startLine(),
+            p.startColumn(),
+          ),
+          new l.Position(
+            p.endLine(),
+            p.endColumn(),
+          ),
+        )
+      }
+    }
+  }
 
-    def formatMessage(uri: String, hint: String): String = {
-      val severity = d.getSeverity.toString.toLowerCase()
-      s"$severity:$hint $uri:${d.getRange.getStart.getLine} ${d.getMessageAsString}"
+  extension (d: mdoc.interfaces.Diagnostic) {
+    def toLsp: l.Diagnostic = {
+      new l.Diagnostic(
+        d.position().toLsp,
+        d.message(),
+        d.severity() match {
+          case mdoc.interfaces.DiagnosticSeverity.Info =>
+            l.DiagnosticSeverity.Information
+          case mdoc.interfaces.DiagnosticSeverity.Warning =>
+            l.DiagnosticSeverity.Warning
+          case mdoc.interfaces.DiagnosticSeverity.Error =>
+            l.DiagnosticSeverity.Error
+          case _ => l.DiagnosticSeverity.Error
+        },
+        "mdoc",
+      )
     }
   }
 
@@ -1394,7 +1430,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionTreeBraceHandler(stat: Tree) {
+  extension (stat: Tree) {
 
     /**
      * Check if it's possible to use braceless syntax and whether

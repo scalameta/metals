@@ -1162,10 +1162,8 @@ object DebugProvider {
         Future.sequence(searches.map(_.retrySearchResult)).getFirstOrError
       }
 
-  private implicit class FindFirstDebugSession[A](
-      from: Future[List[(Try[A], ClassSearch[A])]]
-  ) {
-    def getFirstOrError(using ExecutionContext): Future[DebugSession] =
+  extension [A](from: Future[List[(Try[A], ClassSearch[A])]]) {
+    private def getFirstOrError(using ExecutionContext): Future[DebugSession] =
       from.flatMap { all =>
         def mostRelevantError() = all
           .collect { case (Failure(error), _) =>

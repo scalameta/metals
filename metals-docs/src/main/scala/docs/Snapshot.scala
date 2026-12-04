@@ -24,7 +24,7 @@ object Snapshot {
   // Maven Central directory listings use this date format: "2024-01-15 10:30"
   private val mavenCentralDateFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-  private implicit val localDateTimeOrdering: Ordering[LocalDateTime] =
+  private given localDateTimeOrdering: Ordering[LocalDateTime] =
     Ordering.fromLessThan[LocalDateTime]((a, b) => a.compareTo(b) < 0)
 
   def latest(

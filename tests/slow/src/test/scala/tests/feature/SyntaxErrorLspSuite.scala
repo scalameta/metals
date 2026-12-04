@@ -14,7 +14,7 @@ class SyntaxErrorLspSuite extends BaseLspSuite("syntax-error") {
       name: String,
       code: String,
       asserts: Assert*
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       def runAsserts(as: List[Assert]): Future[Unit] =
         as match {
