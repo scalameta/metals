@@ -216,7 +216,6 @@ object MtagsResolver {
                 s"Failed to resolve Scala 3 presentation compiler for $scalaVersion"
             }
             scribe.error(errorMsg, fail.exception)
-          case _ =>
         }
         state
       }

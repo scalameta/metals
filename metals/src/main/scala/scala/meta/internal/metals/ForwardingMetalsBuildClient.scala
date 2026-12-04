@@ -154,7 +154,7 @@ final class ForwardingMetalsBuildClient(
         case l.MessageType.Debug =>
           forwarders.get().foreach(_.log(params.getMessage()))
           scribe.debug(noANSICodes)
-        case _ =>
+        case null =>
           scribe.info(noANSICodes)
       }
     }
