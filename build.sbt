@@ -166,6 +166,7 @@ def configureMtagsScalaVersionDynamically(
   val scalaVersionSettings =
     List(
       mtagsShared / scalaVersion := scalaV,
+      mtagsShared213 / scalaVersion := scalaV,
       mtest / scalaVersion := scalaV,
       mtags / scalaVersion := scalaV,
       cross / scalaVersion := scalaV,
@@ -412,7 +413,8 @@ lazy val mtagsShared = project
     moduleName := "mtags-shared",
     crossTarget := target.value / s"scala-${scalaVersion.value}",
     // Dotty depends on Scala 2.13 for compatibility guarantees for from-source compilation.
-    crossScalaVersions := V.supportedScalaVersions,
+    // Scala 3 is built too, so that modules running on Scala 3 can use mtags-shared directly.
+    crossScalaVersions := V.supportedScalaVersions :+ V.scala3,
     scalacOptions --= crossSetting(
       scalaVersion.value,
       if213 = List("-target:17"),
@@ -431,6 +433,24 @@ lazy val mtagsShared = project
       "io.get-coursier" % "interface" % V.coursierInterfaces,
       "org.lz4" % "lz4-java" % "1.8.1",
       "org.slf4j" % "slf4j-api" % "1.7.36",
+      "org.ow2.asm" % "asm" % "9.9",
+      "com.lihaoyi" %% "geny" % V.genyVersion,
+      "org.scala-lang.modules" %% "scala-java8-compat" % V.java8Compat,
+      "org.jsoup" % "jsoup" % V.jsoup, // for extracting HTML from javadocs
+    ),
+    libraryDependencies ++= crossSetting(
+      scalaVersion.value,
+      if212 = List(
+        // for token edit-distance used by goto definition
+        "com.googlecode.java-diff-utils" % "diffutils" % "1.3.0",
+        ("org.scalameta" % "semanticdb-scalac-core" % V.semanticdb(
+          scalaVersion.value
+        )).cross(CrossVersion.full),
+      ),
+      if3 = List(
+        scala3ScalametaDependency,
+        scala3SemanticdbDependency,
+      ),
     ),
     libraryDependencies ++= {
       if (isCI) Nil
@@ -441,7 +461,16 @@ lazy val mtagsShared = project
     (Compile / PB.targets) :=
       Seq(PB.gens.java(V.protobuf) -> (Compile / sourceManaged).value),
   )
-  .dependsOn(interfaces, jsemanticdb)
+  .dependsOn(interfaces, jsemanticdb, `semanticdb-protoc`)
+
+// mtagsShared without Scala 3, for the modules that stay on 2.13 (`++3.3` switches mtagsShared).
+lazy val mtagsShared213 = mtagsShared
+  .withId("mtags-shared-2-13")
+  .settings(
+    crossScalaVersions := V.supportedScalaVersions,
+    target := (mtagsShared / baseDirectory).value / "target-2.13",
+    publish / skip := true,
+  )
 
 def multiScalaDirectories(root: File, scalaVersion: String) = {
   val base = root / "src" / "main"
@@ -553,7 +582,7 @@ lazy val mtags = project
     moduleName := "mtags",
     projectDependencies := projectDependencies.value,
   )
-  .dependsOn(mtagsShared, `semanticdb-protoc`)
+  .dependsOn(mtagsShared213, `semanticdb-protoc`)
   .enablePlugins(BuildInfoPlugin)
 
 val toolchainJavaOptions = List(
@@ -622,7 +651,7 @@ lazy val `mtags-java` = project
   )
   .configure(JavaPcSettings.settings(sharedSettings))
   .settings(onScala213)
-  .dependsOn(interfaces, mtagsShared, `semanticdb-javac`, turbine)
+  .dependsOn(interfaces, mtagsShared213, `semanticdb-javac`, turbine)
 
 lazy val `semanticdb-protoc` = project
   .settings(
@@ -648,7 +677,7 @@ lazy val `mtags-protobuf` = project
     libraryDependencies +=
       "org.scalameta" %% "scalameta" % V.semanticdb(scalaVersion.value),
   )
-  .dependsOn(interfaces, mtagsShared, `semanticdb-protoc`)
+  .dependsOn(interfaces, mtagsShared213, `semanticdb-protoc`)
 
 lazy val `gradle-extractor` = project
   .settings(scala213OnlyScalafix)
@@ -986,6 +1015,7 @@ def runMtagsPublishLocal(
     .appendWithSession(
       List(
         mtagsShared / scalaVersion := scalaV,
+        mtagsShared213 / scalaVersion := scalaV,
         mtags / scalaVersion := scalaV,
         ThisBuild / version := projectV,
         ThisBuild / useSuperShell := false,
@@ -1011,6 +1041,7 @@ def runMtagsPublishGhPackages(
     .appendWithSession(
       List(
         mtagsShared / scalaVersion := scalaV,
+        mtagsShared213 / scalaVersion := scalaV,
         mtags / scalaVersion := scalaV,
         ThisBuild / useSuperShell := false,
       ),
