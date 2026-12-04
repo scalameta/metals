@@ -141,6 +141,7 @@ final class ForwardingMetalsBuildClient(
       originId: String,
       targets: Seq[b.BuildTargetIdentifier],
   ): Unit = {
+    diagnostics.onCompileRequestFinished(originId)
     val requestedTargets =
       buildTargets.buildTargetTransitiveDependencies(targets.toList).toSet
     for {
