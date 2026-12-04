@@ -58,6 +58,23 @@ class JavadocIndexer(
     fn(fromMethod(sym, name, params, typeParams, docComment))
   }
 
+  override protected def onField(
+      sym: String,
+      name: String,
+      docComment: Option[String]
+  ): Unit = {
+    fn(
+      new MetalsSymbolDocumentation(
+        sym,
+        name,
+        toContent(docComment),
+        "",
+        Nil.asJava,
+        Nil.asJava
+      )
+    )
+  }
+
   private def toContent(docComment: Option[String]): String = {
     val raw = docComment.getOrElse("")
     if (raw.isEmpty) return ""

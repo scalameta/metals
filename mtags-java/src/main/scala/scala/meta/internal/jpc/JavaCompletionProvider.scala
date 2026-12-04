@@ -16,6 +16,7 @@ import scala.jdk.CollectionConverters._
 import scala.meta.internal.metals.CompilerVirtualFileParams
 import scala.meta.internal.mtags.CommonMtagsEnrichments._
 import scala.meta.internal.pc.CompletionFuzzy
+import scala.meta.internal.pc.CompletionItemData
 import scala.meta.pc.OffsetParams
 
 import com.sun.source.tree.ClassTree
@@ -567,6 +568,18 @@ class JavaCompletionProvider(
     }
 
     item.setDetail(detail)
+
+    // local symbols (`local` + digits, not a package named `local`) have no
+    // documentation, so there is nothing to resolve
+    val symbol = SemanticdbSymbol.fromElement(element)
+    if (!symbol.matches("local\\d+"))
+      item.setData(
+        CompletionItemData(
+          symbol,
+          compiler.buildTargetId,
+          kind = CompletionItemData.JavaKind
+        ).toJson
+      )
 
     item
   }
