@@ -76,7 +76,7 @@ class MbtTestResultAdapter(
           }
       }
 
-      def cancel(): Unit = innerFuture.cancel()
+      export innerFuture.cancel
     }
   }
 
