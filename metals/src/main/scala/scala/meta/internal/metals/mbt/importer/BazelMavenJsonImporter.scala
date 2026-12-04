@@ -203,18 +203,6 @@ object BazelMavenJsonImporter {
     HubName("rules_jvm_external"),
   )
 
-  /**
-   * A rules_jvm_external hub's apparent repository name, already canonicalized
-   * (trailing `+`/`~` segment, `unpinned_` prefix stripped) via
-   * [[HubName.fromDirOrLabel]].
-   */
-  final case class HubName(value: String) extends AnyVal
-
-  object HubName {
-    def fromDirOrLabel(raw: String): HubName =
-      HubName(apparentRepoName(raw).stripPrefix("unpinned_"))
-  }
-
   case class MavenHub(name: HubName, importedLock: AbsolutePath)
 
   /**
@@ -416,9 +404,6 @@ object BazelMavenJsonImporter {
 
   private def isPinnedMavenHub(dir: AbsolutePath): Boolean =
     dir.isDirectory && dir.resolve("imported_maven_install.json").exists
-
-  private def apparentRepoName(dirName: String): String =
-    dirName.split("[+~]").lastOption.getOrElse(dirName)
 
   def externalDirs(
       projectDir: AbsolutePath,

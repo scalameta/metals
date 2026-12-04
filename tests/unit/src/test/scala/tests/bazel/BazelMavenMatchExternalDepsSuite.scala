@@ -5,8 +5,8 @@ import java.nio.file.Files
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.mbt.MbtDependencyModule
 import scala.meta.internal.metals.mbt.importer.BazelMavenJsonImporter
-import scala.meta.internal.metals.mbt.importer.BazelMavenJsonImporter.HubName
 import scala.meta.internal.metals.mbt.importer.BazelMavenJsonImporter.MavenHub
+import scala.meta.internal.metals.mbt.importer.HubName
 import scala.meta.io.AbsolutePath
 
 import scribe.Level

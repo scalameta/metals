@@ -125,7 +125,7 @@ class PackageProvider(
       oldDirPath: AbsoluteDir,
       newDirPath: AbsoluteDir,
   )(implicit ec: ExecutionContext): Future[WorkspaceEdit] = {
-    val filesWithTrees = oldDirPath.listRecursive
+    val filesWithTrees = oldDirPath.value.listRecursive
       .filter(_.isScalaFilename)
       .flatMap(oldFilePath =>
         AbsoluteFile.from(oldFilePath).map { oldFile =>
@@ -752,7 +752,7 @@ class PackageProvider(
       path: AbsoluteFile,
       topLevelPackageParts: List[String],
   ): List[TopLevelDeclaration] = {
-    val filename = path.filename
+    val filename = path.value.filename
     val filenamePart = filename.stripSuffix(".scala").stripSuffix(".sc")
 
     def isPackageObjectLike(symbol: String) =
@@ -1257,28 +1257,38 @@ class PackageObject(filenamePart: String) {
   else packageObjectLike.map(owner ++ _)
 }
 
-case class AbsoluteDir(val value: AbsolutePath) extends AnyVal {
-  def listRecursive = value.listRecursive
-  def resolve(file: AbsoluteFile, relativeTo: AbsoluteDir): AbsolutePath =
-    value.resolve(file.value.toRelative(relativeTo.value))
-}
+opaque type AbsoluteDir = AbsolutePath
+
 object AbsoluteDir {
+  def apply(value: AbsolutePath): AbsoluteDir = value
+
   def from(path: AbsolutePath): Option[AbsoluteDir] =
-    if (path.isDirectory) Some(new AbsoluteDir(path))
+    if (path.isDirectory) Some(path)
     else None
+
+  extension (dir: AbsoluteDir) {
+    def value: AbsolutePath = dir
+    def resolve(file: AbsoluteFile, relativeTo: AbsoluteDir): AbsolutePath =
+      dir.resolve(file.value.toRelative(relativeTo))
+  }
 }
-case class AbsoluteFile(val value: AbsolutePath) extends AnyVal {
-  def filename = value.filename
-  def content() = value.readTextOpt
-  def stringUri: String = value.toURI.toString()
-}
+
+opaque type AbsoluteFile = AbsolutePath
 
 object AbsoluteFile {
+  def apply(value: AbsolutePath): AbsoluteFile = value
+
   def from(path: AbsolutePath, fileName: String): AbsoluteFile =
-    if (path.isDirectory) new AbsoluteFile(path.resolve(fileName))
-    else new AbsoluteFile(path)
+    if (path.isDirectory) path.resolve(fileName)
+    else path
 
   def from(path: AbsolutePath): Option[AbsoluteFile] =
-    if (path.isFile) Some(new AbsoluteFile(path))
+    if (path.isFile) Some(path)
     else None
+
+  extension (file: AbsoluteFile) {
+    def value: AbsolutePath = file
+    def content(): Option[String] = file.readTextOpt
+    def stringUri: String = file.toURI.toString()
+  }
 }

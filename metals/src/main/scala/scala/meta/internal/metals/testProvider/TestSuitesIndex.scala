@@ -13,8 +13,21 @@ import ch.epfl.scala.bsp4j as b
 import ch.epfl.scala.bsp4j.BuildTarget
 import org.eclipse.lsp4j as l
 
-final case class FullyQualifiedName(value: String) extends AnyVal
-final case class ClassName(value: String) extends AnyVal
+opaque type FullyQualifiedName = String
+
+object FullyQualifiedName {
+  def apply(value: String): FullyQualifiedName = value
+
+  extension (name: FullyQualifiedName) def value: String = name
+}
+
+opaque type ClassName = String
+
+object ClassName {
+  def apply(value: String): ClassName = value
+
+  extension (name: ClassName) def value: String = name
+}
 
 private[testProvider] final case class SymbolsPerTarget(
     target: BuildTarget,
