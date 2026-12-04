@@ -390,6 +390,22 @@ class KotlinMtagsSuite extends munit.FunSuite {
     )
   }
 
+  test("unclosed-type-arguments-keep-next-declaration") {
+    assertEquals(
+      definitions(
+        """|package a
+           |class A {
+           |  val x: List<
+           |  fun after() = 1
+           |}
+           |class B
+           |""".stripMargin
+      ),
+      List("a/A#", "a/A#x.", "a/A#getX().", "a/A#after().", "a/A#`<init>`().",
+        "a/B#", "a/B#`<init>`()."),
+    )
+  }
+
   test("modifiers-of-next-declaration") {
     assertEquals(
       definitions(
