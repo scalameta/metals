@@ -11,6 +11,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+import scala.annotation.nowarn
 import scala.build.bsp.WrappedSourcesItem
 import scala.build.bsp.WrappedSourcesParams
 import scala.build.bsp.WrappedSourcesResult
@@ -269,7 +270,11 @@ class BuildServerConnection private[metals] (
         )
       )
       register(
-        server => server.buildTargetScalaMainClasses(params),
+        // still used for build servers without buildTarget/jvmRunEnvironment
+        server =>
+          server.buildTargetScalaMainClasses(params): @nowarn(
+            "cat=deprecation"
+          ),
         onFail,
         timeout(1),
         restartByDefault = true,
@@ -293,7 +298,11 @@ class BuildServerConnection private[metals] (
         )
       )
       register(
-        server => server.buildTargetScalaTestClasses(params),
+        // still used for build servers without buildTarget/jvmRunEnvironment
+        server =>
+          server.buildTargetScalaTestClasses(params): @nowarn(
+            "cat=deprecation"
+          ),
         onFail,
         timeout(1),
         restartByDefault = true,

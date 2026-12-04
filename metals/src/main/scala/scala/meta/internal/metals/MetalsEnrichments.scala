@@ -1449,6 +1449,7 @@ object MetalsEnrichments
         .flatMap(e => Option(e.getChanges()).map(_.asScala))
         .flatten
         .groupMapReduce(_._1)(_._2.asScala) { _ ++ _ }
+        .view
         .mapValues(_.distinct.asJava) // deduplicate same changes
         .toMap
         .asJava

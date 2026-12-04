@@ -632,7 +632,7 @@ class MbtWorkspaceSymbolProvider(
   }
 
   override def listAllPackages(): ju.Map[String, ju.Set[Path]] = {
-    documentsByPackage
+    documentsByPackage.view
       .mapValues(set => ju.Collections.unmodifiableSet(set))
       .toMap
       .asJava

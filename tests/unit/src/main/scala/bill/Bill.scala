@@ -146,7 +146,7 @@ object Bill {
       result.setDataKind("scala")
       result
     }
-    val reporter = new StoreReporter
+    val reporter = new StoreReporter(new nsc.Settings())
     val out: AbsolutePath = AbsolutePath(workspace.resolve("out.jar"))
     Files.createDirectories(out.toNIO.getParent())
     final lazy val g: nsc.Global = {
@@ -154,7 +154,7 @@ object Bill {
       settings.classpath.value =
         myClasspath.map(_.toString).mkString(File.pathSeparator)
       settings.Yrangepos.value = true
-      settings.d.value = out.toString
+      settings.outdir.value = out.toString
       new nsc.Global(settings, reporter)
     }
 

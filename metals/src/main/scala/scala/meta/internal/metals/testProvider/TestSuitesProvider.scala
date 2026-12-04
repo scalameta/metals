@@ -504,7 +504,7 @@ final class TestSuitesProvider(
 
     if (isCodeLensEnabled) client.refreshModel()
     if (isExplorerEnabled) {
-      val addedTestCases = addedEntries.mapValues {
+      val addedTestCases = addedEntries.view.mapValues {
         _.flatMap { entry =>
           val canResolve =
             TestFrameworkUtils.canResolveTests(entry.suiteDetails.framework)
@@ -520,7 +520,7 @@ final class TestSuitesProvider(
       }.toMap
 
       val addedSuites =
-        addedEntries.mapValues(_.map(_.suiteDetails.asAddEvent)).toMap
+        addedEntries.view.mapValues(_.map(_.suiteDetails.asAddEvent)).toMap
       val buildTargetUpdates =
         getBuildTargetUpdates(
           deletedSuites = deletedSuites,
@@ -620,7 +620,7 @@ final class TestSuitesProvider(
     // because events are being prepended, iterate through them in reversed order
     // (testcases, add, remove)
     val aggregated =
-      (addedTestCases.toIterator ++ addedSuites.toIterator ++ deletedSuites.toIterator)
+      (addedTestCases.iterator ++ addedSuites.iterator ++ deletedSuites.iterator)
         .foldLeft(Map.empty[BuildTarget, List[TestExplorerEvent]]) {
           case (acc, (target, events)) =>
             val prev = acc.getOrElse(target, List.empty)

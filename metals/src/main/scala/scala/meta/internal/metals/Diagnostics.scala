@@ -282,7 +282,7 @@ final class Diagnostics(
       buildTarget: BuildTargetIdentifier
   ) = {
     val inverseDeps =
-      buildTargets.allInverseDependencies(buildTarget) - buildTarget
+      buildTargets.allInverseDependencies(buildTarget).diff(Set(buildTarget))
 
     val targets = for {
       path <- diagnostics.keySet

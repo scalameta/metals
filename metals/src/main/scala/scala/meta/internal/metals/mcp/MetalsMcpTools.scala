@@ -84,7 +84,7 @@ trait MetalsMcpTools extends Cancelable {
   protected val jsonMapper = new JacksonMcpJsonMapper(objectMapper)
 
   protected def createContent(text: String): JList[Content] = {
-    Arrays.asList(new TextContent(text))
+    Arrays.asList(TextContent.builder(text).build())
   }
 
   // Abstract - each transport implements differently
@@ -97,12 +97,10 @@ trait MetalsMcpTools extends Cancelable {
   protected def importBuildTool(): AsyncToolSpecification = {
     val schema = """{"type": "object", "properties": { }}"""
     val tool = Tool
-      .builder()
-      .name("import-build")
+      .builder("import-build", jsonMapper, schema)
       .description(
         "Import the build to IDE. Should be performed after any build changes, e.g. adding dependencies or any changes in build.sbt."
       )
-      .inputSchema(jsonMapper, schema)
       .build()
 
     new AsyncToolSpecification(
@@ -151,10 +149,8 @@ trait MetalsMcpTools extends Cancelable {
   protected def createCompileTool(): AsyncToolSpecification = {
     val schema = """{"type": "object", "properties": { }}"""
     val tool = Tool
-      .builder()
-      .name("compile-full")
+      .builder("compile-full", jsonMapper, schema)
       .description("Compile the whole Scala project")
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -211,10 +207,8 @@ trait MetalsMcpTools extends Cancelable {
          |  }
          |}""".stripMargin
     val tool = Tool
-      .builder()
-      .name("compile-file")
+      .builder("compile-file", jsonMapper, schema)
       .description("Compile a chosen Scala file")
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -313,10 +307,8 @@ trait MetalsMcpTools extends Cancelable {
          |  "required": ["module"]
          |}""".stripMargin
     val tool = Tool
-      .builder()
-      .name("compile-module")
+      .builder("compile-module", jsonMapper, schema)
       .description("Compile a chosen Scala module")
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -437,14 +429,12 @@ trait MetalsMcpTools extends Cancelable {
          |  "required": ["testClass"]
          |}""".stripMargin
     val tool = Tool
-      .builder()
-      .name("test")
+      .builder("test", jsonMapper, schema)
       .description(
         """|Run Scala test suite. Execute specific test classes and individual test methods.
            |Supports verbose output and can run tests from any testing
            |framework (ScalaTest, MUnit, etc.)""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -499,15 +489,13 @@ trait MetalsMcpTools extends Cancelable {
       }
     """
     val tool = Tool
-      .builder()
-      .name("glob-search")
+      .builder("glob-search", jsonMapper, schema)
       .description(
         """|Search symbols by name across all modules and their dependency classpaths.
            |Matches the last part of a fully qualified name at name boundaries, ignoring
            |case, so `idWordProbe` does not find `MidWordProbe`.
            |Use `inspect` for details of a result.""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -550,13 +538,11 @@ trait MetalsMcpTools extends Cancelable {
       }
     """
     val tool = Tool
-      .builder()
-      .name("typed-glob-search")
+      .builder("typed-glob-search", jsonMapper, schema)
       .description(
         """|Same as `glob-search`, restricted to the given symbol kinds. Note that packages are
            |returned only when `package` is among them.""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -616,8 +602,7 @@ trait MetalsMcpTools extends Cancelable {
       }
     """
     val tool = Tool
-      .builder()
-      .name("inspect")
+      .builder("inspect", jsonMapper, schema)
       .description(
         """|Inspect a chosen Scala symbol.
            |For packages, objects and traits returns list of members.
@@ -628,7 +613,6 @@ trait MetalsMcpTools extends Cancelable {
            |build target. Use searchAllTargets=true for comprehensive cross-module inspection.
            |Use 'module' to explicitly specify which build target to use.""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -676,8 +660,7 @@ trait MetalsMcpTools extends Cancelable {
       }
     """
     val tool = Tool
-      .builder()
-      .name("get-docs")
+      .builder("get-docs", jsonMapper, schema)
       .description(
         """|Get documentation for a chosen Scala symbol. Retrieves ScalaDoc comments,
            |parameter descriptions, return types, and usage examples for classes, methods,
@@ -687,7 +670,6 @@ trait MetalsMcpTools extends Cancelable {
            |build target for context, making this tool usable from MCP clients
            |without editor integration.""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -737,8 +719,7 @@ trait MetalsMcpTools extends Cancelable {
       }
     """
     val tool = Tool
-      .builder()
-      .name("get-usages")
+      .builder("get-usages", jsonMapper, schema)
       .description(
         """|Get usages for a chosen Scala symbol. Find all references and usages of classes,
            |methods, variables, and other symbols across the entire project. Returns precise
@@ -748,7 +729,6 @@ trait MetalsMcpTools extends Cancelable {
            |build target for context, making this tool usable from MCP clients
            |without editor integration.""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -800,8 +780,7 @@ trait MetalsMcpTools extends Cancelable {
         |}
         |""".stripMargin
     val tool = Tool
-      .builder()
-      .name("find-dep")
+      .builder("find-dep", jsonMapper, schema)
       .description(
         """|Find a dependency using coursier, optionally specify organization, name, and version.
            |It will try to return completions for the dependency string.
@@ -811,7 +790,6 @@ trait MetalsMcpTools extends Cancelable {
            |specified, it will return all versions with the specified prefix in the organization and name.
            |""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -886,12 +864,10 @@ trait MetalsMcpTools extends Cancelable {
         |} 
         |""".stripMargin
     val tool = Tool
-      .builder()
-      .name("list-modules")
+      .builder("list-modules", jsonMapper, schema)
       .description(
         "Return the list of modules (build targets) available in the project."
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -930,10 +906,8 @@ trait MetalsMcpTools extends Cancelable {
          |  }
          |}""".stripMargin
     val tool = Tool
-      .builder()
-      .name("format-file")
+      .builder("format-file", jsonMapper, schema)
       .description("Format a Scala file and return the formatted text")
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -1051,8 +1025,7 @@ trait MetalsMcpTools extends Cancelable {
         |} 
         |""".stripMargin
     val tool = Tool
-      .builder()
-      .name("generate-scalafix-rule")
+      .builder("generate-scalafix-rule", jsonMapper, schema)
       .description(
         """|Generate a scalafix rule and run it on the current project.
            |
@@ -1063,7 +1036,6 @@ trait MetalsMcpTools extends Cancelable {
            |the rule implementation.
            |""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -1151,12 +1123,10 @@ trait MetalsMcpTools extends Cancelable {
         |} 
         |""".stripMargin
     val tool = Tool
-      .builder()
-      .name("run-scalafix-rule")
+      .builder("run-scalafix-rule", jsonMapper, schema)
       .description(
         "Run a specific previously existing Scalafix rule (from curated rules or previously created rules) on the focused file or all files"
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -1197,12 +1167,10 @@ trait MetalsMcpTools extends Cancelable {
         |} 
         |""".stripMargin
     val tool = Tool
-      .builder()
-      .name("list-scalafix-rules")
+      .builder("list-scalafix-rules", jsonMapper, schema)
       .description(
         "List currently available scalafix rules from .metals/rules directory. They were previously created by the `run-scalafix-rule` tool."
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
@@ -1253,8 +1221,7 @@ trait MetalsMcpTools extends Cancelable {
       }
     """
     val tool = Tool
-      .builder()
-      .name("get-source")
+      .builder("get-source", jsonMapper, schema)
       .description(
         """|Get the source file contents for a given Scala or Java symbol. Returns the full file
            |containing the symbol, allowing you to read the implementation.
@@ -1268,7 +1235,6 @@ trait MetalsMcpTools extends Cancelable {
            |When no fileInFocus is provided, automatically uses the first available
            |build target for context.""".stripMargin
       )
-      .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,

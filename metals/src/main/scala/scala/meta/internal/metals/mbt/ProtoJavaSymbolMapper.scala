@@ -312,7 +312,7 @@ object ProtoJavaSymbolMapper {
    */
   private def decapitalize(s: String): String = {
     if (s.isEmpty) s
-    else s.head.toLower + s.tail
+    else s"${s.head.toLower}${s.tail}"
   }
 
   def isGrpcStubClassSymbol(symbol: String): Boolean = {
