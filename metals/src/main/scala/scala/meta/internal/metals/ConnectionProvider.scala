@@ -911,22 +911,18 @@ class ConnectionProvider(
         tables.buildServers.chooseServer(buildTool.buildServerName)
         true
       case bsp.BspConfigGenerationStatus.Cancelled => false
-      case bsp.BspConfigGenerationStatus.Failed(exit) =>
-        exit match {
-          case Left(exitCode) =>
-            scribe.error(
-              s"Creation of .bsp/${buildTool.buildServerName} failed with exit code: $exitCode"
-            )
-            languageClient.showMessage(
-              Messages.BspProvider.genericUnableToCreateConfig
-            )
-          case Right(message) =>
-            languageClient.showMessage(
-              Messages.BspProvider.unableToCreateConfigFromMessage(
-                message
-              )
-            )
-        }
+      case bsp.BspConfigGenerationStatus.FailedWithExitCode(exitCode) =>
+        scribe.error(
+          s"Creation of .bsp/${buildTool.buildServerName} failed with exit code: $exitCode"
+        )
+        languageClient.showMessage(
+          Messages.BspProvider.genericUnableToCreateConfig
+        )
+        false
+      case bsp.BspConfigGenerationStatus.Failed(message) =>
+        languageClient.showMessage(
+          Messages.BspProvider.unableToCreateConfigFromMessage(message)
+        )
         false
     }
 

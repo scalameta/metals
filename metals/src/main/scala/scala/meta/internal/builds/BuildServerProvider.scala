@@ -31,7 +31,7 @@ trait BuildServerProvider extends BuildTool {
     createBspFileArgs(workspace).map(systemProcess).getOrElse {
       CancelableFuture(
         Future.successful(
-          Failed(Right(Messages.NoBspSupport.toString()))
+          Failed(Messages.NoBspSupport.toString())
         ),
         Cancelable.empty,
       )
