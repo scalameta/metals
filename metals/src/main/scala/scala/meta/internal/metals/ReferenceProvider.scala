@@ -563,7 +563,7 @@ final class ReferenceProvider(
   private[metals] def allPathsFor(
       source: AbsolutePath,
       isSymbol: Set[String],
-  )(using ec: ExecutionContext): Future[Set[AbsolutePath]] = {
+  )(using ExecutionContext): Future[Set[AbsolutePath]] = {
     buildTargets
       .inverseSourcesBspAll(source)
       .map(buildTargets =>

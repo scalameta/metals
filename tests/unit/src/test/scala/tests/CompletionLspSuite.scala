@@ -67,7 +67,7 @@ class CompletionLspSuite extends BaseCompletionLspSuite("completion") {
       name: String,
       compilerPlugins: String,
       extra: => Future[Unit] = Future.successful(()),
-  )(using loc: Location): Unit =
+  )(using Location): Unit =
     test(name) {
       for {
         _ <- initialize(

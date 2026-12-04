@@ -73,7 +73,7 @@ class BuildServerConnection private[metals] (
     workspace: AbsolutePath,
     supportsWrappedSources: Boolean,
     progress: WorkDoneProgress,
-)(using ec: ExecutionContextExecutorService)
+)(using ExecutionContextExecutorService)
     extends Cancelable {
 
   private def logInfoInProdDebugInTests(message: => String): Unit = {
@@ -677,7 +677,7 @@ object BuildServerConnection {
 
     def setReconnect(
         reconnect: () => Future[Unit]
-    )(using ec: ExecutionContext): Unit =
+    )(using ExecutionContext): Unit =
       socketConnection.finishedPromise.future.foreach(_ => reconnect())
 
     /**

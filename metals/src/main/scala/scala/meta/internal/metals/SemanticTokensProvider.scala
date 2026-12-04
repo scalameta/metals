@@ -84,7 +84,7 @@ object SemanticTokensProvider {
       isScala3: Boolean,
       trees: Trees,
       adjust: AdjustLspData,
-  )(using rc: ReportContext): SemanticTokens = {
+  )(using ReportContext): SemanticTokens = {
     if (path.isJava) {
       // A reimplementation of how we map `Node` to LSP semantic tokens that
       // should be easier to reason about and have faster performance.

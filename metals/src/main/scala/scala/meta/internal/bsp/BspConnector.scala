@@ -94,7 +94,7 @@ class BspConnector(
       shellRunner: ShellRunner,
       progress: TaskProgress,
       allowRegenerateBspConfig: Boolean,
-  )(using ec: ExecutionContext): Future[Option[BspSession]] = {
+  )(using ExecutionContext): Future[Option[BspSession]] = {
     buildTool.foreach(bt =>
       progress.message = s"connecting to ${bt.buildServerName}"
     )

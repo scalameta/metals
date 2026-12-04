@@ -153,7 +153,7 @@ class FindAllClassesSuite extends BaseClassFinderSuite {
       searchGranularity: ClassFinderGranularity,
       filename: String = "Main.scala",
       scalaVersion: String = V.scala213,
-  )(using loc: Location): Unit =
+  )(using Location): Unit =
     test(name) {
       val (buffers, classFinder) = init(scalaVersion)
       val path = AbsolutePath(Paths.get(filename))

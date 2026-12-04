@@ -230,7 +230,7 @@ object TokenEditDistance {
       matching: Array[MatchingToken[A]],
       originalInput: Input.VirtualFile,
       revisedInput: Input.VirtualFile,
-  )(using ops: TokenOps[A])
+  )(using TokenOps[A])
       extends TokenEditDistance {
 
     private val logger: Logger = LoggerFactory.getLogger(this.getClass)

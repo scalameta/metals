@@ -30,7 +30,7 @@ import org.eclipse.lsp4j.jsonrpc.messages.NotificationMessage
 private[debug] final class RemoteServer(
     socket: Socket,
     listener: RemoteServer.Listener,
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends IDebugProtocolServer
     with Cancelable {
 
@@ -233,7 +233,7 @@ object RemoteServer {
   }
 
   def apply(socket: Socket, listener: Listener)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): RemoteServer = {
     val server = new RemoteServer(socket, listener)
     server.listening.onComplete(_ => server.cancel())

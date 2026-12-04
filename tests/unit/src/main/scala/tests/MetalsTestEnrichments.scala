@@ -58,7 +58,7 @@ object MetalsTestEnrichments {
   }
 
   def orderly(lst: Iterable[() => Future[Unit]])(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Unit] =
     lst.foldLeft(Future.unit) { case (acc, next) =>
       acc.flatMap(_ => next())

@@ -98,7 +98,7 @@ final class MbtBuildServer(
     build: () => MbtBuild,
     scalaVersionSelector: ScalaVersionSelector,
     debugStarter: Option[MbtDebugSessionStarter],
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends MetalsBuildServer {
 
   private val buildClient = new AtomicReference[BuildClient]()

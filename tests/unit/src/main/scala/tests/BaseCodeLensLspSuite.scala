@@ -125,7 +125,7 @@ abstract class BaseCodeLensLspSuite(
       minExpectedLenses: Int = 1,
   )(
       expected: => String
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       cleanWorkspace()
       val original = expected.replaceAll("(<<.*>>[ \t]*)+(\n|\r\n)", "")
@@ -177,7 +177,7 @@ abstract class BaseCodeLensLspSuite(
       minExpectedLenses: Int = 1,
   )(
       expected: => String
-  )(using loc: Location): Unit = check(
+  )(using Location): Unit = check(
     name,
     library,
     plugin,
@@ -194,7 +194,7 @@ abstract class BaseCodeLensLspSuite(
       maxRetries: Int = 4,
       printCommand: Boolean = false,
       minExpectedLenses: Int = 1,
-  )(using loc: Location): Future[Unit] = {
+  )(using Location): Future[Unit] = {
     val obtained =
       server
         .codeLensesText(relativeFile, printCommand, minExpectedLenses)(

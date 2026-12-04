@@ -32,7 +32,7 @@ import coursier.ivy.IvyRepository
 case class GradleBuildTool(
     userConfig: () => UserConfiguration,
     override val projectRoot: AbsolutePath,
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends GradleMbtImporter(projectRoot, userConfig)
     with BuildTool
     with BloopInstallProvider

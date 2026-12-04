@@ -60,7 +60,7 @@ class DebugDiscovery(
    */
   def runCommandDiscovery(
       unresolvedParams: DebugDiscoveryParams
-  )(using ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     debugDiscovery(unresolvedParams).flatMap(enrichWithMainShellCommand)
   }
 
@@ -574,7 +574,7 @@ class DebugDiscovery(
   private def findMainToRun(
       classes: Map[b.BuildTargetIdentifier, List[b.ScalaMainClass]],
       params: DebugDiscoveryParams,
-  )(using ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
 
     classes.toList match {
       case (buildTarget, main :: Nil) :: Nil =>
@@ -600,7 +600,7 @@ class DebugDiscovery(
 
   private def enrichWithMainShellCommand(
       params: b.DebugSessionParams
-  )(using ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     val future = params.getData() match {
       case json: JsonElement
           if params.getDataKind == b.DebugSessionParamsDataKind.SCALA_MAIN_CLASS =>
@@ -643,7 +643,7 @@ class DebugDiscovery(
       params: DebugDiscoveryParams,
       main: b.ScalaMainClass,
       buildTargetIdentifier: b.BuildTargetIdentifier,
-  )(using ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     val env = Option(params.env).toList.flatMap(DebugProvider.createEnvList)
     DebugProvider.createMainParams(
       workspace,
@@ -669,7 +669,7 @@ class DebugDiscovery(
   private def requestMain(
       mainClasses: List[(b.BuildTargetIdentifier, b.ScalaMainClass)]
   )(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[(b.BuildTargetIdentifier, b.ScalaMainClass)] = {
     def invalidThrow = throw new RuntimeException("No valid class was chosen")
     languageClient

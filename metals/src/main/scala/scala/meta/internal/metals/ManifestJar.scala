@@ -19,7 +19,7 @@ object ManifestJar {
       classpath: Seq[Path]
   )(
       op: AbsolutePath => SystemProcess
-  )(using ec: ExecutionContext): SystemProcess = {
+  )(using ExecutionContext): SystemProcess = {
     val manifestJar =
       createManifestJar(
         AbsolutePath(

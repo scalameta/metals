@@ -74,7 +74,7 @@ class WorksheetProvider(
     compilations: Compilations,
     scalaVersionSelector: ScalaVersionSelector,
     clientConfig: ClientConfiguration,
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends Cancelable {
   private val serverConfig: MetalsServerConfig = clientConfig.initialConfig
 

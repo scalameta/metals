@@ -19,7 +19,7 @@ class BuildToolDebugAdapter(
     env: Map[String, String],
     project: DebugeeProject,
     userJavaHome: Option[String],
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends MetalsDebuggee(project, userJavaHome) {
 
   def name: String =

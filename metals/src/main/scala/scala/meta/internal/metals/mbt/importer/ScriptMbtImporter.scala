@@ -29,7 +29,7 @@ final class ScriptMbtImporter(
     scriptPath: AbsolutePath,
     shellRunner: ShellRunner,
     userConfig: () => UserConfiguration,
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends MbtImportProvider {
 
   override val name: String = {

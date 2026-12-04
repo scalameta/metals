@@ -82,7 +82,7 @@ object ExampleFutures {
 
   def infinite(
       promise: Promise[Unit]
-  )(using ec: ExecutionContext): () => CompletableFuture[Void] = () => {
+  )(using ExecutionContext): () => CompletableFuture[Void] = () => {
     val future =
       CompletableFuture.runAsync(
         new Runnable {
@@ -95,7 +95,7 @@ object ExampleFutures {
     future
   }
 
-  def fast(using ex: ExecutionContext): () => CompletableFuture[Int] = () =>
+  def fast(using ExecutionContext): () => CompletableFuture[Int] = () =>
     Future {
       Thread.sleep(timeStep)
       1
@@ -104,7 +104,7 @@ object ExampleFutures {
   def done: () => CompletableFuture[Int] = () =>
     CompletableFuture.completedFuture(2)
 
-  def fromScala(using ex: ExecutionContext): () => CompletableFuture[Unit] =
+  def fromScala(using ExecutionContext): () => CompletableFuture[Unit] =
     () =>
       Future {
         Thread.sleep(1500)

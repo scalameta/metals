@@ -6,7 +6,7 @@ import munit.Location
 
 class TrigramSubstringsSuite extends BaseSuite {
   def check(original: String, expected: String)(using
-      loc: Location
+      Location
   ): Unit = {
     test(original) {
       val obtained =
@@ -16,7 +16,7 @@ class TrigramSubstringsSuite extends BaseSuite {
   }
 
   def checkUppercase(original: String, expected: String)(using
-      loc: Location
+      Location
   ): Unit = {
     test(original) {
       val uppercased = TrigramSubstrings.uppercased(original).toList

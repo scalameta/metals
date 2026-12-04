@@ -21,7 +21,7 @@ class ProblemResolver(
     currentBuildServer: () => Option[BspSession],
     isTestExplorerProvider: () => Boolean,
     javaInfo: () => Option[JavaInfo],
-)(using ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   def isUnsupportedBloopVersion(): Boolean = {
     currentBuildServer() match {

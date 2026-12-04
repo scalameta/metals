@@ -28,7 +28,7 @@ abstract class BaseToplevelSuite extends BaseSuite {
       mode: Mode = Toplevel,
       dialect: Dialect = dialects.Scala3,
       errorExpected: Boolean = false,
-  )(using location: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     test(options) {
       given testReportContext: TestReportContext = new TestReportContext()
       if (!allowedModes(mode)) {

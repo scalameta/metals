@@ -16,7 +16,7 @@ class FileChanges(
     workspace: () => AbsolutePath,
     userConfig: () => UserConfiguration,
 )(using
-    ec: ExecutionContext
+    ExecutionContext
 ) {
   private val previousSignatures = TrieMap[AbsolutePath, String]()
   private val dirtyBuildTargets = mutable.Set[BuildTargetIdentifier]()

@@ -31,7 +31,7 @@ final class TestDebugger(
     connect: RemoteServer.Listener => Debugger,
     onStoppage: Stoppage.Handler,
     requestOtherThreadStackTrace: Boolean = false,
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends RemoteServer.Listener {
   @volatile private var debugger = connect(this)
   @volatile private var terminated: Promise[Unit] = Promise()
@@ -321,7 +321,7 @@ object TestDebugger {
       stoppageHandler: Stoppage.Handler,
       requestOtherThreadStackTrace: Boolean = false,
   )(using
-      ec: ExecutionContext
+      ExecutionContext
   ): TestDebugger = {
     def connect(listener: RemoteServer.Listener): Debugger = {
       val socket = new Socket()

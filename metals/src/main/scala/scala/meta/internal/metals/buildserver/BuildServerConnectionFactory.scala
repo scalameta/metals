@@ -52,13 +52,13 @@ abstract class BuildServerConnectionFactory(
     workDoneProgress: WorkDoneProgress,
 ) {
   protected def connect()(using
-      ec: ExecutionContextExecutorService
+      ExecutionContextExecutorService
   ): Future[SocketConnection]
 
   protected def userConfiguration(): UserConfiguration
 
   def fromSockets(retry: Int = 5)(using
-      ec: ExecutionContextExecutorService
+      ExecutionContextExecutorService
   ): Future[BuildServerConnection] = {
     setupServer()
       .map { connection =>

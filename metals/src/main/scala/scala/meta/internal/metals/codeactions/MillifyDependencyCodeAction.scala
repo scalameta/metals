@@ -16,7 +16,7 @@ class MillifyDependencyCodeAction(buffers: Buffers) extends CodeAction {
   override def kind: String = l.CodeActionKind.RefactorRewrite
 
   override def contribute(params: l.CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()

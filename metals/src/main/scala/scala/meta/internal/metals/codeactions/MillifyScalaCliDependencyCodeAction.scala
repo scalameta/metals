@@ -23,7 +23,7 @@ class MillifyScalaCliDependencyCodeAction(buffers: Buffers) extends CodeAction {
       params: l.CodeActionParams,
       token: CancelToken,
   )(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
 
     val path = params.getTextDocument().getUri().toAbsolutePath

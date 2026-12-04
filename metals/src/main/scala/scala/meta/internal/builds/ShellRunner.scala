@@ -29,7 +29,7 @@ class ShellRunner(
     workDoneProvider: BaseWorkDoneProgress,
     userConfiguration: () => UserConfiguration,
 )(using
-    executionContext: scala.concurrent.ExecutionContext
+    scala.concurrent.ExecutionContext
 ) extends Cancelable {
 
   private val cancelables = new MutableCancelable()
@@ -151,7 +151,7 @@ object ShellRunner {
       propagateError: Boolean = false,
       maybeJavaHome: Option[String] = None,
       timeout: Duration = 10.seconds,
-  )(using ec: ExecutionContext): Option[String] = {
+  )(using ExecutionContext): Option[String] = {
 
     val sbOut = new StringBuilder()
     // Through `envVariables`, as in `run`: without it the command inherits

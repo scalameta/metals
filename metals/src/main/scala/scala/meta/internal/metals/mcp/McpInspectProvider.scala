@@ -61,7 +61,7 @@ private class McpInspectProvider(
     workspace: AbsolutePath,
     symbol: SymbolSearchResult,
     buildTarget: BuildTargetIdentifier,
-)(using ec: ExecutionContext) {
+)(using ExecutionContext) {
   private val id = Random.nextLong().abs.toLong
   private val desc = symbol.symbol.desc
 
@@ -247,7 +247,7 @@ object McpInspectProvider {
       workspace: AbsolutePath,
       symbol: SymbolSearchResult,
       buildTarget: BuildTargetIdentifier,
-  )(using ec: ExecutionContext): Future[Option[SymbolInspectResult]] = {
+  )(using ExecutionContext): Future[Option[SymbolInspectResult]] = {
     new McpInspectProvider(compilers, workspace, symbol, buildTarget).inspect()
   }
 }

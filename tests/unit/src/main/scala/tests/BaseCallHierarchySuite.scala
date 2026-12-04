@@ -54,7 +54,7 @@ abstract class BaseCallHierarchySuite(name: String) extends BaseLspSuite(name) {
       item: Option[CallHierarchyItem],
       isOutgoingCall: Boolean,
   )(using
-      loc: Location
+      Location
   ): Future[Map[String, CallHierarchyItem]] = {
     def toEscape(escapeCursorPos: Boolean = true) =
       """(<<|>>|<\?<|>\?>|\/\*((\d|,)+)\*\/""" + (if (escapeCursorPos) "|@@"
@@ -167,7 +167,7 @@ abstract class BaseCallHierarchySuite(name: String) extends BaseLspSuite(name) {
       input: String,
       item: Option[CallHierarchyItem] = None,
       scalaVersion: Option[String] = None,
-  )(using loc: Location): Future[Map[String, CallHierarchyItem]] =
+  )(using Location): Future[Map[String, CallHierarchyItem]] =
     assertCallHierarchy(
       incomingCallGetter,
       input,
@@ -180,7 +180,7 @@ abstract class BaseCallHierarchySuite(name: String) extends BaseLspSuite(name) {
       input: String,
       item: Option[CallHierarchyItem] = None,
       scalaVersion: Option[String] = None,
-  )(using loc: Location): Future[Map[String, CallHierarchyItem]] =
+  )(using Location): Future[Map[String, CallHierarchyItem]] =
     assertCallHierarchy(
       outgoingCallGetter,
       input,

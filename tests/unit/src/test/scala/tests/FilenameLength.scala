@@ -6,7 +6,7 @@ import munit.Location
 
 class FilenameLength extends BaseSuite {
   def check(filename: String, expected: String)(using
-      loc: Location
+      Location
   ): Unit = {
     test(expected) {
       val obtained = Fuzzy.nameLength(filename)

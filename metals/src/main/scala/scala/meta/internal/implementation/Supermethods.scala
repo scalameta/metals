@@ -37,8 +37,8 @@ class Supermethods(
     userConfig: () => UserConfiguration,
     compilers: Compilers,
 )(using
-    ec: ExecutionContext,
-    reports: ReportContext,
+    ExecutionContext,
+    ReportContext,
 ) {
   private def superMethodFallbacks: List[SuperMethodFallback] =
     if (userConfig().protobufLspEnabled) List(new ProtoSuperMethodFallback(mbt))

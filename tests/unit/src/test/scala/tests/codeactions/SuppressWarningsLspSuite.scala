@@ -842,7 +842,7 @@ class SuppressWarningsLspSuite
       extraLayout: String = "",
       expectedActionCount: Int = 1,
       selectedActionIndex: Int = 0,
-  )(using loc: Location): Unit =
+  )(using Location): Unit =
     test(name) {
       val fileName = "Example.java"
       val path = toPath(fileName)

@@ -37,7 +37,7 @@ trait CodeAction {
 
   protected def parseData[T <: CodeActionResolveData](
       codeAction: l.CodeAction
-  )(using clsTag: ClassTag[T]): Option[T] = {
+  )(using ClassTag[T]): Option[T] = {
     val parser = new JsonParser.Of[T]
     codeAction.getData() match {
       case parser.Jsonized(data)
@@ -59,17 +59,17 @@ trait CodeAction {
 
   @nowarn
   def handleCommand(data: CommandData, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Unit] = Future.unit
 
   def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Option[Future[l.CodeAction]] = None
 
   def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(using ec: ExecutionContext): Future[Seq[l.CodeAction]]
+  )(using ExecutionContext): Future[Seq[l.CodeAction]]
 
   given actionDiagnosticOrdering: Ordering[l.CodeAction] =
     new Ordering[l.CodeAction] {

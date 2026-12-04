@@ -41,7 +41,7 @@ abstract class ScalaCliConnectionFactory(
     ) {
 
   override protected def connect()(using
-      ec: ExecutionContextExecutorService
+      ExecutionContextExecutorService
   ): Future[SocketConnection] = Future {
     scribe.info(s"Running $launchCommand")
     val proc = SystemProcess.run(

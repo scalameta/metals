@@ -46,7 +46,7 @@ abstract class BaseWorkDoneProgress extends ProgressBars {
       onCancel: Option[() => Unit] = None,
       showTimer: Boolean = true,
       metricName: Option[(String, MonitoringClient)] = None,
-  )(using ec: ExecutionContext): Future[T]
+  )(using ExecutionContext): Future[T]
 }
 
 case class ProgressTimeout(timeout: FiniteDuration, onTimeout: () => Unit) {
@@ -87,7 +87,7 @@ object EmptyWorkDoneProgress extends BaseWorkDoneProgress {
       onCancel: Option[() => Unit],
       showTimer: Boolean,
       metricName: Option[(String, MonitoringClient)],
-  )(using ec: ExecutionContext): Future[T] = value
+  )(using ExecutionContext): Future[T] = value
 }
 case class Task(
     onCancel: Option[() => Unit],
@@ -332,7 +332,7 @@ class WorkDoneProgress(
       onCancel: Option[() => Unit] = None,
       showTimer: Boolean = true,
       metricName: Option[String] = None,
-  )(using ec: ExecutionContext): Future[T] = {
+  )(using ExecutionContext): Future[T] = {
     val (task, token) = startProgress(
       message,
       onCancel = onCancel,
@@ -356,7 +356,7 @@ class WorkDoneProgress(
       onCancel: Option[() => Unit] = None,
       showTimer: Boolean = true,
       metricName: Option[(String, MonitoringClient)] = None,
-  )(using ec: ExecutionContext): Future[T] = {
+  )(using ExecutionContext): Future[T] = {
     val (task, token) =
       startProgress(message, onCancel = onCancel, showTimer = showTimer)
 

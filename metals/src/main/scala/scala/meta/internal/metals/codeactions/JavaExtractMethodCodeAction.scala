@@ -31,7 +31,7 @@ class JavaExtractMethodCodeAction(
   override def isJava: Boolean = true
 
   override def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(
-      using ec: ExecutionContext
+      using ExecutionContext
   ): Option[Future[l.CodeAction]] = {
     parseData[ExtractMethodData](codeAction) match {
       case Some(data) =>
@@ -58,7 +58,7 @@ class JavaExtractMethodCodeAction(
   }
 
   override def contribute(params: CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()

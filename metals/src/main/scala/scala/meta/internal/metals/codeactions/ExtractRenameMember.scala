@@ -46,7 +46,7 @@ class ExtractRenameMember(
     Some(ServerCommands.ExtractMemberDefinition)
 
   override def contribute(params: l.CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val uri = params.getTextDocument.getUri
     val path = uri.toAbsolutePath
@@ -417,7 +417,7 @@ class ExtractRenameMember(
   override def handleCommand(
       textDocumentParams: l.TextDocumentPositionParams,
       token: CancelToken,
-  )(using ec: ExecutionContext): Future[Unit] = {
+  )(using ExecutionContext): Future[Unit] = {
     for {
       (edits, goToLocation) <- calculate(textDocumentParams)
       _ <- languageClient.applyEdit(edits).asScala

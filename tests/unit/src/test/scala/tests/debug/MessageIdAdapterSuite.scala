@@ -92,7 +92,7 @@ class MessageIdAdapterSuite extends BaseSuite {
   }
 
   def assertId(obtained: Message, expected: Int)(using
-      loc: Location
+      Location
   ): Unit = {
     obtained match {
       case message: IdentifiableMessage =>

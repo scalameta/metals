@@ -145,8 +145,7 @@ final class DocumentSymbolProvider(
     result.getOrElse(Nil).toSeq
   }
 
-  private class SymbolTraverser(using dialect: Dialect)
-      extends SimpleTraverser {
+  private class SymbolTraverser(using Dialect) extends SimpleTraverser {
     var owner: DocumentSymbol = new DocumentSymbol(
       "root",
       SymbolKind.Namespace,

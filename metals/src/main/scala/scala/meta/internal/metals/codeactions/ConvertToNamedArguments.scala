@@ -33,7 +33,7 @@ class ConvertToNamedArguments(
   override val kind: String = l.CodeActionKind.RefactorRewrite
 
   override def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(
-      using ec: ExecutionContext
+      using ExecutionContext
   ): Option[Future[l.CodeAction]] = {
     parseData[ConvertToNamedArgsData](codeAction) match {
       case Some(data) =>
@@ -119,7 +119,7 @@ class ConvertToNamedArguments(
   }
 
   override def contribute(params: l.CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
 
     val path = params.getTextDocument().getUri().toAbsolutePath
