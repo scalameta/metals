@@ -16,16 +16,15 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 
-sealed abstract class MbtTestCaseStatus(val value: String)
+enum MbtTestCaseStatus(val value: String) {
+  case Passed extends MbtTestCaseStatus("passed")
+  case Failed extends MbtTestCaseStatus("failed")
+  case Skipped extends MbtTestCaseStatus("skipped")
+}
 
 object MbtTestCaseStatus {
-
-  case object Passed extends MbtTestCaseStatus("passed")
-  case object Failed extends MbtTestCaseStatus("failed")
-  case object Skipped extends MbtTestCaseStatus("skipped")
-
   def fromString(value: String): Option[MbtTestCaseStatus] =
-    List(Passed, Failed, Skipped).find(_.value == value)
+    values.find(_.value == value)
 }
 
 final case class MbtTestCaseResult(
