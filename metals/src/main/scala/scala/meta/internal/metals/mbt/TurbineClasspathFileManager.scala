@@ -8,8 +8,8 @@ import javax.tools.JavaFileManager
 import javax.tools.JavaFileObject
 import javax.tools.StandardLocation
 
-import scala.jdk.CollectionConverters.*
 import scala.collection.mutable.Buffer
+import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 import scala.meta.internal.jpc.SourceJavaFileObject
