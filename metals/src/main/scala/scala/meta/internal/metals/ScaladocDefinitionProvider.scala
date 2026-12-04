@@ -133,7 +133,7 @@ class ScaladocDefinitionProvider(
         alternativeEnclosingSymbol1,
       ) =
         tree match {
-          case Pkg(name, _) =>
+          case Pkg.After_4_9_9(name, _) =>
             (
               s"$enclosingPackagePath${extractName(name)}/",
               enclosingSymbol,

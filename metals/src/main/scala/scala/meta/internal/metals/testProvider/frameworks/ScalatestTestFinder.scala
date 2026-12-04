@@ -117,10 +117,10 @@ object ScalatestTestFinder {
         namePrefix: String,
     ): List[TestCaseEntry] =
       stats.flatMap {
-        case Term.Apply(
-              appl @ Term.Apply(
+        case Term.Apply.After_4_6_0(
+              appl @ Term.Apply.After_4_6_0(
                 Term.Name(opName),
-                Lit.String(scenarioName) :: _,
+                Term.ArgClause(Lit.String(scenarioName) :: _, _),
               ),
               _,
             ) if AnyFeatureSpec.leafMethods.contains(opName) =>
@@ -133,9 +133,12 @@ object ScalatestTestFinder {
 
     template.body.stats
       .collect {
-        case Term.Apply(
-              Term.Apply(Term.Name(opName), Lit.String(featureName) :: _),
-              Term.Block(stats) :: Nil,
+        case Term.Apply.After_4_6_0(
+              Term.Apply.After_4_6_0(
+                Term.Name(opName),
+                Term.ArgClause(Lit.String(featureName) :: _, _),
+              ),
+              Term.ArgClause(Term.Block(stats) :: Nil, _),
             ) if AnyFeatureSpec.intermediateMethods.contains(opName) =>
           findScenarios(stats, featureName)
       }
@@ -151,10 +154,10 @@ object ScalatestTestFinder {
   ): Vector[TestCaseEntry] = {
     // collect all entries like test("testname") { ... }
     template.body.stats.collect {
-          // format: off
-          case Term.Apply(appl @ Term.Apply(Term.Name(funName), Lit.String(testname) :: _), _)
-              if style.leafMethods.contains(funName) =>
-          // format: on
+      // format: off
+      case Term.Apply.After_4_6_0(appl @ Term.Apply.After_4_6_0(Term.Name(funName), Term.ArgClause(Lit.String(testname) :: _, _)), _)
+          if style.leafMethods.contains(funName) =>
+      // format: on
         TestCaseEntry(testname, appl.pos.toLsp.toLocation(path.toURI))
     }.toVector
   }
@@ -176,7 +179,7 @@ object ScalatestTestFinder {
       stats.flatMap {
         // format: off
         // gather intermediate name parts
-        case Term.ApplyInfix(Lit.String(lhs), Term.Name(infixOp), _, List(Term.Block(stats)))
+        case Term.ApplyInfix.After_4_6_0(Lit.String(lhs), Term.Name(infixOp), _, Term.ArgClause(List(Term.Block(stats)), _))
           if style.intermediateMethods.contains(infixOp) =>
         // format: on
           val newNamePrefix =
@@ -186,7 +189,7 @@ object ScalatestTestFinder {
 
         // format: off
         // gather leaf name part and collect test entry
-        case Term.ApplyInfix(lhs: Lit.String, Term.Name(infixOp), _, _)
+        case Term.ApplyInfix.After_4_6_0(lhs: Lit.String, Term.Name(infixOp), _, _)
           if style.leafMethods.contains(infixOp) =>
         // format: on
           val testname = namePrefix.appended(lhs.value).mkString(" ")
@@ -196,7 +199,7 @@ object ScalatestTestFinder {
           acc
       }
 
-    loop(template.stats, Nil, Nil).toVector
+    loop(template.body.stats, Nil, Nil).toVector
   }
 
   /**
@@ -206,26 +209,26 @@ object ScalatestTestFinder {
       path: AbsolutePath,
       template: Template,
   ): Vector[TestCaseEntry] = {
-    val (result, _) = template.stats.foldLeft(
+    val (result, _) = template.body.stats.foldLeft(
       (List.empty[TestCaseEntry], Option.empty[String])
     ) { case ((acc, namePrefix), stat) =>
       stat match {
         // format: off
         // behavior of "An empty Set"
-        case Term.ApplyInfix(Term.Name("behavior"), Term.Name("of"), _, List(Lit.String(newPrefix))) =>
+        case Term.ApplyInfix.After_4_6_0(Term.Name("behavior"), Term.Name("of"), _, Term.ArgClause(List(Lit.String(newPrefix)), _)) =>
           (acc, Some(newPrefix))
         // format: on
 
         // behavior.of("An empty Set") - alternative style for behavior of "An empty Set"
-        case Term.Apply(
+        case Term.Apply.After_4_6_0(
               Term.Select(Term.Name("behavior"), Term.Name("of")),
-              List(Lit.String(newPrefix)),
+              Term.ArgClause(List(Lit.String(newPrefix)), _),
             ) =>
           (acc, Some(newPrefix))
 
         // format: off
         // "An empty Set" should "have size 0" in { ... }
-        case Term.ApplyInfix(appl @ Term.ApplyInfix(Lit.String(newPrefix), Term.Name(infixOp), _, List(Lit.String(right))), _: Term.Name, _, _) =>
+        case Term.ApplyInfix.After_4_6_0(appl @ Term.ApplyInfix.After_4_6_0(Lit.String(newPrefix), Term.Name(infixOp), _, Term.ArgClause(List(Lit.String(right)), _)), _: Term.Name, _, _) =>
         // format: on
           val testname = s"$newPrefix $infixOp $right"
           val test =
@@ -234,7 +237,7 @@ object ScalatestTestFinder {
 
         // format: off
         // it should "have size 0" in { ... } - replace it with encountered name or leave empty
-        case Term.ApplyInfix(appl @ Term.ApplyInfix(Term.Name("it") | Term.Name("ignore"), Term.Name(infixOp), _, List(Lit.String(right))), _: Term.Name, _, _) =>
+        case Term.ApplyInfix.After_4_6_0(appl @ Term.ApplyInfix.After_4_6_0(Term.Name("it") | Term.Name("ignore"), Term.Name(infixOp), _, Term.ArgClause(List(Lit.String(right)), _)), _: Term.Name, _, _) =>
         // format: on
           val prefix = namePrefix.fold("")(_ + " ")
           val testname = s"$prefix$infixOp $right"
@@ -265,14 +268,14 @@ object ScalatestTestFinder {
       stats.flatMap {
         // format: off
         // gather name part from describe
-        case Term.Apply(Term.Apply(Term.Name("describe") | Term.Name("ignore"), (prefix: Lit.String) :: Nil), (block: Term.Block) :: Nil) =>
+        case Term.Apply.After_4_6_0(Term.Apply.After_4_6_0(Term.Name("describe") | Term.Name("ignore"), Term.ArgClause((prefix: Lit.String) :: Nil, _)), Term.ArgClause((block: Term.Block) :: Nil, _)) =>
         // format: on
           (acc, sharedPrefix :+ prefix.value)
           loop(block.stats, sharedPrefix :+ prefix.value, acc)
 
         // format: off
         // collect test entry from it
-        case Term.Apply(appl @ Term.Apply(Term.Name("it"), (name: Lit.String) :: Nil), _) =>
+        case Term.Apply.After_4_6_0(appl @ Term.Apply.After_4_6_0(Term.Name("it"), Term.ArgClause((name: Lit.String) :: Nil, _)), _) =>
         // format: on
           val testname =
             if (prefix.isEmpty) name.value else s"$prefix ${name.value}"
@@ -284,7 +287,7 @@ object ScalatestTestFinder {
           acc
       }
     }
-    loop(template.stats, Nil, Nil).toVector
+    loop(template.body.stats, Nil, Nil).toVector
   }
 
 }

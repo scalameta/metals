@@ -53,10 +53,16 @@ class RewriteBracesParensCodeAction(
     applyTree
       .map {
         // order matter because List(Term.Block(List(_: Term))) includes in  List(t: Term)
-        case appl @ Term.Apply(_, List(Term.Block(List(_: Term)))) =>
+        case appl @ Term.Apply.After_4_6_0(
+              _,
+              Term.ArgClause(List(Term.Block(List(_: Term))), _),
+            ) =>
           switchFrom[Token.LeftBrace, Token.RightBrace](path, appl)
 
-        case appl @ Term.Apply(_, List(_: Term)) =>
+        case appl @ Term.Apply.After_4_6_0(
+              _,
+              Term.ArgClause(List(_: Term), _),
+            ) =>
           switchFrom[Token.LeftParen, Token.RightParen](path, appl)
 
         case _ =>
@@ -70,7 +76,7 @@ class RewriteBracesParensCodeAction(
       appl: Term.Apply,
   ): Seq[l.CodeAction] = {
     val select = appl.fun
-    val term = appl.args.head match {
+    val term = appl.argClause.values.head match {
       case Term.Block(List(t: Term)) => t
       case f => f
     }
@@ -109,12 +115,15 @@ class RewriteBracesParensCodeAction(
 
   private def applyWithSingleFunction: Term.Apply => Boolean = {
     // exclude case when body has more than one line (is a Block) because it cannot be rewritten to parens
-    case Term.Apply(
+    case Term.Apply.After_4_6_0(
           _,
-          List(Term.Block(List(Term.Function(_, _: Term.Block)))),
+          Term.ArgClause(
+            List(Term.Block(List(Term.Function.After_4_6_0(_, _: Term.Block)))),
+            _,
+          ),
         ) =>
       false
-    case Term.Apply(_, List(_: Term)) => true
+    case Term.Apply.After_4_6_0(_, Term.ArgClause(List(_: Term), _)) => true
     //   Term.Apply(_, List(Term.Block(List(_: Term)))) is already included in the one above
     case _ => false
   }
