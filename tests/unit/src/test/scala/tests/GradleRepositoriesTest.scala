@@ -1,7 +1,5 @@
 package tests
 
-import scala.annotation.nowarn
-
 import scala.meta.internal.builds.GradleBuildTool
 import scala.meta.internal.metals.Embedded
 
@@ -74,9 +72,10 @@ class GradleRepositoriesTest extends BaseSuite {
     "with-authentication",
     List(
       Repositories.central,
-      GradleRepositoriesTest.google.withAuthentication(
-        Some(Authentication("testUser", "testPassword"))
-      ): @nowarn("cat=deprecation"),
+      MavenRepository(
+        GradleRepositoriesTest.google.root,
+        Some(Authentication("testUser", "testPassword")),
+      ),
       GradleRepositoriesTest.bintrayIvy(
         "testId",
         Some(Authentication("testUser", "testPassword")),
