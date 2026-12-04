@@ -60,6 +60,7 @@ import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.StdReportContext
 import scala.meta.internal.metals.TextEdits
 import scala.meta.internal.metals.Time
+import scala.meta.internal.metals.WorkspaceLspService
 import scala.meta.internal.metals.clients.language.StatusType
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.debug.Stoppage
@@ -177,7 +178,7 @@ final case class TestingServer(
   )
   languageServer.connectToLanguageClient(client)
 
-  lazy val fullServer =
+  lazy val fullServer: WorkspaceLspService =
     languageServer.getOldMetalsLanguageServer: @nowarn("cat=deprecation")
   def server: MetalsLspService =
     if (fullServer.folderServices.isEmpty) fullServer.fallbackService
