@@ -138,8 +138,8 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
     new l.TextEdit(chain.pos.toLsp, indented)
   }
 
-  private implicit class FunctionOps(fn: Term.Function) {
-    def renameParam(to: Term.Name): Term = {
+  extension (fn: Term.Function) {
+    private def renameParam(to: Term.Name): Term = {
       val fnParamName = fn.params.head.name.value
       fn.body
         .transform { case Term.Name(name) if name == fnParamName => to }

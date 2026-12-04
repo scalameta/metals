@@ -9,7 +9,7 @@ import scala.meta.Template
 import scala.meta.Term
 import scala.meta.Tree
 import scala.meta.internal.metals.Compilers
-import scala.meta.internal.metals.JsonParser.XtensionSerializableToJson
+import scala.meta.internal.metals.JsonParser.toJsonObject
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.logging
 import scala.meta.internal.parsing.Trees

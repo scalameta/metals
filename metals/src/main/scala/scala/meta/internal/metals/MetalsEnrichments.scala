@@ -112,14 +112,12 @@ object MetalsEnrichments
       None
   }
 
-  implicit class XtensionScanner(scanner: LegacyScanner) {
-
-    import scala.meta.internal.tokenizers.LegacyToken.*
+  extension (scanner: LegacyScanner) {
 
     def foreach(f: LegacyTokenData => Unit): Unit = {
       scanner.initialize()
       var curr = scanner.nextToken()
-      while (curr.token != EOF) {
+      while (curr.token != scala.meta.internal.tokenizers.LegacyToken.EOF) {
         f(curr)
         curr = scanner.nextToken()
       }
@@ -127,7 +125,7 @@ object MetalsEnrichments
 
   }
 
-  implicit class XtensionFutureOpt[T](future: Future[Option[Future[T]]]) {
+  extension [T](future: Future[Option[Future[T]]]) {
     def getOrElse(default: => T)(implicit ec: ExecutionContext): Future[T] =
       future.flatMap {
         case Some(value) => value
@@ -137,7 +135,7 @@ object MetalsEnrichments
 
   // reuse the instance to save expensive reflective calls for type adapters
   private val gsonMavenDeps = new Gson()
-  implicit class XtensionDependencyModule(module: b.DependencyModule) {
+  extension (module: b.DependencyModule) {
     def asMavenDependencyModule: Option[b.MavenDependencyModule] = {
       if (module.getDataKind() == b.DependencyModuleDataKind.MAVEN)
         module.getData match {
@@ -153,7 +151,7 @@ object MetalsEnrichments
         None
     }
   }
-  implicit class XtensionBuildTarget(buildTarget: b.BuildTarget) {
+  extension (buildTarget: b.BuildTarget) {
 
     def isSbtBuild: Boolean = dataKind == "sbt"
 
@@ -207,29 +205,29 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionTaskStart(task: b.TaskStartParams) {
+  extension (task: b.TaskStartParams) {
     def asCompileTask: Option[b.CompileTask] = {
       decodeJson(task.getData, classOf[b.CompileTask])
     }
   }
 
-  implicit class XtensionTaskFinish(task: b.TaskFinishParams) {
+  extension (task: b.TaskFinishParams) {
     def asCompileReport: Option[b.CompileReport] = {
       decodeJson(task.getData, classOf[b.CompileReport])
     }
   }
 
-  implicit class XtensionStatusCode(code: b.StatusCode) {
+  extension (code: b.StatusCode) {
     def isOK: Boolean = code == b.StatusCode.OK
     def isError: Boolean = code == b.StatusCode.ERROR
   }
 
-  implicit class XtensionCompileResult(result: b.CompileResult) {
+  extension (result: b.CompileResult) {
     def isOK: Boolean = result.getStatusCode.isOK
     def isError: Boolean = result.getStatusCode.isError
   }
 
-  implicit class XtensionEditDistance(result: Either[EmptyResult, Position]) {
+  extension (result: Either[EmptyResult, Position]) {
     def toPosition(dirty: l.Position): Option[l.Position] =
       foldResult(
         onPosition =
@@ -267,11 +265,11 @@ object MetalsEnrichments
       }
   }
 
-  implicit class XtensionJavaCompletionStage[T](future: CompletionStage[T]) {
+  extension [T](future: CompletionStage[T]) {
     def asScala: Future[T] = FutureConverters.toScala(future)
   }
 
-  implicit class XtensionScalaFuture[A](future: Future[A]) {
+  extension [A](future: Future[A]) {
     def asCancelable: CancelableFuture[A] =
       CancelableFuture(future, Cancelable.empty)
 
@@ -360,7 +358,7 @@ object MetalsEnrichments
     ): Future[Option[A]] = future.map(Some(_))
   }
 
-  implicit class XtensionJavaList[A](lst: util.List[A]) {
+  extension [A](lst: util.List[A]) {
     def widen[B >: A]: util.List[B] = lst.asInstanceOf[util.List[B]]
     def map[B](fn: A => B): util.List[B] = {
       val out = new util.ArrayList[B]()
@@ -372,7 +370,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionList[T](lst: List[T]) {
+  extension [T](lst: List[T]) {
     def acceptFirst[R](
         accept: T => Option[List[R]]
     ): List[R] = {
@@ -393,7 +391,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionDocumentSymbol(symbol: Seq[l.DocumentSymbol]) {
+  extension (symbol: Seq[l.DocumentSymbol]) {
 
     def toSymbolInformation(uri: String): List[l.SymbolInformation] = {
       val buf = List.newBuilder[l.SymbolInformation]
@@ -423,7 +421,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionPath(path: Path) {
+  extension (path: Path) {
     def toUriInput: Input.VirtualFile = {
       val uri = path.toAbsolutePath.toUri.toString
       val text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
@@ -929,6 +927,8 @@ object MetalsEnrichments
     }
   }
 
+  // An extension `formatMessage` would be ambiguous with the one from
+  // PositionSyntax when both are imported with a wildcard.
   implicit class XtensionDiagnosticLSP(d: l.Diagnostic) {
 
     def formatMessage(uri: String, hint: String): String = {
@@ -937,22 +937,22 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionSeverityBsp(sev: b.DiagnosticSeverity) {
+  extension (sev: b.DiagnosticSeverity) {
     def toLsp: l.DiagnosticSeverity =
       l.DiagnosticSeverity.forValue(sev.getValue)
   }
 
-  implicit class XtensionPositionBSp(pos: b.Position) {
+  extension (pos: b.Position) {
     def toLsp: l.Position =
       new l.Position(pos.getLine, pos.getCharacter)
   }
 
-  implicit class XtensionLspPositionBsp(pos: l.Position) {
+  extension (pos: l.Position) {
     def toBsp: b.Position =
       new b.Position(pos.getLine, pos.getCharacter)
   }
 
-  implicit class XtensionPositionRange(range: s.Range) {
+  extension (range: s.Range) {
     def inString(text: String): Option[String] = {
       MetalsEnrichments.inString(
         text,
@@ -975,7 +975,7 @@ object MetalsEnrichments
       ).toOption
   }
 
-  implicit class XtensionRangeBsp(range: b.Range) {
+  extension (range: b.Range) {
     def toMeta(input: Input): Option[Position] =
       Try(
         Position.Range(
@@ -991,7 +991,7 @@ object MetalsEnrichments
       new l.Range(range.getStart.toLsp, range.getEnd.toLsp)
   }
 
-  implicit class XtensionSymbolOccurrenceProtocol(occ: s.SymbolOccurrence) {
+  extension (occ: s.SymbolOccurrence) {
     def toLocation(uri: String): l.Location = {
       occ.range.getOrElse(s.Range(0, 0, 0, 0)).toLocation(uri)
     }
@@ -1004,7 +1004,7 @@ object MetalsEnrichments
         occ.range.get.encloses(pos, includeLastCharacter)
   }
 
-  implicit class XtensionTextDocument(textDocument: s.TextDocument) {
+  extension (textDocument: s.TextDocument) {
     def resolveUri(workspace: AbsolutePath): AbsolutePath = {
       if (textDocument.uri.startsWith("file://")) {
         textDocument.uri.toAbsolutePath
@@ -1014,7 +1014,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionDiagnosticBsp(diag: b.Diagnostic) {
+  extension (diag: b.Diagnostic) {
     def toLsp(
         path: AbsolutePath,
         isVirtualDocumentSupported: Boolean,
@@ -1078,7 +1078,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionLspRangeBsp(range: l.Range) {
+  extension (range: l.Range) {
     def toBsp: b.Range =
       new b.Range(range.getStart.toBsp, range.getEnd.toBsp)
 
@@ -1095,7 +1095,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionScalaAction(scalaAction: b.ScalaAction) {
+  extension (scalaAction: b.ScalaAction) {
     def asLspTextEdits: Seq[l.TextEdit] =
       scalaAction
         .getEdit()
@@ -1115,19 +1115,19 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionHttpExchange(exchange: HttpServerExchange) {
+  extension (exchange: HttpServerExchange) {
     def getQuery(key: String): Option[String] =
       Option(exchange.getQueryParameters.get(key)).flatMap(_.asScala.headOption)
   }
 
-  implicit class XtensionClasspath(classpath: List[String]) {
+  extension (classpath: List[String]) {
     def toAbsoluteClasspath: Iterator[AbsolutePath] = {
       classpath.iterator
         .map(_.toAbsolutePath)
     }
   }
 
-  implicit class XtensionJavacOptions(item: b.JavacOptionsItem) {
+  extension (item: b.JavacOptionsItem) {
     def targetroot: Option[AbsolutePath] = {
       item.getOptions.asScala
         .find(_.startsWith("-Xplugin:semanticdb"))
@@ -1191,7 +1191,7 @@ object MetalsEnrichments
         .headOption
   }
 
-  implicit class XtensionScalacOptions(item: b.ScalacOptionsItem) {
+  extension (item: b.ScalacOptionsItem) {
     def targetroot(scalaVersion: String): AbsolutePath = {
       if (ScalaVersions.isScala3Version(scalaVersion)) {
         val options = item.getOptions.asScala
@@ -1264,7 +1264,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionChar(ch: Char) {
+  extension (ch: Char) {
     def stringRepeat(n: Int): String = {
       if (n > 0)
         ch.toString * n
@@ -1272,9 +1272,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionClientCapabilities(
-      params: l.InitializeParams
-  ) {
+  extension (params: l.InitializeParams) {
     def supportsVersionedWorkspaceEdits: Boolean =
       (for {
         capabilities <- Option(params.getCapabilities)
@@ -1321,12 +1319,12 @@ object MetalsEnrichments
 
   }
 
-  implicit class XtensionPromise[T](promise: Promise[T]) {
+  extension [T](promise: Promise[T]) {
     def cancel(): Unit =
       promise.tryFailure(new CancellationException())
   }
 
-  implicit class OptionFutureTransformer[A](state: Future[Option[A]]) {
+  extension [A](state: Future[Option[A]]) {
     def flatMapOption[B](
         f: A => Future[Option[B]]
     )(implicit ec: ExecutionContext): Future[Option[B]] =
@@ -1350,34 +1348,39 @@ object MetalsEnrichments
       state.map(_.flatMap(f))
   }
 
-  implicit class XtensionTreeTokenStream(tree: Tree) {
-    import scala.meta.*
+  extension (tree: Tree) {
 
-    def leadingTokens: Iterator[Token] =
+    def leadingTokens: Iterator[scala.meta.Token] = {
+      import scala.meta.*
       tree.origin match {
         case Origin.Parsed(parsed, start, _) =>
           val tokens = parsed.dialect(parsed.input).tokenize.get
           tokens.slice(0, start - 1).reverseIterator
         case _ => Iterator.empty
       }
+    }
 
-    def trailingTokens: Iterator[Token] =
+    def trailingTokens: Iterator[scala.meta.Token] = {
+      import scala.meta.*
       tree.origin match {
         case Origin.Parsed(parsed, _, end) =>
           val tokens = parsed.dialect(parsed.input).tokenize.get
           tokens.slice(end, tokens.length).iterator
         case _ => Iterator.empty
       }
+    }
 
-    def findFirstLeading(predicate: Token => Boolean): Option[Token] =
+    def findFirstLeading(
+        predicate: scala.meta.Token => Boolean
+    ): Option[scala.meta.Token] =
       leadingTokens.find(predicate)
 
-    def findFirstTrailing(predicate: Token => Boolean): Option[Token] =
+    def findFirstTrailing(
+        predicate: scala.meta.Token => Boolean
+    ): Option[scala.meta.Token] =
       trailingTokens.find(predicate)
   }
-  implicit class XtensionScheduledExecutorService(
-      sh: ScheduledExecutorService
-  ) {
+  extension (sh: ScheduledExecutorService) {
     def sleep(duration: FiniteDuration): Future[Unit] = {
       val promise = Promise[Unit]()
       sh.schedule(
@@ -1435,15 +1438,13 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionSourceBreakpoint(
-      breakpoint: l.debug.SourceBreakpoint
-  ) {
+  extension (breakpoint: l.debug.SourceBreakpoint) {
 
     // LSP Position is 0-based, while breakpoints are 1-based
     def toLsp = new l.Position(breakpoint.getLine() - 1, breakpoint.getColumn())
   }
 
-  implicit class XtensionWorkspaceEdits(edits: Seq[l.WorkspaceEdit]) {
+  extension (edits: Seq[l.WorkspaceEdit]) {
     def mergeChanges: l.WorkspaceEdit = {
       val changes = edits.view
         .flatMap(e => Option(e.getChanges()).map(_.asScala))
@@ -1456,7 +1457,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionLocation(location: l.Location) {
+  extension (location: l.Location) {
     def toTextDocumentPositionParams =
       new l.TextDocumentPositionParams(
         new l.TextDocumentIdentifier(location.getUri()),
@@ -1464,9 +1465,7 @@ object MetalsEnrichments
       )
   }
 
-  implicit class XtensionTextDocumentPositionParams(
-      params: l.TextDocumentPositionParams
-  ) {
+  extension (params: l.TextDocumentPositionParams) {
     def printed(buffers: Buffers): String = {
       val absolutePath = params.getTextDocument().getUri().toAbsolutePath
       val input = absolutePath.toInputFromBuffers(buffers)
@@ -1484,7 +1483,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionDebugSessionParams(params: b.DebugSessionParams) {
+  extension (params: b.DebugSessionParams) {
     def asScalaMainClass(): Either[String, b.ScalaMainClass] = {
       lazy val className = "ScalaMainClass"
       params.getDataKind() match {
@@ -1503,8 +1502,8 @@ object MetalsEnrichments
             .toRight(cannotDecode(className))
         case b.TestParamsDataKind.SCALA_TEST_SUITES =>
           (for (
-            tests <- decodeJson(params.getData(), classOf[util.List[String]])
-          )
+              tests <- decodeJson(params.getData(), classOf[util.List[String]])
+            )
             yield {
               val suites =
                 tests.map(new b.ScalaTestSuiteSelection(_, Nil.asJava))

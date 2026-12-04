@@ -8,6 +8,8 @@ import org.eclipse.lsp4j as l
 
 object MdocEnrichments {
 
+  // An extension `toLsp` would be ambiguous with the one from
+  // MetalsEnrichments when both are imported with a wildcard.
   implicit class XtensionRangePosition(p: i.RangePosition) {
     def isNone: Boolean =
       p.startLine() < 0 &&
@@ -63,9 +65,7 @@ object MdocEnrichments {
     else statement.prettySummary() + "…"
   }
 
-  implicit class XtensionEvaluatedWorksheetStatement(
-      statement: EvaluatedWorksheetStatement
-  ) {
+  extension (statement: EvaluatedWorksheetStatement) {
     def prettyDetails(): String =
       MetalsEnrichments.filterANSIColorCodes(statement.details())
     def prettySummary(): String =
