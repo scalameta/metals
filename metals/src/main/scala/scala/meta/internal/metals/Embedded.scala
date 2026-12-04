@@ -171,7 +171,7 @@ final class Embedded(
       scalaBinaryVersion: String,
       scalaVersion: Option[String],
   ): URLClassLoader = {
-    import Embedded.XtensionResolutionParams
+    import Embedded.withForcedVersions
 
     /* note(@tgodzik) we add an exclusion so that the mdoc classlaoder does not try to
      * load coursierapi.Logger and instead will use the already loaded one
@@ -282,16 +282,14 @@ object Embedded {
   private def credentials(auth: Authentication): coursierapi.Credentials =
     coursierapi.Credentials.of(auth.user, auth.passwordOpt.getOrElse(""))
 
-  private[Embedded] implicit final class XtensionResolutionParams(
-      private val params: ResolutionParams
-  ) extends AnyVal {
+  extension (params: ResolutionParams) {
 
     /**
      * `ResolutionParams.withForceVersion0` is missing from the Scala 3 artifact
      * of coursier, while `withForceVersion` exists in both and replaces the
      * forced versions in the same way.
      */
-    def withForcedVersions(
+    private[Embedded] def withForcedVersions(
         versions: Map[coursier.Module, VersionConstraint]
     ): ResolutionParams =
       params.withForceVersion(versions.map { (module, version) =>

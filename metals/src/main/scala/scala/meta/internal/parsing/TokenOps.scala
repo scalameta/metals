@@ -47,7 +47,7 @@ object TokenOps {
 
   object syntax {
 
-    implicit class TokenSyntax[T](val token: T) extends AnyVal {
+    extension [T](token: T) {
       def pos(implicit t: TokenOps[T]): Position =
         t.pos(token)
       def input(implicit t: TokenOps[T]): Input =

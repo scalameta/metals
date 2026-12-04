@@ -24,7 +24,8 @@ import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.JsonParser.*
 import scala.meta.internal.metals.MetalsBuildServer
 import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePathBuffers
-import scala.meta.internal.metals.MetalsEnrichments.XtensionDebugSessionParams
+import scala.meta.internal.metals.MetalsEnrichments.asScalaMainClass
+import scala.meta.internal.metals.MetalsEnrichments.asScalaTestSuites
 import scala.meta.internal.metals.ScalaVersionSelector
 import scala.meta.io.AbsolutePath
 

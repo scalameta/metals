@@ -69,12 +69,12 @@ object Interruptable {
     new Interruptable(Future.successful(result), Cancelable.empty)
 
   object MetalsCancelException extends RuntimeException
-  implicit class XtensionFuture[+T](future: Future[T]) {
+  extension [T](future: Future[T]) {
     def withInterrupt: Interruptable[T] =
       new Interruptable(future, Cancelable.empty)
   }
 
-  implicit class XtensionCancelFuture[+T](future: CancelableFuture[T]) {
+  extension [T](future: CancelableFuture[T]) {
     def withInterrupt: Interruptable[T] =
       new Interruptable(future.future, future.cancelable)
   }

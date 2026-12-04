@@ -16,7 +16,7 @@ import scala.meta.internal.metals.Directories
 import scala.meta.internal.metals.InlayHintsOptions
 import scala.meta.internal.metals.JavaBinary
 import scala.meta.internal.metals.JavaFormatterConfig
-import scala.meta.internal.metals.JsonParser.XtensionSerializedJson
+import scala.meta.internal.metals.JsonParser.parseJson
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.config.CompilerProgressConfig
 import scala.meta.internal.metals.config.DefinitionProviderConfig

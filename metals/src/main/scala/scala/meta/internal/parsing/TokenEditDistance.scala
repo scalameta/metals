@@ -396,7 +396,7 @@ object TokenEditDistance {
     override def toString(): String = s"Diff(${matching.length} tokens)"
   }
 
-  implicit class XtensionPositionRangeLSP(val pos: Position) extends AnyVal {
+  extension (pos: Position) {
     def contains(offset: Int): Boolean =
       if (pos.start == pos.end) pos.end == offset
       else {
