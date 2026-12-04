@@ -24,7 +24,7 @@ case class MetalsNames(tree: Tree, prefix: String) {
         case Some(t: Template) => t
         case Some(b: Term.Block) => b
         case Some(fy: Term.ForYield)
-            if !fy.enums.headOption.exists(_.pos.encloses(t.pos)) =>
+            if !fy.enumsBlock.enums.headOption.exists(_.pos.encloses(t.pos)) =>
           fy
         case Some(f: Term.For) => f
         case Some(df: Defn.Def) => df

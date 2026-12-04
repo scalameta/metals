@@ -375,9 +375,9 @@ class McpQueryEngine(
       case Parsed.Success(source) =>
         object shortenBodies extends Transformer {
           override def apply(tree: Tree): Tree = tree match {
-            case defn @ Defn.Def(mods, name, tparams, paramss, decltpe, _) =>
-              Defn
-                .Def(mods, name, tparams, paramss, decltpe, placeholder)
+            case defn @ Defn.Def.After_4_7_3(mods, name, groups, decltpe, _) =>
+              Defn.Def
+                .After_4_7_3(mods, name, groups, decltpe, placeholder)
                 .fullCopy(
                   begComment = defn.begComment,
                   endComment = defn.endComment,
@@ -389,9 +389,9 @@ class McpQueryEngine(
                   begComment = defn.begComment,
                   endComment = defn.endComment,
                 )
-            case defn @ Defn.Var(mods, pats, decltpe, _) =>
-              Defn
-                .Var(mods, pats, decltpe, Some(placeholder))
+            case defn @ Defn.Var.After_4_7_2(mods, pats, decltpe, _) =>
+              Defn.Var
+                .After_4_7_2(mods, pats, decltpe, placeholder)
                 .fullCopy(
                   begComment = defn.begComment,
                   endComment = defn.endComment,

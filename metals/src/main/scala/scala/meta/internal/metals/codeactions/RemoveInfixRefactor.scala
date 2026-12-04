@@ -30,7 +30,7 @@ class RemoveInfixRefactor(trees: Trees) extends CodeAction {
         range.getStart(),
       )
       .map {
-        case func @ Term.ApplyInfix(lhs, op, _, argClause)
+        case func @ Term.ApplyInfix.After_4_6_0(lhs, op, _, argClause)
             if !op.tokens.exists(_.isSymbolicInfixOperator) =>
           val select: Term = Term.Select(lhs, op)
           val apply = Term.Apply(select, argClause)

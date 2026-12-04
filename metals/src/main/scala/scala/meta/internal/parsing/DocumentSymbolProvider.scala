@@ -228,7 +228,7 @@ final class DocumentSymbolProvider(
             case inits =>
               (inits.map(_.tpe.syntax).mkString(" with "), inits.head.pos)
           }
-          if (t.templ.stats.nonEmpty) {
+          if (t.templ.body.stats.nonEmpty) {
             addChild(s"new $name", SymbolKind.Interface, t.pos, selection, "")
             newOwner()
           } else continue()
@@ -403,9 +403,11 @@ final class DocumentSymbolProvider(
           )
         case t: Defn.ExtensionGroup =>
           val declaredType = for {
-            eparam <- t.paramss.find(
-              _.headOption.exists(!_.mods.contains(Mod.Using()))
-            )
+            eparam <- t.paramClauseGroup.toList
+              .flatMap(_.paramClauses.map(_.values))
+              .find(
+                _.headOption.exists(!_.mods.contains(Mod.Using()))
+              )
             param <- eparam.headOption
             tpe <- param.decltpe
           } yield (tpe.syntax, tpe.pos)

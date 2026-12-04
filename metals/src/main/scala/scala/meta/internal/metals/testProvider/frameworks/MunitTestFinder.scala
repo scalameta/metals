@@ -67,7 +67,7 @@ class MunitTestFinder(
           appl0.fun match {
             case helperName: Term.Name
                 if potentialTests.contains(helperName.value) =>
-              appl0.args
+              appl0.argClause.values
                 .collectFirst { case Lit.String(value) => value }
                 .map(testName => (helperName, testName))
             case appl: Term.Apply => extractFunctionName(appl)
@@ -187,7 +187,10 @@ class MunitTestFinder(
     def extractLiteralName(tree: Tree): Option[Lit.String] = tree match {
       case lit: Lit.String => Some(lit)
       case Term.Select(lit: Lit.String, _) => Some(lit)
-      case Term.Apply(Term.Select(lit: Lit.String, Term.Name("tag")), _) =>
+      case Term.Apply.After_4_6_0(
+            Term.Select(lit: Lit.String, Term.Name("tag")),
+            _,
+          ) =>
         Some(lit)
       case _ => None
     }
@@ -197,8 +200,10 @@ class MunitTestFinder(
     def loop(acc: List[Tree]): Option[(Term.Name, Lit.String)] = acc match {
       case head :: tail =>
         head match {
-          case Term.Apply(term @ Term.Name(name), List(arg))
-              if (testFunctionsNames(name)) =>
+          case Term.Apply.After_4_6_0(
+                term @ Term.Name(name),
+                Term.ArgClause(List(arg), _),
+              ) if (testFunctionsNames(name)) =>
             extractLiteralName(arg) match {
               case Some(lit) =>
                 Some((term, lit))
