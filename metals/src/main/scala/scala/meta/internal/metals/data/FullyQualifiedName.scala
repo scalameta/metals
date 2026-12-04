@@ -1,3 +1,9 @@
 package scala.meta.internal.metals.data
 
-final case class FullyQualifiedName(value: String) extends AnyVal
+opaque type FullyQualifiedName = String
+
+object FullyQualifiedName {
+  def apply(value: String): FullyQualifiedName = value
+
+  extension (name: FullyQualifiedName) def value: String = name
+}
