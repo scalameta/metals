@@ -9,7 +9,7 @@
 }
 
 <<object>>/*keyword*/ <<LocalDeclarations>>/*class*/ {
-  <<def>>/*keyword*/ <<create>>/*method,definition*/(): <<LocalDeclarations>>/*interface,abstract*/ = {
+  <<def>>/*keyword*/ <<create>>/*method,definition,static*/(): <<LocalDeclarations>>/*interface,abstract*/ = {
     <<def>>/*keyword*/ <<bar>>/*method,definition*/(): <<Unit>>/*class,abstract*/ = ()
 
     <<val>>/*keyword*/ <<x>>/*variable,definition,readonly*/ = <<new>>/*keyword*/ {

@@ -3,10 +3,12 @@ package scala.meta.internal.metals.clients.language
 import java.util.concurrent.CompletableFuture
 import javax.annotation.Nullable
 
+import scala.concurrent.Future
 import scala.util.Try
 
 import scala.meta.internal.bsp.sync.SyncMode
 import scala.meta.internal.metals.Icons
+import scala.meta.internal.metals.MetalsEnrichments.XtensionJavaCompletionStage
 import scala.meta.internal.tvp.*
 
 import org.eclipse.lsp4j.ExecuteCommandParams
@@ -14,6 +16,9 @@ import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.MessageParams
 import org.eclipse.lsp4j.MessageType
 import org.eclipse.lsp4j.ProgressParams
+import org.eclipse.lsp4j.Range
+import org.eclipse.lsp4j.ShowDocumentParams
+import org.eclipse.lsp4j.ShowDocumentResult
 import org.eclipse.lsp4j.ShowMessageRequestParams
 import org.eclipse.lsp4j.WorkDoneProgressCreateParams
 import org.eclipse.lsp4j.jsonrpc.services.JsonNotification
@@ -42,6 +47,17 @@ trait MetalsLanguageClient extends LanguageClient with TreeViewClient {
   def metalsExecuteClientCommand(params: ExecuteCommandParams): Unit
 
   def refreshModel(): CompletableFuture[Unit]
+
+  /**
+   * Open the document at `uri` in the editor and move the cursor to `range`
+   * using the standard `window/showDocument` request.
+   */
+  def showLocation(uri: String, range: Range): Future[ShowDocumentResult] = {
+    val params = new ShowDocumentParams(uri)
+    params.setSelection(range)
+    params.setTakeFocus(true)
+    showDocument(params).asScala
+  }
 
   /**
    * Opens an input box to ask the user for input. This method is used to deal with gson and existing extension protocol.

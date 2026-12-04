@@ -20,9 +20,9 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
        |
        |   <</**>>/*comment*/
        |<<   * Test of Comment Block>>/*comment*/
-       |<<   */>>/*comment*/  <<val>>/*keyword*/ <<x>>/*variable,definition,readonly*/ = <<1>>/*number*/
+       |<<   */>>/*comment*/  <<val>>/*keyword*/ <<x>>/*variable,definition,readonly,static*/ = <<1>>/*number*/
        |
-       |  <<def>>/*keyword*/ <<add>>/*method,definition*/(<<a>>/*parameter,declaration,readonly*/ : <<Int>>/*class,abstract*/) = {
+       |  <<def>>/*keyword*/ <<add>>/*method,definition,static*/(<<a>>/*parameter,declaration,readonly*/ : <<Int>>/*class,abstract*/) = {
        |    <<// Single Line Comment>>/*comment*/
        |    <<a>>/*parameter,readonly*/ <<+>>/*method,abstract*/ <<1>>/*number*/ <<// com = 1>>/*comment*/
        |   }
@@ -35,16 +35,16 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|
         |<<package>>/*keyword*/ <<example>>/*namespace*/
         |<<import>>/*keyword*/ <<java>>/*namespace*/.<<nio>>/*namespace*/.<<file>>/*namespace*/.<<AccessMode>>/*enum*/
-        |<<import>>/*keyword*/ <<java>>/*namespace*/.<<nio>>/*namespace*/.<<file>>/*namespace*/.<<AccessMode>>/*enum*/.<<READ>>/*enumMember*/
-        |<<import>>/*keyword*/ <<java>>/*namespace*/.<<nio>>/*namespace*/.<<file>>/*namespace*/.<<AccessMode>>/*enum*/.<<WRITE>>/*enumMember*/
-        |<<import>>/*keyword*/ <<java>>/*namespace*/.<<nio>>/*namespace*/.<<file>>/*namespace*/.<<AccessMode>>/*enum*/.<<EXECUTE>>/*enumMember*/
+        |<<import>>/*keyword*/ <<java>>/*namespace*/.<<nio>>/*namespace*/.<<file>>/*namespace*/.<<AccessMode>>/*enum*/.<<READ>>/*enumMember,static*/
+        |<<import>>/*keyword*/ <<java>>/*namespace*/.<<nio>>/*namespace*/.<<file>>/*namespace*/.<<AccessMode>>/*enum*/.<<WRITE>>/*enumMember,static*/
+        |<<import>>/*keyword*/ <<java>>/*namespace*/.<<nio>>/*namespace*/.<<file>>/*namespace*/.<<AccessMode>>/*enum*/.<<EXECUTE>>/*enumMember,static*/
         |<<object>>/*keyword*/ <<Main>>/*class*/ {
-        |  <<val>>/*keyword*/ <<vTrue>>/*variable,definition,readonly*/ = <<true>>/*keyword*/
-        |  <<val>>/*keyword*/ <<vFalse>>/*variable,definition,readonly*/ = <<false>>/*keyword*/
+        |  <<val>>/*keyword*/ <<vTrue>>/*variable,definition,readonly,static*/ = <<true>>/*keyword*/
+        |  <<val>>/*keyword*/ <<vFalse>>/*variable,definition,readonly,static*/ = <<false>>/*keyword*/
         |  (<<null>>/*keyword*/: <<AccessMode>>/*enumMember*/) <<match>>/*keyword*/ {
-        |    <<case>>/*keyword*/ <<READ>>/*enumMember*/ <<=>>>/*operator*/ <<0>>/*number*/
-        |    <<case>>/*keyword*/ <<WRITE>>/*enumMember*/ <<=>>>/*operator*/
-        |    <<case>>/*keyword*/ <<EXECUTE>>/*enumMember*/ <<=>>>/*operator*/
+        |    <<case>>/*keyword*/ <<READ>>/*enumMember,static*/ <<=>>>/*operator*/ <<0>>/*number*/
+        |    <<case>>/*keyword*/ <<WRITE>>/*enumMember,static*/ <<=>>>/*operator*/
+        |    <<case>>/*keyword*/ <<EXECUTE>>/*enumMember,static*/ <<=>>>/*operator*/
         |  }
         |}
         |""".stripMargin,
@@ -84,7 +84,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
        |<<    * >>/*comment*/<<@return>>/*keyword*/<< the same list>>/*comment*/
        |<<    * >>/*comment*/<<@note>>/*keyword*/<< This is a note [[>>/*comment*/<<java.lang.String>>/*string*/<<]] or [[>>/*comment*/<<scala.collection.Seq>>/*string*/<<]]>>/*comment*/
        |<<    */>>/*comment*/
-       |  <<def>>/*keyword*/ <<m>>/*method,definition*/(<<xs>>/*parameter,declaration,readonly*/: <<List>>/*type*/[<<Int>>/*class,abstract*/]): <<List>>/*type*/[<<Int>>/*class,abstract*/] = <<xs>>/*parameter,readonly*/
+       |  <<def>>/*keyword*/ <<m>>/*method,definition,static*/(<<xs>>/*parameter,declaration,readonly*/: <<List>>/*type*/[<<Int>>/*class,abstract*/]): <<List>>/*type*/[<<Int>>/*class,abstract*/] = <<xs>>/*parameter,readonly*/
        |}
        |""".stripMargin,
   )
@@ -126,13 +126,13 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
   check(
     "predef",
     """|<<object>>/*keyword*/ <<Main>>/*class*/ {
-       |  <<val>>/*keyword*/ <<x>>/*variable,definition,readonly*/ = <<List>>/*class*/(<<1>>/*number*/,<<2>>/*number*/,<<3>>/*number*/)
-       |  <<val>>/*keyword*/ <<y>>/*variable,definition,readonly*/ = a <<match>>/*keyword*/ {
+       |  <<val>>/*keyword*/ <<x>>/*variable,definition,readonly,static*/ = <<List>>/*class*/(<<1>>/*number*/,<<2>>/*number*/,<<3>>/*number*/)
+       |  <<val>>/*keyword*/ <<y>>/*variable,definition,readonly,static*/ = a <<match>>/*keyword*/ {
        |    <<case>>/*keyword*/ <<List>>/*class*/(a,b,c) <<=>>>/*operator*/ a
        |    <<case>>/*keyword*/ <<_>>/*variable,readonly*/ <<=>>>/*operator*/ <<0>>/*number*/
        |  }
-       |  <<val>>/*keyword*/ <<z>>/*variable,definition,readonly*/ = <<Set>>/*class*/(<<1>>/*number*/,<<2>>/*number*/,<<3>>/*number*/)
-       |  <<val>>/*keyword*/ <<w>>/*variable,definition,readonly*/ = <<Right>>/*class*/(<<1>>/*number*/)
+       |  <<val>>/*keyword*/ <<z>>/*variable,definition,readonly,static*/ = <<Set>>/*class*/(<<1>>/*number*/,<<2>>/*number*/,<<3>>/*number*/)
+       |  <<val>>/*keyword*/ <<w>>/*variable,definition,readonly,static*/ = <<Right>>/*class*/(<<1>>/*number*/)
        |}
        |""".stripMargin,
   )
@@ -143,7 +143,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
        |
        |
        |<<object>>/*keyword*/ <<A>>/*class*/ {
-       |  <<val>>/*keyword*/ <<f>>/*variable,definition,readonly*/ = <<Foo>>/*class*/(<<1>>/*number*/,<<2>>/*number*/)
+       |  <<val>>/*keyword*/ <<f>>/*variable,definition,readonly,static*/ = <<Foo>>/*class*/(<<1>>/*number*/,<<2>>/*number*/)
        |}
        |""".stripMargin,
   )
@@ -153,12 +153,12 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     """|<<package>>/*keyword*/ <<a>>/*namespace*/
        |
        |<<object>>/*keyword*/ <<A>>/*class*/ {
-       |  <<var>>/*keyword*/ <<abc>>/*variable,definition*/ = <<123>>/*number*/
-       |  <<var>>/*keyword*/ <<edf>>/*variable,definition*/ = <<abc>>/*variable*/ <<+>>/*method,abstract*/ <<2>>/*number*/
-       |  <<abc>>/*variable*/ = <<edf>>/*variable*/ <<->>/*method,abstract*/ <<2>>/*number*/
-       |  <<A>>/*class*/.<<edf>>/*variable*/ = <<A>>/*class*/.<<abc>>/*variable*/ 
+       |  <<var>>/*keyword*/ <<abc>>/*variable,definition,static*/ = <<123>>/*number*/
+       |  <<var>>/*keyword*/ <<edf>>/*variable,definition,static*/ = <<abc>>/*variable,static*/ <<+>>/*method,abstract*/ <<2>>/*number*/
+       |  <<abc>>/*variable,static*/ = <<edf>>/*variable,static*/ <<->>/*method,abstract*/ <<2>>/*number*/
+       |  <<A>>/*class*/.<<edf>>/*variable,static*/ = <<A>>/*class*/.<<abc>>/*variable,static*/ 
        |
-       |  <<def>>/*keyword*/ <<m>>/*method,definition*/() = {
+       |  <<def>>/*keyword*/ <<m>>/*method,definition,static*/() = {
        |    <<var>>/*keyword*/ <<beta>>/*variable,definition*/ = <<3>>/*number*/
        |    <<beta>>/*variable*/ = <<beta>>/*variable*/ <<+>>/*method,abstract*/ <<1>>/*number*/
        |    <<beta>>/*variable*/
@@ -172,7 +172,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     """|<<package>>/*keyword*/ <<a>>/*namespace*/
        |
        |<<object>>/*keyword*/ <<Abc>>/*class*/ { self: Any <<=>>>/*operator*/
-       |  <<val>>/*keyword*/ <<xyz>>/*variable,definition,readonly*/ = <<1>>/*number*/
+       |  <<val>>/*keyword*/ <<xyz>>/*variable,definition,readonly,static*/ = <<1>>/*number*/
        |}
        |""".stripMargin,
   )
@@ -190,7 +190,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
        |
        |<<trait>>/*keyword*/ <<Tweeter>>/*interface,abstract*/ {
        |  self: <<User>>/*interface,abstract*/ <<=>>>/*operator*/  <<// reassign this>>/*comment*/
-       |  <<def>>/*keyword*/ <<tweet>>/*method,definition*/(<<tweetText>>/*parameter,declaration,readonly*/: <<String>>/*type*/) = <<println>>/*method*/(<<s>>/*keyword*/<<">>/*string*/<<$>>/*keyword*/<<username>>/*method,abstract*/<<: >>/*string*/<<$>>/*keyword*/<<tweetText>>/*parameter,readonly*/<<">>/*string*/)
+       |  <<def>>/*keyword*/ <<tweet>>/*method,definition*/(<<tweetText>>/*parameter,declaration,readonly*/: <<String>>/*type*/) = <<println>>/*method,static*/(<<s>>/*keyword*/<<">>/*string*/<<$>>/*keyword*/<<username>>/*method,abstract*/<<: >>/*string*/<<$>>/*keyword*/<<tweetText>>/*parameter,readonly*/<<">>/*string*/)
        |}
        |""".stripMargin,
   )
@@ -245,11 +245,11 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
   check(
     "escapes",
     s"""|<<object>>/*keyword*/ <<O>>/*class*/ {
-        |  <<val>>/*keyword*/ <<stringEscape>>/*variable,definition,readonly*/ = <<"smth >>/*string*/<<\\n>>/*regexp*/<<\\">>/*regexp*/<< rest>>/*string*/<<\\n>>/*regexp*/<<">>/*string*/
-        |  <<val>>/*keyword*/ <<multilineString>>/*variable,definition,readonly*/ = <<\"\"\"\\n\"\"\">>/*string*/
-        |  <<val>>/*keyword*/ <<charEscape>>/*variable,definition,readonly*/ = <<'>>/*string*/<<\\n>>/*regexp*/<<'>>/*string*/
-        |  <<val>>/*keyword*/ <<interpolatorEscape>>/*variable,definition,readonly*/ = <<s>>/*keyword*/<<">>/*string*/<<$$$$>>/*regexp*/<<smth >>/*string*/<<\\n>>/*regexp*/<<\\">>/*regexp*/<< rest>>/*string*/<<">>/*string*/
-        |  <<val>>/*keyword*/ <<unicode>>/*variable,definition,readonly*/ = <<s>>/*keyword*/<<\"\"\">>/*string*/<<\\u202c>>/*regexp*/<<\"\"\">>/*string*/
+        |  <<val>>/*keyword*/ <<stringEscape>>/*variable,definition,readonly,static*/ = <<"smth >>/*string*/<<\\n>>/*regexp*/<<\\">>/*regexp*/<< rest>>/*string*/<<\\n>>/*regexp*/<<">>/*string*/
+        |  <<val>>/*keyword*/ <<multilineString>>/*variable,definition,readonly,static*/ = <<\"\"\"\\n\"\"\">>/*string*/
+        |  <<val>>/*keyword*/ <<charEscape>>/*variable,definition,readonly,static*/ = <<'>>/*string*/<<\\n>>/*regexp*/<<'>>/*string*/
+        |  <<val>>/*keyword*/ <<interpolatorEscape>>/*variable,definition,readonly,static*/ = <<s>>/*keyword*/<<">>/*string*/<<$$$$>>/*regexp*/<<smth >>/*string*/<<\\n>>/*regexp*/<<\\">>/*regexp*/<< rest>>/*string*/<<">>/*string*/
+        |  <<val>>/*keyword*/ <<unicode>>/*variable,definition,readonly,static*/ = <<s>>/*keyword*/<<\"\"\">>/*string*/<<\\u202c>>/*regexp*/<<\"\"\">>/*string*/
         |}
         |""".stripMargin,
   )
@@ -259,7 +259,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|<<import>>/*keyword*/ <<doobie>>/*namespace*/.<<implicits>>/*class*/.<<_>>/*variable,readonly*/
         |
         |<<object>>/*keyword*/ <<SQL>>/*class*/ {
-        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly*/ = <<sql>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<name>>/*variable*/, <<age>>/*variable*/ <<FROM>>/*keyword*/ <<users>>/*variable*/ <<WHERE>>/*keyword*/ <<age>>/*variable*/ <<>>>/*operator*/ <<30>>/*number*/<<\"\"\">>/*string*/
+        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly,static*/ = <<sql>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<name>>/*variable*/, <<age>>/*variable*/ <<FROM>>/*keyword*/ <<users>>/*variable*/ <<WHERE>>/*keyword*/ <<age>>/*variable*/ <<>>>/*operator*/ <<30>>/*number*/<<\"\"\">>/*string*/
         |}
         |""".stripMargin,
     libraryDependencies = List("org.tpolecat::doobie-core:1.0.0-RC2"),
@@ -270,9 +270,9 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|<<import>>/*keyword*/ <<doobie>>/*namespace*/.<<implicits>>/*class*/.<<_>>/*variable,readonly*/
         |
         |<<object>>/*keyword*/ <<SQL>>/*class*/ {
-        |  <<val>>/*keyword*/ <<baseQuery>>/*variable,definition,readonly*/ = <<fr>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<name>>/*variable*/, <<age>>/*variable*/ <<FROM>>/*keyword*/ <<users>>/*variable*/<<\"\"\">>/*string*/
-        |  <<val>>/*keyword*/ <<condition>>/*variable,definition,readonly*/ = <<fr>>/*keyword*/<<\"\"\">>/*string*/<<WHERE>>/*keyword*/ <<age>>/*variable*/ <<>>>/*operator*/ <<30>>/*number*/<<\"\"\">>/*string*/
-        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly*/ = <<baseQuery>>/*variable,readonly*/ <<++>>/*method*/ <<condition>>/*variable,readonly*/
+        |  <<val>>/*keyword*/ <<baseQuery>>/*variable,definition,readonly,static*/ = <<fr>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<name>>/*variable*/, <<age>>/*variable*/ <<FROM>>/*keyword*/ <<users>>/*variable*/<<\"\"\">>/*string*/
+        |  <<val>>/*keyword*/ <<condition>>/*variable,definition,readonly,static*/ = <<fr>>/*keyword*/<<\"\"\">>/*string*/<<WHERE>>/*keyword*/ <<age>>/*variable*/ <<>>>/*operator*/ <<30>>/*number*/<<\"\"\">>/*string*/
+        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly,static*/ = <<baseQuery>>/*variable,readonly,static*/ <<++>>/*method*/ <<condition>>/*variable,readonly,static*/
         |}
         |""".stripMargin,
     libraryDependencies = List("org.tpolecat::doobie-core:1.0.0-RC2"),
@@ -283,8 +283,8 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|<<import>>/*keyword*/ <<doobie>>/*namespace*/.<<implicits>>/*class*/.<<_>>/*variable,readonly*/
         |
         |<<object>>/*keyword*/ <<SQL>>/*class*/ {
-        |  <<val>>/*keyword*/ <<username>>/*variable,definition,readonly*/ = <<"John">>/*string*/
-        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly*/ = <<sql>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<*>>/*operator*/ <<FROM>>/*keyword*/ <<users>>/*variable*/ <<WHERE>>/*keyword*/ <<name>>/*variable*/ <<=>>/*operator*/ <<'prefix->>/*string*/<<$$>>/*keyword*/<<username>>/*variable,readonly*/<<-suffix'>>/*string*/<<\"\"\">>/*string*/
+        |  <<val>>/*keyword*/ <<username>>/*variable,definition,readonly,static*/ = <<"John">>/*string*/
+        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly,static*/ = <<sql>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<*>>/*operator*/ <<FROM>>/*keyword*/ <<users>>/*variable*/ <<WHERE>>/*keyword*/ <<name>>/*variable*/ <<=>>/*operator*/ <<'prefix->>/*string*/<<$$>>/*keyword*/<<username>>/*variable,readonly,static*/<<-suffix'>>/*string*/<<\"\"\">>/*string*/
         |}
         |""".stripMargin,
     libraryDependencies = List("org.tpolecat::doobie-core:1.0.0-RC2"),
@@ -295,7 +295,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|<<import>>/*keyword*/ <<doobie>>/*namespace*/.<<implicits>>/*class*/.<<_>>/*variable,readonly*/
         |
         |<<object>>/*keyword*/ <<SQL>>/*class*/ {
-        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly*/ = <<fr>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/
+        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly,static*/ = <<fr>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/
         |    <<jsonb_path_query>>/*function*/(<<entry>>/*variable*/, <<'dateRange'>>/*string*/)<<::>>/*operator*/<<TEXT>>/*keyword*/<<::>>/*operator*/<<DATE>>/*keyword*/ <<as>>/*keyword*/ <<from_date>>/*variable*/
         |    <<FROM>>/*keyword*/ <<subq0>>/*variable*/<<\"\"\">>/*string*/
         |}
@@ -308,7 +308,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|<<import>>/*keyword*/ <<doobie>>/*namespace*/.<<implicits>>/*class*/.<<_>>/*variable,readonly*/
         |
         |<<object>>/*keyword*/ <<SQL>>/*class*/ {
-        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly*/ = <<fr>>/*keyword*/<<\">>/*string*/<<SELECT>>/*keyword*/ <<'$$$$.path'>>/*string*/<<::>>/*operator*/<<TEXT>>/*keyword*/ <<FROM>>/*keyword*/ <<t>>/*variable*/<<\">>/*string*/
+        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly,static*/ = <<fr>>/*keyword*/<<\">>/*string*/<<SELECT>>/*keyword*/ <<'$$$$.path'>>/*string*/<<::>>/*operator*/<<TEXT>>/*keyword*/ <<FROM>>/*keyword*/ <<t>>/*variable*/<<\">>/*string*/
         |}
         |""".stripMargin,
     libraryDependencies = List("org.tpolecat::doobie-core:1.0.0-RC2"),
@@ -319,7 +319,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|<<import>>/*keyword*/ <<doobie>>/*namespace*/.<<implicits>>/*class*/.<<_>>/*variable,readonly*/
         |
         |<<object>>/*keyword*/ <<NestedSqlInterpolator>>/*class*/ {
-        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly*/ = 
+        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly,static*/ = 
         |    <<fr>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<*>>/*operator*/ <<FROM>>/*keyword*/ <<t>>/*variable*/ <<WHERE>>/*keyword*/ 
         |         (<<$$>>/*keyword*/{<<fr>>/*keyword*/<<\">>/*string*/<<age>>/*variable*/ <<=>>/*operator*/ <<20>>/*number*/<<\">>/*string*/})
         |         <<IS>>/*keyword*/ <<TRUE>>/*keyword*/
@@ -334,7 +334,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     s"""|<<import>>/*keyword*/ <<doobie>>/*namespace*/.<<implicits>>/*class*/.<<_>>/*variable,readonly*/
         |
         |<<object>>/*keyword*/ <<NestedSqlInterpolator>>/*class*/ {
-        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly*/ = 
+        |  <<val>>/*keyword*/ <<query>>/*variable,definition,readonly,static*/ = 
         |    <<fr>>/*keyword*/<<\"\"\">>/*string*/<<SELECT>>/*keyword*/ <<*>>/*operator*/ <<FROM>>/*keyword*/ <<t>>/*variable*/ <<WHERE>>/*keyword*/ 
         |         (<<$$>>/*keyword*/{<<s>>/*keyword*/<<\">>/*string*/<<age = 20>>/*string*/<<\">>/*string*/})
         |         <<IS>>/*keyword*/ <<TRUE>>/*keyword*/
@@ -363,7 +363,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
     val expected =
       """|<<package>>/*keyword*/ <<a>>/*namespace*/
          |<<object>>/*keyword*/ <<Main>>/*class*/ {
-         |  <<def>>/*keyword*/ <<a>>/*method,definition*/: <<String>>/*type*/ = {
+         |  <<def>>/*keyword*/ <<a>>/*method,definition,static*/: <<String>>/*type*/ = {
          |    <<val>>/*keyword*/ <<b>>/*variable,definition,readonly*/ = <<3>>/*number*/
          |    <<b>>/*variable,readonly*/ <<+>>/*method,deprecated,abstract*/ <<4>>/*number*/
          |""".stripMargin
@@ -408,6 +408,23 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
         fileContent,
       )
     } yield ()
+  }
+
+  test("null-workspace-configuration") {
+    // IntelliJ answers `workspace/configuration` with `null`
+    client.answerConfigurationWithNull = true
+    val filePath = "a/src/main/scala/a/Main.scala"
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{ "a": {} }
+            |/$filePath
+            |object Main { val x = 1 }
+            |""".stripMargin
+      )
+      _ <- server.didOpen(filePath)
+      count <- server.semanticTokensCount(filePath)
+    } yield assert(count > 0, s"expected semantic tokens, got $count")
   }
 
   def check(

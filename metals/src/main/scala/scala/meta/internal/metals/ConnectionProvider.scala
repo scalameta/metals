@@ -965,17 +965,8 @@ class ConnectionProvider(
                           new lsp4j.Position(logsLinesCountBefore, 0),
                           new lsp4j.Position(logsLinesCountBefore, 0),
                         )
-                        val location = new lsp4j.Location(logsPath, cursorRange)
-                        languageClient.metalsExecuteClientCommand(
-                          ClientCommands.GotoLocation
-                            .toExecuteCommandParams(
-                              ClientCommands.WindowLocation(
-                                location.getUri(),
-                                location.getRange(),
-                              )
-                            )
-                        )
-                      case _ => Interruptable.successful(BuildChange.Failed)
+                        languageClient.showLocation(logsPath, cursorRange)
+                      case _ => Future.successful(BuildChange.Failed)
                     }
 
                   // Connect nevertheless, many build import failures are caused

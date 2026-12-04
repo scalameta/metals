@@ -1,9 +1,9 @@
 <<package>>/*keyword*/ <<example>>/*namespace*/
 
 <<object>>/*keyword*/ <<Vars>>/*class*/ {
-  <<var>>/*keyword*/ <<a>>/*variable,definition*/ = <<2>>/*number*/
+  <<var>>/*keyword*/ <<a>>/*variable,definition,static*/ = <<2>>/*number*/
 
-  <<a>>/*variable*/ = <<2>>/*number*/
+  <<a>>/*variable,static*/ = <<2>>/*number*/
 
-  <<Vars>>/*class*/.<<a>>/*variable*/ = <<3>>/*number*/
+  <<Vars>>/*class*/.<<a>>/*variable,static*/ = <<3>>/*number*/
 }

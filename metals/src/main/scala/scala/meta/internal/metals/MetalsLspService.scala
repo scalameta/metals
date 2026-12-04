@@ -315,6 +315,7 @@ abstract class MetalsLspService(
   protected lazy val documentLinksProvider =
     new DocumentLinksProvider(
       buffers,
+      trees,
       Some(definitionProvider),
     )
 
@@ -1954,12 +1955,9 @@ abstract class MetalsLspService(
   def gotoSupermethod(
       textDocumentPositionParams: TextDocumentPositionParams
   ): CompletableFuture[Object] =
-    Future {
-      val command =
-        supermethods.getGoToSuperMethodCommand(textDocumentPositionParams)
-      command.foreach(languageClient.metalsExecuteClientCommand)
-      scribe.debug(s"Executing GoToSuperMethod ${command}")
-    }.asJavaObject
+    supermethods
+      .jumpToSuperMethod(textDocumentPositionParams)
+      .asJavaObject
 
   def superMethodHierarchy(
       textDocumentPositionParams: TextDocumentPositionParams

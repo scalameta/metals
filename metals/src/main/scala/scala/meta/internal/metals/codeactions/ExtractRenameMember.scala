@@ -17,7 +17,6 @@ import scala.meta.Type
 import scala.meta.XtensionCollectionLikeUI
 import scala.meta.inputs.Position
 import scala.meta.internal.metals.Buffers
-import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
@@ -422,18 +421,14 @@ class ExtractRenameMember(
     for {
       (edits, goToLocation) <- calculate(textDocumentParams)
       _ <- languageClient.applyEdit(edits).asScala
-    } yield {
-      goToLocation.foreach { location =>
-        languageClient.metalsExecuteClientCommand(
-          ClientCommands.GotoLocation.toExecuteCommandParams(
-            ClientCommands.WindowLocation(
-              location.getUri(),
-              location.getRange(),
-            )
-          )
-        )
-      }
-    }
+      _ <- goToLocation
+        .map { location =>
+          languageClient
+            .showLocation(location.getUri(), location.getRange())
+            .map(_ => ())
+        }
+        .getOrElse(Future.unit)
+    } yield ()
 
   }
 

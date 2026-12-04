@@ -103,6 +103,13 @@ final class ClientConfiguration(
       workDoneProgress <- Option(window.getWorkDoneProgress())
     } yield workDoneProgress.booleanValue()).getOrElse(false)
 
+  def isShowDocumentSupported(): Boolean =
+    (for {
+      capabilities <- clientCapabilities
+      window <- Option(capabilities.getWindow())
+      showDocument <- Option(window.getShowDocument())
+    } yield showDocument.isSupport()).getOrElse(false)
+
   def isExecuteClientCommandProvider(): Boolean =
     extract(
       initializationOptions.executeClientCommandProvider,
@@ -149,6 +156,9 @@ final class ClientConfiguration(
 
   def isHttpEnabled(): Boolean =
     initializationOptions.isHttpEnabled.getOrElse(initialConfig.isHttpEnabled)
+
+  def isHttpExplicitlyDisabled(): Boolean =
+    initializationOptions.isHttpEnabled.contains(false)
 
   def isExitOnShutdown(): Boolean =
     initializationOptions.isExitOnShutdown.getOrElse(

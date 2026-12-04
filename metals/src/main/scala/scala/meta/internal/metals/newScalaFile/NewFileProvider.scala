@@ -11,7 +11,6 @@ import scala.util.control.NonFatal
 
 import scala.meta.internal.builds.NewProjectProvider
 import scala.meta.internal.metals.BuildTargets
-import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.Icons
 import scala.meta.internal.metals.Messages.NewScalaFile
 import scala.meta.internal.metals.MetalsEnrichments.*
@@ -26,7 +25,6 @@ import scala.meta.internal.parsing.Trees
 import scala.meta.internal.pc.Identifier
 import scala.meta.io.AbsolutePath
 
-import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.MessageType
 import org.eclipse.lsp4j.Range
 
@@ -78,11 +76,11 @@ class NewFileProvider(
             }
           }
 
-          newlyCreatedFile.map {
+          newlyCreatedFile.flatMap {
             case Some((path, cursorRange)) =>
               onCreate(path)
               openFile(path, cursorRange)
-            case None => ()
+            case None => Future.unit
           }
         }
         .getOrElse {
@@ -421,13 +419,8 @@ class NewFileProvider(
     result
   }
 
-  private def openFile(path: AbsolutePath, cursorRange: Range): Unit = {
-    val location = new Location(path.toURI.toString(), cursorRange)
-    client.metalsExecuteClientCommand(
-      ClientCommands.GotoLocation.toExecuteCommandParams(
-        ClientCommands.WindowLocation(location.getUri(), location.getRange())
-      )
-    )
+  private def openFile(path: AbsolutePath, cursorRange: Range): Future[Unit] = {
+    client.showLocation(path.toURI.toString(), cursorRange).map(_ => ())
   }
 
   private def classTemplate(

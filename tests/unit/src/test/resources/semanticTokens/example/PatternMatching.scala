@@ -14,7 +14,7 @@
   <<// val deconstruction>>/*comment*/
   <<val>>/*keyword*/ <<Some>>/*class*/(<<number1>>/*variable,definition,readonly*/) =
     <<some>>/*variable,readonly*/
-  <<println>>/*method*/(<<number1>>/*variable,readonly*/)
+  <<println>>/*method,static*/(<<number1>>/*variable,readonly*/)
 
   <<def>>/*keyword*/ <<localDeconstruction>>/*method,definition*/ = {
     <<val>>/*keyword*/ <<Some>>/*class*/(<<number2>>/*variable,definition,readonly*/) =
