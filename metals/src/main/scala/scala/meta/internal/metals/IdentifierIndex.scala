@@ -3,6 +3,7 @@ package scala.meta.internal.metals
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 
+import scala.annotation.nowarn
 import scala.collection.concurrent.TrieMap
 import scala.util.control.NonFatal
 
@@ -61,7 +62,11 @@ class IdentifierIndex {
       try {
         val scanner = JavaTokens.tokenize(Input.String(text))
         scanner.toOption.toList.flatten.foreach {
-          case ident if ident.id == ITerminalSymbols.TokenNameIdentifier =>
+          // the JDT scanner still returns the ITerminalSymbols token ids
+          case ident
+              if ident.id == (ITerminalSymbols.TokenNameIdentifier: @nowarn(
+                "cat=deprecation"
+              )) =>
             identifiers += ident.text
           case _ =>
         }

@@ -177,7 +177,7 @@ class ExtractMethodCodeAction(
   }
   private def stats(t: Tree): List[Tree] = {
     t match {
-      case t: Template => t.stats
+      case t: Template => t.body.stats
       case b: Term.Block => b.stats
       case other => List(other)
     }

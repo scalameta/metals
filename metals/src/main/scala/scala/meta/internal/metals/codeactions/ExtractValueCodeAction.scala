@@ -111,11 +111,11 @@ class ExtractValueCodeAction(
       range: l.Range,
   ): Option[Term] = {
     term match {
-      case Term.Apply(_, args) =>
+      case Term.Apply.After_4_6_0(_, Term.ArgClause(args, _)) =>
         args
           .find { arg => arg.pos.encloses(range) }
           .map(applyArgument(_))
-      case Term.If(cond, thenp, thenf) =>
+      case Term.If.After_4_4_0(cond, thenp, thenf, _) =>
         List(cond, thenp, thenf).find { _.pos.encloses(range) }
       case Term.Tuple(args) =>
         args.find { arg => arg.pos.encloses(range) }
@@ -123,7 +123,7 @@ class ExtractValueCodeAction(
         Some(expr)
       case Term.Return(expr) =>
         Some(expr)
-      case Term.Match(expr, _) =>
+      case Term.Match.After_4_9_9(expr, _, _) =>
         Some(expr)
       case Term.Interpolate(_, _, args) =>
         args.find { arg => arg.pos.encloses(range) }
@@ -132,7 +132,8 @@ class ExtractValueCodeAction(
       case Term.Do(_, expr) =>
         Some(expr)
       case Term.New(init) =>
-        init.argss.flatten
+        init.argClauses
+          .flatMap(_.values)
           .find { arg => arg.pos.encloses(range) }
           .map(applyArgument(_))
       case _ => None
@@ -143,9 +144,9 @@ class ExtractValueCodeAction(
       range: l.Range,
   ): Boolean = {
     term match {
-      case Term.Apply(_, args) =>
+      case Term.Apply.After_4_6_0(_, Term.ArgClause(args, _)) =>
         args.exists { arg => arg.pos.encloses(range) }
-      case Term.If(cond, thenp, thenf) =>
+      case Term.If.After_4_4_0(cond, thenp, thenf, _) =>
         List(cond, thenp, thenf).exists { _.pos.encloses(range) }
       case Term.Tuple(args) =>
         args.exists { arg => arg.pos.encloses(range) }
@@ -153,7 +154,7 @@ class ExtractValueCodeAction(
         expr.pos.encloses(range)
       case Term.Return(expr) =>
         expr.pos.encloses(range)
-      case Term.Match(expr, _) =>
+      case Term.Match.After_4_9_9(expr, _, _) =>
         expr.pos.encloses(range)
       case Term.Interpolate(_, _, args) =>
         args.exists { arg => arg.pos.encloses(range) }
@@ -162,7 +163,9 @@ class ExtractValueCodeAction(
       case Term.Do(_, expr) =>
         expr.pos.encloses(range)
       case Term.New(init) =>
-        init.argss.flatten.exists { arg => arg.pos.encloses(range) }
+        init.argClauses.flatMap(_.values).exists { arg =>
+          arg.pos.encloses(range)
+        }
       case _ => false
     }
   }
@@ -303,7 +306,7 @@ class ExtractValueCodeAction(
     apply.tokens.exists { t =>
       t.is[Token.LeftParen] &&
       t.pos.start >= apply.fun.pos.end &&
-      apply.args.headOption.forall(_.pos.start >= t.pos.end)
+      apply.argClause.values.headOption.forall(_.pos.start >= t.pos.end)
     }
   }
 
@@ -336,12 +339,14 @@ class ExtractValueCodeAction(
     @tailrec
     def loop(tree: Tree): Option[List[Tree]] = {
       tree.parent match {
-        case Some(t: Template) => Some(t.stats)
+        case Some(t: Template) => Some(t.body.stats)
         case Some(b: Term.Block) => Some(b.stats)
         case Some(fy: Term.ForYield)
-            if !fy.enums.headOption.exists(_.pos.encloses(apply.pos)) =>
-          Some(fy.enums)
-        case Some(f: Term.For) => Some(f.enums)
+            if !fy.enumsBlock.enums.headOption.exists(
+              _.pos.encloses(apply.pos)
+            ) =>
+          Some(fy.enumsBlock.enums)
+        case Some(f: Term.For) => Some(f.enumsBlock.enums)
         case Some(df: Defn.Def) => Some(List(df.body))
         case Some(tf: Term.Function) => Some(List(tf.body))
         case Some(other) => loop(other)

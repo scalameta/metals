@@ -105,7 +105,7 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
   }
 
   private def toTextEdit(chain: FilterMapChain) = {
-    val param = chain.filterFn.params.head
+    val param = chain.filterFn.paramClause.values.head
     val paramName = Term.Name(param.name.value)
     val paramPatWithType = param.decltpe match {
       case Some(tpe) => Pat.Typed(Pat.Var(paramName), tpe)
@@ -140,7 +140,7 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
 
   private implicit class FunctionOps(fn: Term.Function) {
     def renameParam(to: Term.Name): Term = {
-      val fnParamName = fn.params.head.name.value
+      val fnParamName = fn.paramClause.values.head.name.value
       fn.body
         .transform { case Term.Name(name) if name == fnParamName => to }
         .asInstanceOf[Term]
@@ -155,7 +155,7 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
       case ref: Term.Name => {
         Some(
           Term.Function(
-            UnaryParameterList(x),
+            Term.ParamClause(UnaryParameterList(x)),
             Term.Apply(ref, Term.ArgClause(List(x))),
           )
         )
@@ -181,7 +181,7 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
       // If we're inside the chain, look at our parent
       tree.parent.flatMap {
         // We're in a method call or function, look at parent apply
-        case Term.Select(_, Term.Name("map" | "filter")) | Term.Function(_) =>
+        case Term.Select(_, Term.Name("map" | "filter")) | _: Term.Function =>
           tree.parent
             .flatMap(_.parent)
             .collectFirst { case parent: Term.Apply => parent }
@@ -203,7 +203,10 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
 
   private case class FunctionApply(val name: String) {
     def unapply(tree: Tree): Option[(Term, Term, Position)] = tree match {
-      case Term.Apply(sel @ Term.Select(base, Term.Name(`name`)), List(args)) =>
+      case Term.Apply.After_4_6_0(
+            sel @ Term.Select(base, Term.Name(`name`)),
+            Term.ArgClause(List(args), _),
+          ) =>
         Some((base, args, sel.name.pos))
       case _ => None
     }

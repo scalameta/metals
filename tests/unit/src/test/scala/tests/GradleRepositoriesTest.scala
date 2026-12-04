@@ -72,8 +72,9 @@ class GradleRepositoriesTest extends BaseSuite {
     "with-authentication",
     List(
       Repositories.central,
-      GradleRepositoriesTest.google.withAuthentication(
-        Some(Authentication("testUser", "testPassword"))
+      MavenRepository(
+        GradleRepositoriesTest.google.root,
+        Some(Authentication("testUser", "testPassword")),
       ),
       GradleRepositoriesTest.bintrayIvy(
         "testId",
@@ -130,7 +131,7 @@ object GradleRepositoriesTest {
           defaultIvyPattern,
         authentication = authentication,
       )
-      .right
+      .toOption
       .get
   // def testCredentials(): Credentials =
   //   Credentials.of("testUser", "testPassword")

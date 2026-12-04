@@ -11,7 +11,7 @@ object MethodImplementation {
       findSymbol: String => Option[SymbolInformation],
   ): Option[String] = {
     val validMethods = for {
-      declarations <- parentClassSig.declarations.toIterable
+      declarations <- parentClassSig.declarations.toList
       methodSymbol <- declarations.symlinks
       methodSymbolInfo <- findSymbol(methodSymbol)
       if isOverriddenMethod(bottomSymbolInformation, methodSymbolInfo)

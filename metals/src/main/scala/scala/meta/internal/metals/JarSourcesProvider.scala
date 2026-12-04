@@ -26,6 +26,7 @@ import coursier.core.ModuleName
 import coursier.core.Organization
 import coursier.error.CoursierError
 import coursier.maven.SbtMavenRepository
+import coursier.version.VersionConstraint
 
 object JarSourcesProvider {
 
@@ -107,7 +108,7 @@ object JarSourcesProvider {
               ModuleName("sbt"),
               Map.empty,
             )
-            Some(Dependency(module, versionStr))
+            Some(Dependency(module, VersionConstraint(versionStr)))
           case _ => None
         }
       case _ => None
@@ -130,7 +131,7 @@ object JarSourcesProvider {
       val attributes = (scalaVersion ++ sbtVersion)
       Dependency(
         Module(Organization(groupId), ModuleName(artifactId), attributes),
-        version,
+        VersionConstraint(version),
       )
     }
   }

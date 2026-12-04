@@ -1,6 +1,7 @@
 package tests.clients
 
 import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 import scala.meta.internal.metals.CommandHTMLFormat
 import scala.meta.internal.metals.ServerCommands
@@ -37,8 +38,10 @@ class CommandSuite extends BaseSuite {
 
   test("vscode") {
     val format = CommandHTMLFormat.VSCode
-    val expectedParamsLocation = URLEncoder.encode(locationJson)
-    val expectedParamsSymbol = URLEncoder.encode(symbolJson)
+    val expectedParamsLocation =
+      URLEncoder.encode(locationJson, StandardCharsets.UTF_8)
+    val expectedParamsSymbol =
+      URLEncoder.encode(symbolJson, StandardCharsets.UTF_8)
     assertNoDiff(
       ServerCommands.GotoPosition.toCommandLink(location, format),
       s"command:metals.goto-position?$expectedParamsLocation",

@@ -40,7 +40,7 @@ private[frameworks] object TreeUtils {
           Some(trt.templ)
         // short-circuit to not go deeper into unuseful defns
         case _: Defn => None
-        case Pkg(ref, children) =>
+        case Pkg.After_4_9_9(ref, Pkg.Body(children)) =>
           val pkg = extractPackageName(ref)
           val newPackage = currentPackage ++ pkg
           LazyList
