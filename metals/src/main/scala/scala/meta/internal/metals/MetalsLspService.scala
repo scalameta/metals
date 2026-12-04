@@ -1007,7 +1007,7 @@ abstract class MetalsLspService(
    */
   def didFocus(
       uri: String
-  ): CompletableFuture[DidFocusResult.Value] = {
+  ): CompletableFuture[DidFocusResult] = {
     val path = uri.toAbsolutePath
     val prevBuildTarget = focusedDocumentBuildTarget.getAndUpdate { current =>
       buildTargets
@@ -1081,7 +1081,7 @@ abstract class MetalsLspService(
   protected def maybeCompileOnDidFocus(
       path: AbsolutePath,
       prevBuildTarget: b.BuildTargetIdentifier,
-  ): Future[DidFocusResult.Value] = {
+  ): Future[DidFocusResult] = {
     userConfigPromise.future.flatMap { _ =>
       focusedDocumentBuildTarget.set(
         buildTargets.inverseSources(path).getOrElse(null)

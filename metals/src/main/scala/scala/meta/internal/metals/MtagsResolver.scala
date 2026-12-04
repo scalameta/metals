@@ -138,8 +138,8 @@ object MtagsResolver {
         )
     }
 
-    private object ResolveType extends Enumeration {
-      val Regular, StablePC = Value
+    private enum ResolveType {
+      case Regular, StablePC
     }
 
     /**
@@ -150,10 +150,10 @@ object MtagsResolver {
     private def resolve(
         scalaVersion: String,
         original: Option[String],
-        resolveType: ResolveType.Value,
+        resolveType: ResolveType,
     )(implicit ec: ExecutionContext): Option[MtagsBinaries] = {
 
-      def fetch(fetchResolveType: ResolveType.Value, tries: Int = 5): State =
+      def fetch(fetchResolveType: ResolveType, tries: Int = 5): State =
         try {
           // Historically, we used to resolve mtags against the user's Scala
           // version, and if it was an old Scala version then we would fallback

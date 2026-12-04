@@ -121,7 +121,7 @@ class TestingClient(workspace: AbsolutePath, val buffers: Buffers)
   private val moduleStatusParams =
     new ConcurrentLinkedQueue[MetalsStatusParams]()
   def getStatusParams(
-      tpe: StatusType.StatusType
+      tpe: StatusType
   ): ConcurrentLinkedQueue[MetalsStatusParams] = {
     tpe match {
       case StatusType.metals => metalsStatusParams
@@ -243,16 +243,16 @@ class TestingClient(workspace: AbsolutePath, val buffers: Buffers)
     clientCommands.asScala.toList.map(_.getCommand)
   }
 
-  def pollStatusBar(tpe: StatusType.StatusType): String =
+  def pollStatusBar(tpe: StatusType): String =
     getStatusParams(tpe).poll().text
 
-  def latestStatusBar(tpe: StatusType.StatusType): String = {
+  def latestStatusBar(tpe: StatusType): String = {
     val result = getStatusParams(tpe).asScala.toList.last.text
     getStatusParams(tpe).clear()
     result
   }
 
-  def statusBarHistory(tpe: StatusType.StatusType): String = {
+  def statusBarHistory(tpe: StatusType): String = {
     getStatusParams(tpe).asScala
       .map { params =>
         if (params.show) {

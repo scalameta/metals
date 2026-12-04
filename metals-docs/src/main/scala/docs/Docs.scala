@@ -3,7 +3,7 @@ package docs
 import java.nio.file.Files
 import java.nio.file.Paths
 
-import scala.meta.internal.metals.{BuildInfo => V}
+import scala.meta.internal.metals.BuildInfo as V
 
 object Docs {
   lazy val snapshot: Snapshot = Snapshot.latest(useSnapshot = true, "2.13")

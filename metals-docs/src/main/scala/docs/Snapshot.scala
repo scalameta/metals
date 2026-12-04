@@ -1,12 +1,12 @@
 package docs
 
-import java.time._
+import java.time.*
 import java.time.format.DateTimeFormatter
 
 import scala.util.Try
 import scala.util.control.NonFatal
 
-import scala.meta.internal.jdk.CollectionConverters._
+import scala.meta.internal.jdk.CollectionConverters.*
 import scala.meta.internal.metals.BuildInfo
 
 import org.jsoup.Jsoup
