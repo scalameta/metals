@@ -27,6 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: coursier/setup-action@v3
+        with:
+          # Don't `cs install sbtn`, it is not used and its download can fail.
+          apps: ''
       - uses: actions/setup-java@v6.0.0
         with:
           distribution: 'temurin'

@@ -128,8 +128,9 @@ class GoogleJavaFormatterSuite extends BaseSuite {
 
   checkRange(
     "crlf",
-    original.replace("\n", "\r\n"),
-    expected.replace("\n", "\r\n"),
+    // Sources may be checked out with CRLF (Windows), so normalize first.
+    toCrlf(original),
+    toCrlf(expected),
   )
 
   checkRange(
@@ -229,6 +230,9 @@ class GoogleJavaFormatterSuite extends BaseSuite {
          |""".stripMargin,
     )
   }
+
+  private def toCrlf(text: String): String =
+    text.replace("\r\n", "\n").replace("\n", "\r\n")
 
   private def checkRange(
       name: String,

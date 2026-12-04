@@ -317,13 +317,18 @@ class TurbineCompiler[T](
       new ju.concurrent.ConcurrentLinkedDeque[SourcepathJavaFileObject](),
     )
     val obj = SourcepathJavaFileObject(javaFileObject)
-    deque.addFirst(obj)
+    // Adding and de-duplicating must be atomic. When the same file is changed
+    // concurrently, each thread would otherwise remove the entry added by the
+    // other one, leaving the dequeue without any entry for the file.
+    deque.synchronized {
+      deque.addFirst(obj)
 
-    // Clean up duplicate entries in the dequeue for this file.
-    deque.removeIf(item =>
-      item.ne(obj) &&
-        item.javaFileObject.getName() == obj.javaFileObject.getName()
-    )
+      // Clean up duplicate entries in the dequeue for this file.
+      deque.removeIf(item =>
+        item.ne(obj) &&
+          item.javaFileObject.getName() == obj.javaFileObject.getName()
+      )
+    }
   }
 
   def createFileManager(

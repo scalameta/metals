@@ -8,6 +8,7 @@ import scala.reflect.internal.Reporter.WARNING
 import scala.reflect.internal.util.SourceFile
 import scala.tools.nsc.interactive.FreshRunReq
 import scala.tools.nsc.interactive.Global
+import scala.tools.nsc.interactive.MissingResponse
 import scala.tools.nsc.interactive.Problem
 import scala.tools.nsc.interactive.ShutdownReq
 import scala.util.control.ControlThrowable
@@ -59,6 +60,8 @@ trait PcDiagnostics {
       case ex: FreshRunReq => throw ex
       case ShutdownReq => throw ShutdownReq
       case ex: ControlThrowable => throw ex
+      // The compiler thread died, let the caller retry with a fresh compiler
+      case ex: MissingResponse => throw ex
       case NonFatal(_) =>
       // Type errors are expected for erroneous code; unit.problems will contain them
     }

@@ -6,6 +6,7 @@ import scala.util.control.NonFatal
 import scala.meta.internal.pc.MetalsGlobal
 
 trait GlobalProxy { this: MetalsGlobal =>
+  private val MetalsAskPollMillis = 100L
   def presentationCompilerThread: Thread = this.compileRunner
   def hijackPresentationCompilerThread(backgroundCompilation: Boolean): Unit =
     newRunnerThread(backgroundCompilation)
@@ -23,11 +24,32 @@ trait GlobalProxy { this: MetalsGlobal =>
 
   /**
    * Run the given function on a freshly created response, **on the current thread**.
+   *
+   * The response is completed by the presentation compiler thread. If that thread is no longer
+   * alive, nobody would ever complete it and we would wait forever, so we fail with
+   * [[MissingResponse]] instead. This makes the caller retry with a fresh compiler instance.
    */
   def metalsAsk[T](fn: Response[T] => Unit): T = {
     val r = new Response[T]
     fn(r)
-    r.get match {
+    var result = r.get(MetalsAskPollMillis)
+    while (result.isEmpty) {
+      if (!compileRunner.isAlive) {
+        // The thread could have completed the response right before it exited.
+        if (r.isComplete) {
+          result = Some(r.get)
+        } else {
+          logger.warn(
+            "the presentation compiler thread is not alive, " +
+              "giving up on waiting for its response"
+          )
+          throw new MissingResponse
+        }
+      } else {
+        result = r.get(MetalsAskPollMillis)
+      }
+    }
+    result.get match {
       case Left(value) =>
         value
       case Right(value) =>

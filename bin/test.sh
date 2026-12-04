@@ -41,7 +41,7 @@ export COURSIER_REPOSITORIES="central|ivy2local|https://central.sonatype.com/rep
 export BLOOP_JAVA_OPTS="-Xss4m -Xmx2G -XX:MaxInlineLevel=20 -XX:+UseZGC -XX:ZUncommitDelay=30 -XX:ZCollectionInterval=5 -XX:+IgnoreUnrecognizedVMOptions -Dbloop.ignore-sig-int=true"
 
 mkdir -p ~/.bloop
-curl -Lo coursier https://git.io/coursier-cli && chmod +x coursier
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o coursier https://github.com/coursier/coursier/releases/latest/download/coursier && chmod +x coursier
 run_with_restart_loop
 
 cat ~/.local/share/scalacli/bloop/daemon/output
