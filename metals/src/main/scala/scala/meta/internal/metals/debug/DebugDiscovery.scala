@@ -215,12 +215,12 @@ class DebugDiscovery(
       }
   }
 
-  sealed trait Distance
-  case class MainDistance(distance: Int, mainClass: b.ScalaMainClass)
-      extends Distance
-  case class TestSuiteDistance(distance: Int, suiteFqn: String) extends Distance
-  case class TestCaseDistance(distance: Int, testName: String, suiteFqn: String)
-      extends Distance
+  enum Distance {
+    case MainDistance(distance: Int, mainClass: b.ScalaMainClass)
+    case TestSuiteDistance(distance: Int, suiteFqn: String)
+    case TestCaseDistance(distance: Int, testName: String, suiteFqn: String)
+  }
+  import Distance.*
 
   private def findClosestRunnableTarget(
       textDocument: TextDocument,

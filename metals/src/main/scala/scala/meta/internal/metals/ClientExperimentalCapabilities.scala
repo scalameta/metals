@@ -27,10 +27,10 @@ final case class ClientExperimentalCapabilities(
     statusBarProvider: Option[String],
     treeViewProvider: Option[Boolean],
 ) {
-  def doctorFormat: Option[DoctorFormat.DoctorFormat] =
+  def doctorFormat: Option[DoctorFormat] =
     doctorProvider.flatMap(DoctorFormat.fromString)
 
-  def statusBarState: Option[StatusBarState.StatusBarState] =
+  def statusBarState: Option[StatusBarState] =
     statusBarProvider.flatMap(StatusBarState.fromString)
 }
 

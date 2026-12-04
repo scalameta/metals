@@ -32,22 +32,20 @@ object BazelQuery {
       javaHome: Option[String],
   )
 
-  sealed abstract class OutputMode(name: String) {
+  enum OutputMode(name: String) {
     override def toString(): String = name
-  }
-  object OutputMode {
-    case object Label extends OutputMode("label")
-    case object Xml extends OutputMode("xml")
 
+    case Label extends OutputMode("label")
+    case Xml extends OutputMode("xml")
     // valid only for "bazel cquery"
-    case object Starlark extends OutputMode("starlark")
+    case Starlark extends OutputMode("starlark")
   }
-  sealed abstract class QueryType(name: String) {
+
+  enum QueryType(name: String) {
     override def toString(): String = name
-  }
-  object QueryType {
-    case object Query extends QueryType("query")
-    case object CQuery extends QueryType("cquery")
+
+    case Query extends QueryType("query")
+    case CQuery extends QueryType("cquery")
   }
 
   import OutputMode.*

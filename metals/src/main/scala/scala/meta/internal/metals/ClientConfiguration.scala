@@ -43,7 +43,7 @@ final class ClientConfiguration(
     primary.orElse(secondary).getOrElse(default)
   }
 
-  def statusBarState(): StatusBarState.StatusBarState =
+  def statusBarState(): StatusBarState =
     extract(
       initializationOptions.statusBarState,
       experimentalCapabilities.statusBarState,
@@ -52,14 +52,14 @@ final class ClientConfiguration(
         .getOrElse(StatusBarState.Off),
     )
 
-  def bspStatusBarState(): StatusBarState.StatusBarState =
+  def bspStatusBarState(): StatusBarState =
     extract(
       initializationOptions.bspStatusBarState,
       StatusBarState.fromString(initialConfig.bspStatusBar.value),
       StatusBarState.LogMessage,
     )
 
-  def moduleStatusBarState(): StatusBarState.StatusBarState =
+  def moduleStatusBarState(): StatusBarState =
     extract(
       initializationOptions.moduleStatusBarState,
       StatusBarState.fromString(initialConfig.moduleStatusBar.value),
@@ -145,7 +145,7 @@ final class ClientConfiguration(
       initialConfig.openFilesOnRenames,
     )
 
-  def doctorFormat(): DoctorFormat.DoctorFormat =
+  def doctorFormat(): DoctorFormat =
     extract(
       initializationOptions.doctorFormat,
       experimentalCapabilities.doctorFormat,

@@ -1,30 +1,14 @@
 package scala.meta.internal.metals.config
 
-sealed trait TargetBuildTool
+enum TargetBuildTool(name: String) {
+  case Sbt extends TargetBuildTool("sbt")
+  case Gradle extends TargetBuildTool("gradle")
+  case Maven extends TargetBuildTool("mvn")
+  case Mill extends TargetBuildTool("mill")
+  case ScalaCli extends TargetBuildTool("scala-cli")
+  case Bazel extends TargetBuildTool("bazel")
+  case Deder extends TargetBuildTool("deder")
+  case None extends TargetBuildTool("none")
 
-object TargetBuildTool {
-  case object Sbt extends TargetBuildTool {
-    override def toString: String = "sbt"
-  }
-  case object Gradle extends TargetBuildTool {
-    override def toString: String = "gradle"
-  }
-  case object Maven extends TargetBuildTool {
-    override def toString: String = "mvn"
-  }
-  case object Mill extends TargetBuildTool {
-    override def toString: String = "mill"
-  }
-  case object ScalaCli extends TargetBuildTool {
-    override def toString: String = "scala-cli"
-  }
-  case object Bazel extends TargetBuildTool {
-    override def toString: String = "bazel"
-  }
-  case object Deder extends TargetBuildTool {
-    override def toString: String = "deder"
-  }
-  case object None extends TargetBuildTool {
-    override def toString: String = "none"
-  }
+  override def toString: String = name
 }

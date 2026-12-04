@@ -24,8 +24,8 @@ final class DebugServer(
         if (isCancelled) Future(proxy.cancel())
         else {
           proxy.listen.flatMap {
-            case DebugProxy.Terminated => Future.unit
-            case DebugProxy.Restarted => loop
+            case DebugProxy.ExitStatus.Terminated => Future.unit
+            case DebugProxy.ExitStatus.Restarted => loop
           }
         }
       }

@@ -1,15 +1,8 @@
 package scala.meta.internal.metals.config
 
-sealed trait ReferenceProviderConfig {
-  def isBsp: Boolean = false
-  def isMbt: Boolean = false
-}
+enum ReferenceProviderConfig {
+  case BSP, MBT
 
-object ReferenceProviderConfig {
-  case object BSP extends ReferenceProviderConfig {
-    override def isBsp: Boolean = true
-  }
-  case object MBT extends ReferenceProviderConfig {
-    override def isMbt: Boolean = true
-  }
+  def isBsp: Boolean = this == BSP
+  def isMbt: Boolean = this == MBT
 }

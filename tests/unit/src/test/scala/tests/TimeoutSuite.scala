@@ -24,7 +24,7 @@ class TimeoutSuite extends FunSuite {
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   val duration: FiniteDuration = Duration(1, TimeUnit.SECONDS)
   val onTimeout: Duration => Future[FutureWithTimeout.OnTimeout] = _ =>
-    Future.successful(FutureWithTimeout.Cancel)
+    Future.successful(FutureWithTimeout.OnTimeout.Cancel)
 
   test("simple-timeout") {
     val promise = Promise[Unit]()

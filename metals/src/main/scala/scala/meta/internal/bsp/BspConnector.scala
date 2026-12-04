@@ -5,6 +5,11 @@ import java.nio.file.Files
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 
+import scala.meta.internal.bsp.BspResolvedResult.RegenerateBspConfig
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedBloop
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedBspOne
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedMultiple
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedNone
 import scala.meta.internal.builds.BuildServerProvider
 import scala.meta.internal.builds.BuildTool
 import scala.meta.internal.builds.BuildTools

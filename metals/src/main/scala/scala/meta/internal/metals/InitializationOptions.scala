@@ -86,16 +86,16 @@ final case class InitializationOptions(
     moduleStatusBarProvider: Option[String],
     definitionIndexStrategy: Option[String],
 ) {
-  def doctorFormat: Option[DoctorFormat.DoctorFormat] =
+  def doctorFormat: Option[DoctorFormat] =
     doctorProvider.flatMap(DoctorFormat.fromString)
 
-  def statusBarState: Option[StatusBarState.StatusBarState] =
+  def statusBarState: Option[StatusBarState] =
     statusBarProvider.flatMap(StatusBarState.fromString)
 
-  def bspStatusBarState: Option[StatusBarState.StatusBarState] =
+  def bspStatusBarState: Option[StatusBarState] =
     bspStatusBarProvider.flatMap(StatusBarState.fromString)
 
-  def moduleStatusBarState: Option[StatusBarState.StatusBarState] =
+  def moduleStatusBarState: Option[StatusBarState] =
     moduleStatusBarProvider.flatMap(StatusBarState.fromString)
 }
 

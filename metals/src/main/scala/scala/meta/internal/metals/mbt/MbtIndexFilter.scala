@@ -15,10 +15,9 @@ case class MbtFileCandidate(path: AbsolutePath)
  * - `Continue`: The file passes this filter, but may still be excluded by other filters.
  * - `Skip`: The file should be excluded from indexing.
  */
-sealed trait MbtIndexDecision
-object MbtIndexDecision {
-  case object Continue extends MbtIndexDecision
-  case object Skip extends MbtIndexDecision
+enum MbtIndexDecision {
+  case Continue
+  case Skip
 }
 
 /**

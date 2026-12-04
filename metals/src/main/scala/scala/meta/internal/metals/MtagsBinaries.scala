@@ -4,19 +4,22 @@ import java.nio.file.Path
 
 import scala.meta.internal.mtags
 
-sealed trait MtagsBinaries {
-  def scalaVersion: String
-}
-object MtagsBinaries {
-  case object BuildIn extends MtagsBinaries {
-    val scalaVersion = mtags.BuildInfo.scalaCompilerVersion
-  }
-  case class Artifacts(
-      scalaVersion: String,
+enum MtagsBinaries {
+  case BuildIn
+  case Artifacts(
+      override val scalaVersion: String,
       jars: List[Path],
       isScala3PresentationCompiler: Boolean,
-  ) extends MtagsBinaries
+  )
 
+  def scalaVersion: String =
+    this match {
+      case BuildIn => mtags.BuildInfo.scalaCompilerVersion
+      case Artifacts(scalaVersion, _, _) => scalaVersion
+    }
+}
+
+object MtagsBinaries {
   def isBuildIn(scalaVersion: String): Boolean =
     ScalaVersions.dropVendorSuffix(scalaVersion) == BuildIn.scalaVersion
 }

@@ -1,16 +1,12 @@
 package scala.meta.internal.metals.config
 
-sealed trait BloopJvmProperties {
-  def properties: Option[List[String]]
-}
-object BloopJvmProperties {
-  case object Uninitialized extends BloopJvmProperties {
-    def properties: Option[List[String]] = None
-  }
-  case object Empty extends BloopJvmProperties {
-    def properties: Option[List[String]] = None
-  }
-  case class WithProperties(props: List[String]) extends BloopJvmProperties {
-    def properties: Option[List[String]] = Some(props)
-  }
+enum BloopJvmProperties {
+  case Uninitialized, Empty
+  case WithProperties(props: List[String])
+
+  def properties: Option[List[String]] =
+    this match {
+      case WithProperties(props) => Some(props)
+      case Uninitialized | Empty => scala.None
+    }
 }

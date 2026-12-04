@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import scala.collection.concurrent.TrieMap
 
 import scala.meta.internal.metals.MetalsEnrichments.*
+import scala.meta.internal.metals.PcRestartReason.DidCompile
 import scala.meta.io.AbsolutePath
 import scala.meta.pc.OutlineFiles as JOutlineFiles
 import scala.meta.pc.VirtualFileParams
@@ -185,9 +186,10 @@ class BuildTargetOutlineFilesProvider(
 
 }
 
-sealed trait PcRestartReason
-case object InverseDependency extends PcRestartReason
-case class DidCompile(wasSuccess: Boolean) extends PcRestartReason
+enum PcRestartReason {
+  case InverseDependency
+  case DidCompile(wasSuccess: Boolean)
+}
 
 case class OutlineFiles(
     files: ju.List[VirtualFileParams],

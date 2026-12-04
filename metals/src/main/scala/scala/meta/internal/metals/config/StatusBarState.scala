@@ -1,12 +1,13 @@
 package scala.meta.internal.metals.config
 
-object StatusBarState {
-  sealed trait StatusBarState
-  case object On extends StatusBarState
-  case object Off extends StatusBarState
-  case object ShowMessage extends StatusBarState
-  case object LogMessage extends StatusBarState
+enum StatusBarState {
+  case On
+  case Off
+  case ShowMessage
+  case LogMessage
+}
 
+object StatusBarState {
   def fromString(value: String): Option[StatusBarState] =
     value match {
       case "on" => Some(On)

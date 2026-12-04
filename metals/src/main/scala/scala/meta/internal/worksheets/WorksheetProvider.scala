@@ -562,10 +562,9 @@ class WorksheetProvider(
 
 object WorksheetProvider {
 
-  sealed trait MdocKey
-  object MdocKey {
-    final case class BuildTarget(id: BuildTargetIdentifier) extends MdocKey
-    case object Default extends MdocKey
+  enum MdocKey {
+    case BuildTarget(id: BuildTargetIdentifier)
+    case Default
   }
   final case class MdocRef(scalaVersion: String, value: Mdoc)
 

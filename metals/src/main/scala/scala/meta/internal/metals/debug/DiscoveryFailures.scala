@@ -1,6 +1,6 @@
 package scala.meta.internal.metals.debug
 
-import scala.meta.internal.metals.config.RunType.RunType
+import scala.meta.internal.metals.config.RunType
 import scala.meta.io.AbsolutePath
 
 object DiscoveryFailures {

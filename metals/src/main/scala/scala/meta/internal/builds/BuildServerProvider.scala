@@ -3,6 +3,7 @@ package scala.meta.internal.builds
 import scala.annotation.nowarn
 import scala.concurrent.Future
 
+import scala.meta.internal.bsp.BspConfigGenerationStatus
 import scala.meta.internal.bsp.BspConfigGenerationStatus.*
 import scala.meta.internal.metals.Cancelable
 import scala.meta.internal.metals.CancelableFuture
@@ -30,7 +31,7 @@ trait BuildServerProvider extends BuildTool {
     createBspFileArgs(workspace).map(systemProcess).getOrElse {
       CancelableFuture(
         Future.successful(
-          Failed(Right(Messages.NoBspSupport.toString()))
+          Failed(Messages.NoBspSupport.toString())
         ),
         Cancelable.empty,
       )

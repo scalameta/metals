@@ -1,14 +1,15 @@
 package scala.meta.internal.metals
 
-sealed abstract class ScalafmtDialect(val value: String)
-object ScalafmtDialect {
-  case object Scala3 extends ScalafmtDialect("scala3")
-  case object Scala213 extends ScalafmtDialect("scala213")
-  case object Scala213Source3 extends ScalafmtDialect("scala213source3")
-  case object Scala212 extends ScalafmtDialect("scala212")
-  case object Scala212Source3 extends ScalafmtDialect("scala212source3")
-  case object Scala211 extends ScalafmtDialect("scala211")
+enum ScalafmtDialect(val value: String) {
+  case Scala3 extends ScalafmtDialect("scala3")
+  case Scala213 extends ScalafmtDialect("scala213")
+  case Scala213Source3 extends ScalafmtDialect("scala213source3")
+  case Scala212 extends ScalafmtDialect("scala212")
+  case Scala212Source3 extends ScalafmtDialect("scala212source3")
+  case Scala211 extends ScalafmtDialect("scala211")
+}
 
+object ScalafmtDialect {
   implicit val ord: Ordering[ScalafmtDialect] = new Ordering[ScalafmtDialect] {
 
     override def compare(x: ScalafmtDialect, y: ScalafmtDialect): Int =

@@ -60,7 +60,7 @@ final class BspConfigGenerator(
             case NonFatal(e) =>
               val message = s"Could not move bsp config from project root: $e"
               scribe.error(message)
-              Failed(Right(message))
+              Failed(message)
           }
         case status => status
       }

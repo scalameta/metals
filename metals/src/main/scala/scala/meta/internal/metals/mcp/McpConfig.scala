@@ -292,11 +292,9 @@ object McpConfig {
 
 }
 
-sealed trait ClientConfigFormat
-
-object ClientConfigFormat {
-  case object Json extends ClientConfigFormat
-  case object Toml extends ClientConfigFormat
+enum ClientConfigFormat {
+  case Json
+  case Toml
 }
 
 case class Client(
