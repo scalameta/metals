@@ -11,7 +11,7 @@ import scala.concurrent.Promise
 import scala.util.control.NonFatal
 
 import scala.meta.inputs.Input
-import scala.meta.internal.bsp.BspConfigGenerationStatus.BspConfigGenerationStatus
+import scala.meta.internal.bsp.BspConfigGenerationStatus
 import scala.meta.internal.metals.*
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.clients.language.ConfiguredLanguageClient

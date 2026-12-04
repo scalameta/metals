@@ -50,17 +50,17 @@ object FutureWithTimeout {
           for {
             action <- onTimeout(duration)
             res <- action match {
-              case FutureWithTimeout.Cancel =>
+              case FutureWithTimeout.OnTimeout.Cancel =>
                 result.tryFailure(e)
                 cancelable.cancel()
                 Future.failed(e)
-              case FutureWithTimeout.Wait =>
+              case FutureWithTimeout.OnTimeout.Wait =>
                 withOnTimeout(
                   request.withTimeout(duration * 3, reason),
                   duration * 3,
                   reason,
                 )
-              case FutureWithTimeout.Dismiss => request
+              case FutureWithTimeout.OnTimeout.Dismiss => request
             }
           } yield res
         case Failure(e) => Future.failed(e)
@@ -76,8 +76,7 @@ object FutureWithTimeout {
     CancelableFuture(result.future, cancelable)
   }
 
-  sealed trait OnTimeout
-  case object Wait extends OnTimeout
-  case object Cancel extends OnTimeout
-  case object Dismiss extends OnTimeout
+  enum OnTimeout {
+    case Wait, Cancel, Dismiss
+  }
 }

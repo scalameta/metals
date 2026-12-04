@@ -21,16 +21,13 @@ object ScalacDiagnostic {
   val gson: Gson =
     new MessageJsonHandler(Collections.emptyMap()).getGson
 
-  sealed trait DiagnosticData
+  enum DiagnosticData {
+    case LegacyTextEdit(textEdit: l.TextEdit)
+    case BspActions(diagnostic: bsp4j.ScalaDiagnostic)
+    case PcActions(actions: Seq[l.CodeAction])
+  }
+
   object DiagnosticData {
-
-    final case class LegacyTextEdit(textEdit: l.TextEdit) extends DiagnosticData
-
-    final case class BspActions(diagnostic: bsp4j.ScalaDiagnostic)
-        extends DiagnosticData
-
-    final case class PcActions(actions: Seq[l.CodeAction])
-        extends DiagnosticData
 
     def unapply(d: l.Diagnostic): Option[DiagnosticData] =
       d.getData() match {

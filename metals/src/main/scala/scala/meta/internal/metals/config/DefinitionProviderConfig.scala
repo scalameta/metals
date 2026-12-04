@@ -1,21 +1,12 @@
 package scala.meta.internal.metals.config
 
-sealed trait DefinitionProviderConfig {
+enum DefinitionProviderConfig {
+  case MBT, Protobuf, All
+
   def isMBT(javaSymbolLoader: JavaSymbolLoaderConfig): Boolean =
-    javaSymbolLoader.isTurbineClasspath
-  def isProtobuf: Boolean = false
-}
-
-object DefinitionProviderConfig {
-  case object MBT extends DefinitionProviderConfig {
-    override def isMBT(javaSymbolLoader: JavaSymbolLoaderConfig): Boolean = true
-  }
-  case object Protobuf extends DefinitionProviderConfig {
-    override def isProtobuf: Boolean = true
-  }
-
-  case object All extends DefinitionProviderConfig {
-    override def isMBT(javaSymbolLoader: JavaSymbolLoaderConfig): Boolean = true
-    override def isProtobuf: Boolean = true
-  }
+    this match {
+      case MBT | All => true
+      case Protobuf => javaSymbolLoader.isTurbineClasspath
+    }
+  def isProtobuf: Boolean = this == Protobuf || this == All
 }

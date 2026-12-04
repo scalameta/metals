@@ -1,5 +1,7 @@
 package scala.meta.internal.metals
 
+import scala.meta.internal.metals.Synthetics.ForeachResult.Continue
+import scala.meta.internal.metals.Synthetics.ForeachResult.Stop
 import scala.meta.internal.semanticdb.Synthetic
 
 /**
@@ -13,11 +15,11 @@ object Synthetics {
     }.isStop
   }
 
-  sealed abstract class ForeachResult {
+  enum ForeachResult {
+    case Continue, Stop
+
     def isStop: Boolean = this == Stop
   }
-  case object Continue extends ForeachResult
-  case object Stop extends ForeachResult
 
   def foreachSymbol(
       synthetic: Synthetic

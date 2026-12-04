@@ -122,7 +122,7 @@ final class ReferenceProvider(
         d.synthetics.foreach { synthetic =>
           Synthetics.foreachSymbol(synthetic) { sym =>
             bloom.put(sym)
-            Synthetics.Continue
+            Synthetics.ForeachResult.Continue
           }
         }
       }

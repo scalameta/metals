@@ -3,6 +3,7 @@ package scala.meta.internal.builds
 import scala.annotation.nowarn
 import scala.concurrent.Future
 
+import scala.meta.internal.bsp.BspConfigGenerationStatus
 import scala.meta.internal.bsp.BspConfigGenerationStatus.*
 import scala.meta.internal.metals.Cancelable
 import scala.meta.internal.metals.CancelableFuture

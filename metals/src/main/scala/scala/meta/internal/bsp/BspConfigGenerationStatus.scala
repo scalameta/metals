@@ -2,12 +2,8 @@ package scala.meta.internal.bsp
 
 import scala.meta.internal.process.ExitCodes
 
-object BspConfigGenerationStatus {
-  type ExitCode = Int
-  type Message = String
-  sealed trait BspConfigGenerationStatus
-  case object Generated extends BspConfigGenerationStatus
-  case object Cancelled extends BspConfigGenerationStatus
+enum BspConfigGenerationStatus {
+  case Generated, Cancelled
 
   /**
    * This is special cased as an Either to account for a build tool trying to
@@ -16,8 +12,17 @@ object BspConfigGenerationStatus {
    * and therefore we can just fail right away and return a Failed with the
    * message that it's too old.
    */
-  case class Failed(reason: Either[ExitCode, Message])
-      extends BspConfigGenerationStatus
+  case Failed(
+      reason: Either[
+        BspConfigGenerationStatus.ExitCode,
+        BspConfigGenerationStatus.Message,
+      ]
+  )
+}
+
+object BspConfigGenerationStatus {
+  type ExitCode = Int
+  type Message = String
 
   def fromExitCode(exit: Int): BspConfigGenerationStatus = exit match {
     case ExitCodes.Success => Generated

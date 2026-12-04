@@ -252,21 +252,21 @@ object TokenEditDistance {
           (mt: MatchingToken[A], i) => {
             val result = compare(mt.original.pos, pos.start)
             result match {
-              case BinarySearch.Smaller =>
+              case BinarySearch.ComparisonResult.Smaller =>
                 matchingTokens(i + 1) match {
                   case Some(next) =>
                     compare(next.original.pos, pos.start) match {
-                      case BinarySearch.Greater =>
+                      case BinarySearch.ComparisonResult.Greater =>
                         startFallback = true
                         // The original token is not available in the revised document
                         // so we use the nearest token instead.
-                        BinarySearch.Equal
+                        BinarySearch.ComparisonResult.Equal
                       case _ =>
                         result
                     }
                   case None =>
                     startFallback = true
-                    BinarySearch.Equal
+                    BinarySearch.ComparisonResult.Equal
                 }
               case _ =>
                 result
@@ -282,19 +282,19 @@ object TokenEditDistance {
             val offset = math.max(pos.start, pos.end - 1)
             val result = compare(mt.original.pos, offset)
             result match {
-              case BinarySearch.Greater =>
+              case BinarySearch.ComparisonResult.Greater =>
                 matchingTokens(i - 1) match {
                   case Some(next) =>
                     compare(next.original.pos, offset) match {
-                      case BinarySearch.Smaller =>
+                      case BinarySearch.ComparisonResult.Smaller =>
                         endFallback = true
-                        BinarySearch.Equal
+                        BinarySearch.ComparisonResult.Equal
                       case _ =>
                         result
                     }
                   case None =>
                     endFallback = true
-                    BinarySearch.Equal
+                    BinarySearch.ComparisonResult.Equal
                 }
               case _ =>
                 result
@@ -367,9 +367,9 @@ object TokenEditDistance {
         pos: Position,
         offset: Int,
     ): BinarySearch.ComparisonResult =
-      if (pos.contains(offset)) BinarySearch.Equal
-      else if (pos.end <= offset) BinarySearch.Smaller
-      else BinarySearch.Greater
+      if (pos.contains(offset)) BinarySearch.ComparisonResult.Equal
+      else if (pos.end <= offset) BinarySearch.ComparisonResult.Smaller
+      else BinarySearch.ComparisonResult.Greater
 
     private def computeAdjustmentWithinToken(
         original: l.Range,

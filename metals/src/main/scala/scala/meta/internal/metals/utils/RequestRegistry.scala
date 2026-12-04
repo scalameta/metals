@@ -50,14 +50,14 @@ class RequestRegistry(
           )
           .asScala
           .map {
-            case RequestTimeout.waitAction => FutureWithTimeout.Wait
-            case RequestTimeout.cancel => FutureWithTimeout.Cancel
+            case RequestTimeout.waitAction => FutureWithTimeout.OnTimeout.Wait
+            case RequestTimeout.cancel => FutureWithTimeout.OnTimeout.Cancel
             case RequestTimeout.waitAlways =>
               requestTimeOutNotification.foreach(_.dismiss(7, TimeUnit.DAYS))
-              FutureWithTimeout.Dismiss
-            case _ => FutureWithTimeout.Dismiss
+              FutureWithTimeout.OnTimeout.Dismiss
+            case _ => FutureWithTimeout.OnTimeout.Dismiss
           }
-      case _ => Future.successful(FutureWithTimeout.Cancel)
+      case _ => Future.successful(FutureWithTimeout.OnTimeout.Cancel)
     }
 
   def register[T](

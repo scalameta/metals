@@ -1,11 +1,8 @@
 package scala.meta.internal.metals.config
 
-sealed trait TestUserInterfaceKind
-object TestUserInterfaceKind {
-  object CodeLenses extends TestUserInterfaceKind {
-    override def toString: String = "code lenses"
-  }
-  object TestExplorer extends TestUserInterfaceKind {
-    override def toString: String = "test explorer"
-  }
+enum TestUserInterfaceKind(name: String) {
+  case CodeLenses extends TestUserInterfaceKind("code lenses")
+  case TestExplorer extends TestUserInterfaceKind("test explorer")
+
+  override def toString: String = name
 }

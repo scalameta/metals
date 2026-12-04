@@ -35,6 +35,8 @@ import scala.meta.internal.metals.debug.DebugProtocol.SetBreakpointRequest
 import scala.meta.internal.metals.debug.DebugProtocol.TerminateRequest
 import scala.meta.internal.metals.debug.DebugProtocol.TestResults
 import scala.meta.internal.metals.debug.DebugProxy.*
+import scala.meta.internal.metals.debug.DebugProxy.ExitStatus.Restarted
+import scala.meta.internal.metals.debug.DebugProxy.ExitStatus.Terminated
 import scala.meta.io.AbsolutePath
 
 import ch.epfl.scala.bsp4j.BuildTargetIdentifier
@@ -367,9 +369,9 @@ private[debug] final class DebugProxy(
 }
 
 private[debug] object DebugProxy {
-  sealed trait ExitStatus
-  case object Terminated extends ExitStatus
-  case object Restarted extends ExitStatus
+  enum ExitStatus {
+    case Terminated, Restarted
+  }
 
   /**
    * Wires up proxy teardown so that no debuggee output is lost when the session
