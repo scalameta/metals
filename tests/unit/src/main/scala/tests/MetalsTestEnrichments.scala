@@ -54,7 +54,7 @@ object MetalsTestEnrichments {
         () => UserConfiguration.default,
         BuildTargets.empty,
       ),
-    )(EmptyReportContext)
+    )(using EmptyReportContext)
   }
 
   def orderly(lst: Iterable[() => Future[Unit]])(implicit
@@ -106,7 +106,7 @@ object MetalsTestEnrichments {
               symbols += defn.toCached
             }
           }
-        }(m.internal.metals.EmptyReportContext)
+        }(using m.internal.metals.EmptyReportContext)
         wsp.didChange(source, symbols.toSeq, methodSymbols.toSeq)
       }
     }

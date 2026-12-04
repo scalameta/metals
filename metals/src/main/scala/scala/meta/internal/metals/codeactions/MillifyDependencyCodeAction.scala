@@ -25,7 +25,7 @@ class MillifyDependencyCodeAction(buffers: Buffers) extends CodeAction {
       if ((path.isScalaScript || path.isMill) && range.getStart == range.getEnd)
         buffers
           .get(path)
-          .flatMap(_.safeTokenize(Trees.defaultTokenizerDialect).toOption)
+          .flatMap(_.safeTokenize(using Trees.defaultTokenizerDialect).toOption)
       else None
 
     tokenized

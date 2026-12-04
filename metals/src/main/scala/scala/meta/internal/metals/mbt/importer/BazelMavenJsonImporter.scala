@@ -383,7 +383,7 @@ object BazelMavenJsonImporter {
         val chosen = wanted
           .flatMap(v => candidates.find(_.version == v))
           .orElse {
-            val fallback = candidates.maxBy(_.version)(versionOrdering)
+            val fallback = candidates.maxBy(_.version)(using versionOrdering)
             scribe.warn(
               s"""|bazel-mbt: ambiguous external dep '$label' (coordinate '$coord')
                   |matched ${candidates.size} module versions

@@ -1041,7 +1041,7 @@ object DebugProvider {
   )(implicit ec: ExecutionContext): Future[List[String]] =
     envFile
       .map { file =>
-        val path = AbsolutePath(file)(workspace)
+        val path = AbsolutePath(file)(using workspace)
         DotEnvFileParser
           .parse(path)
           .map(_.map { (key, value) => s"$key=$value" }.toList)

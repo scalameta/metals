@@ -452,7 +452,7 @@ trait MetalsMcpTools extends Cancelable {
         val testClass = arguments.getAs[String]("testClass")
         val optPath = arguments
           .getOptAs[String]("testFile")
-          .map(path => AbsolutePath(Path.of(path))(projectPath))
+          .map(path => AbsolutePath(Path.of(path))(using projectPath))
         val testName = arguments.getOptAs[String]("testName")
         val printOnlyErrorsAndSummary = arguments
           .getOptAs[Boolean]("verbose")
@@ -1438,7 +1438,7 @@ trait MetalsMcpTools extends Cancelable {
     def getPathOpt(key: String): Option[AbsolutePath] =
       getOptAs[String](key)
         .filter(_.nonEmpty)
-        .map(path => AbsolutePath(Path.of(path))(projectPath))
+        .map(path => AbsolutePath(Path.of(path))(using projectPath))
 
     def getFileInFocusOpt: Option[AbsolutePath] =
       getPathOpt("fileInFocus")

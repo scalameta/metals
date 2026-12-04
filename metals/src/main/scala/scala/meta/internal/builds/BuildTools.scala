@@ -237,7 +237,7 @@ final class BuildTools(
     List(
       SbtBuildTool(workspaceVersion = None, workspace, userConfig),
       MavenBuildTool(userConfig, workspace, shellRunner, ec),
-      GradleBuildTool(userConfig, workspace)(ec),
+      GradleBuildTool(userConfig, workspace)(using ec),
       MillBuildTool(userConfig, workspace),
       ScalaCliBuildTool(workspace, workspace, userConfig),
       BazelBuildTool(
@@ -276,7 +276,7 @@ final class BuildTools(
 
     sbtProject.foreach(buf += SbtBuildTool(_, userConfig))
     mavenProject.foreach(buf += MavenBuildTool(userConfig, _, shellRunner, ec))
-    gradleProject.foreach(buf += GradleBuildTool(userConfig, _)(ec))
+    gradleProject.foreach(buf += GradleBuildTool(userConfig, _)(using ec))
     millProject.foreach(buf += MillBuildTool(userConfig, _))
     scalaCliProject.foreach(buf += ScalaCliBuildTool(workspace, _, userConfig))
     bazelProject.foreach { root =>
@@ -409,7 +409,7 @@ object BuildTools {
         Time.system,
         EmptyWorkDoneProgress,
         () => UserConfiguration(),
-      )(ExecutionContext.global),
+      )(using ExecutionContext.global),
       ec = ExecutionContext.global,
       mbtWorkspaceSymbolProvider = None,
     )

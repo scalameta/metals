@@ -609,7 +609,9 @@ class ExtractRenameMember(
     for {
       text <- buffers.get(path)
       (part, _) = text.splitAt(member.pos.start)
-      tokenized <- part.safeTokenize(Trees.defaultTokenizerDialect).toOption
+      tokenized <- part
+        .safeTokenize(using Trees.defaultTokenizerDialect)
+        .toOption
       collectComments = tokenized.tokens.reverse.takeWhile {
         case _: Token.EOF => true
         case _: Token.Comment => true
