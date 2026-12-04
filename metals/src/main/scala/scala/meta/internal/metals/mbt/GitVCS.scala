@@ -149,6 +149,10 @@ object GitVCS {
     result.result()
   }
 
+  // Changes with the set of file types that `isRelevantPath` extracts, so
+  // that an extraction by an older version is made again.
+  private val SrcJarExtractionVersion = 2
+
   /**
    * Opens the given srcjar archives and lists source files inside them so the
    * resulting paths are real on-disk paths. Intended for `.srcjar` entries in
@@ -178,7 +182,7 @@ object GitVCS {
           .resolveZipPath(relPath)
         val jarMetaFile = extractDir.resolve(".jar.meta")
         val currentMeta =
-          s"${Files.getLastModifiedTime(srcJar.toNIO).toMillis}\n${srcJar.toNIO}"
+          s"$SrcJarExtractionVersion\n${Files.getLastModifiedTime(srcJar.toNIO).toMillis}\n${srcJar.toNIO}"
         val cachedMeta =
           if (jarMetaFile.exists)
             Some(FileIO.slurp(jarMetaFile, StandardCharsets.UTF_8))
