@@ -194,7 +194,7 @@ abstract class BaseStackFrameDapSuite(
       name: TestOptions,
       disabled: Boolean = false,
   )(source: String, expectedFrames: List[Variables => Unit])(using
-      loc: Location
+      Location
   ): Unit = {
     if (disabled) return
 

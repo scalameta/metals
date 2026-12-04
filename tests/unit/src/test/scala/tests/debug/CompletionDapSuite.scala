@@ -364,7 +364,7 @@ class CompletionDapSuite
       includeCompletionItem: CompletionItem => Boolean = _ => true,
   )(
       source: String
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       cleanWorkspace()
 

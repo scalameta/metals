@@ -386,7 +386,7 @@ class ZioTestFinderSuite extends FunSuite {
       code: String,
       suiteName: FullyQualifiedName,
       expectedTests: Set[(String, QuickRange)],
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       val (buffers, trees) = TreeUtils.getTrees(BuildInfo.scala213)
       val path = AbsolutePath(Paths.get("src/main/scala/Test.scala"))

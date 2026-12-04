@@ -58,7 +58,7 @@ abstract class BspServerConnectionFactory(
       workDoneProgress = workDoneProgress,
     ) {
   override protected def connect()(using
-      ec: ExecutionContextExecutorService
+      ExecutionContextExecutorService
   ): Future[SocketConnection] = {
 
     val args = details.getArgv.asScala.toList

@@ -33,7 +33,7 @@ sealed abstract class OrganizeImports(
   def dontShowErrorToUser: Boolean = false
 
   override def contribute(params: CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
     val uri = params.getTextDocument.getUri
     val file = uri.toAbsolutePath
@@ -93,7 +93,7 @@ class SourceOrganizeImports(
     scalafixProvider: ScalafixProvider,
     buildTargets: BuildTargets,
     diagnostics: Diagnostics,
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends OrganizeImports(
       scalafixProvider,
       buildTargets,
@@ -126,7 +126,7 @@ class OrganizeImportsQuickFix(
     scalafixProvider: ScalafixProvider,
     buildTargets: BuildTargets,
     diagnostics: Diagnostics,
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends OrganizeImports(
       scalafixProvider,
       buildTargets,

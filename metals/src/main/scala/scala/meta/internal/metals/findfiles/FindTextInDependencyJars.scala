@@ -26,7 +26,7 @@ class FindTextInDependencyJars(
     workspace: () => AbsolutePath,
     languageClient: MetalsLanguageClient,
     saveJarFileToDisk: Boolean,
-)(using ec: ExecutionContext) {
+)(using ExecutionContext) {
   import FindTextInDependencyJars.*
 
   def find(request: FindTextInDependencyJarsRequest): Future[List[Location]] = {

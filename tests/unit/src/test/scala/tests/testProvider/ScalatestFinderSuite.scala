@@ -453,7 +453,7 @@ class ScalatestFinderSuite extends FunSuite {
       expected: Set[(String, QuickRange)],
       style: ScalatestStyle,
       scalaVersion: String = BuildInfo.scala213,
-  )(using loc: Location): Unit =
+  )(using Location): Unit =
     test(name) {
       val filename = "TestFile.scala"
       val path = AbsolutePath(Paths.get(filename))

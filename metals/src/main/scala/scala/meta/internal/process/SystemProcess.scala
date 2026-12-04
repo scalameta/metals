@@ -40,7 +40,7 @@ object SystemProcess {
       propagateError: Boolean = false,
       discardInput: Boolean = true,
       threadNamePrefix: String = "",
-  )(using ec: ExecutionContext): SystemProcess = {
+  )(using ExecutionContext): SystemProcess = {
 
     try {
       val builder = new ProcessBuilder(cmd.asJava)
@@ -77,7 +77,7 @@ object SystemProcess {
       processErr: Option[String => Unit],
       discardInput: Boolean,
       threadNamePrefix: String,
-  )(using ec: ExecutionContext): SystemProcess = {
+  )(using ExecutionContext): SystemProcess = {
     def spawnReader(name: String)(body: => Unit): Thread = {
       val thread = new Thread {
         override def run(): Unit =

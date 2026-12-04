@@ -37,7 +37,7 @@ class ConvertToNamedLambdaParameters(
   override def resolveCodeAction(
       codeAction: l.CodeAction,
       token: CancelToken,
-  )(using ec: ExecutionContext): Option[Future[l.CodeAction]] = {
+  )(using ExecutionContext): Option[Future[l.CodeAction]] = {
     parseData[ConvertToNamedLambdaParametersData](codeAction) match {
       case Some(data) =>
         Some {
@@ -64,7 +64,7 @@ class ConvertToNamedLambdaParameters(
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(using ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()
     val maybeLambda =

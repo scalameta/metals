@@ -27,7 +27,7 @@ class BuildTargetClassesFinder(
       className: String,
       buildTarget: Option[String],
   )(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Try[List[(b.ScalaMainClass, b.BuildTarget)]]] = {
     val targetId =
       buildTarget.flatMap(buildTargets.findByDisplayNameOrUri(_).map(_.getId))
@@ -78,7 +78,7 @@ class BuildTargetClassesFinder(
       className: String,
       buildTarget: Option[String],
   )(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Try[List[(String, b.BuildTarget)]]] = {
     buildTargetClasses.resolveCandidateTestClass(className, buildTarget).map {
       _ =>

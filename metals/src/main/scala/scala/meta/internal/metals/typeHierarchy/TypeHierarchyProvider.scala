@@ -24,7 +24,7 @@ final class TypeHierarchyProvider(
     definitionProvider: DefinitionProvider,
     implementationProvider: ImplementationProvider,
     mbtReferenceProvider: Option[MbtReferenceProvider] = None,
-)(using ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   private val itemBuilder = new TypeHierarchyItemBuilder()
 

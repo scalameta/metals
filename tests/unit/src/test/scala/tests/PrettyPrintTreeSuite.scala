@@ -4,7 +4,7 @@ import munit.Location
 
 class PrettyPrintTreeSuite extends BaseSuite {
   def check(name: String, tree: PrettyPrintTree, expected: String)(using
-      loc: Location
+      Location
   ): Unit = {
     test(name) {
       assertNoDiff(tree.toString(), expected)

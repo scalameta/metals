@@ -45,7 +45,7 @@ class ExplainDiagnostic(
   )
 
   override def handleCommand(data: CommandData, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Unit] = {
     explain(data)
   }
@@ -53,7 +53,7 @@ class ExplainDiagnostic(
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(using ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
     val isExplainDiagnosticSupported = buildTargets
       .inverseSources(params.getTextDocument().getUri().toAbsolutePath)
       .flatMap(buildTargets.scalaTarget)
@@ -91,7 +91,7 @@ class ExplainDiagnostic(
   }
 
   private def explain(params: l.TextDocumentPositionParams)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Unit] = {
     val path = params.getTextDocument().getUri().toAbsolutePath
     for {

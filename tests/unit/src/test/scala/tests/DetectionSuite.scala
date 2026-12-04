@@ -11,7 +11,7 @@ class DetectionSuite extends BaseSuite {
       layout: String,
       testFunction: AbsolutePath => Boolean,
       isTrue: Boolean = true,
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     val workspace = FileLayout.fromString(layout)
     workspace.toFile.deleteOnExit()
     val isSbt = testFunction(workspace)
@@ -23,13 +23,13 @@ class DetectionSuite extends BaseSuite {
    * ------------ SBT ------------*
    */
   def checkNotSbt(name: String, layout: String)(using
-      loc: Location
+      Location
   ): Unit = {
     checkSbt(name, layout, isTrue = false)
   }
 
   def checkSbt(name: String, layout: String, isTrue: Boolean = true)(using
-      loc: Location
+      Location
   ): Unit = {
     test(s"sbt-$name") {
       check(
@@ -99,7 +99,7 @@ class DetectionSuite extends BaseSuite {
    * ------------ Gradle ------------*
    */
   def checkNotGradle(name: String, layout: String)(using
-      loc: Location
+      Location
   ): Unit = {
     checkGradle(name, layout, isTrue = false)
   }
@@ -107,7 +107,7 @@ class DetectionSuite extends BaseSuite {
       name: String,
       layout: String,
       isTrue: Boolean = true,
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(s"gradle-$name") {
       check(
         layout,
@@ -149,7 +149,7 @@ class DetectionSuite extends BaseSuite {
    * ------------ Maven ------------*
    */
   def checkNotMaven(name: String, layout: String)(using
-      loc: Location
+      Location
   ): Unit = {
     checkMaven(name, layout, isTrue = false)
   }
@@ -157,7 +157,7 @@ class DetectionSuite extends BaseSuite {
       name: String,
       layout: String,
       isTrue: Boolean = true,
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(s"maven-$name") {
       check(
         layout,
@@ -197,7 +197,7 @@ class DetectionSuite extends BaseSuite {
    * ------------ Mill ------------*
    */
   def checkNotMill(name: String, layout: String)(using
-      loc: Location
+      Location
   ): Unit = {
     checkMill(name, layout, isTrue = false)
   }
@@ -205,7 +205,7 @@ class DetectionSuite extends BaseSuite {
       name: String,
       layout: String,
       isTrue: Boolean = true,
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(s"mill-$name") {
       check(
         layout,
@@ -272,7 +272,7 @@ class DetectionSuite extends BaseSuite {
    * ------------ Multiple Build Files ------------*
    */
   def checkMulti(name: String, layout: String, isTrue: Boolean = true)(using
-      loc: Location
+      Location
   ): Unit = {
     test(s"sbt-$name") {
       check(

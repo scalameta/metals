@@ -25,7 +25,7 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
   ) extends CodeActionResolveData
 
   override def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(
-      using ec: ExecutionContext
+      using ExecutionContext
   ): Option[Future[l.CodeAction]] = {
     val result = for {
       data <- parseData[FilterMapCollectParams](codeAction)
@@ -79,7 +79,7 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
   }
 
   override def contribute(params: CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val uri = params.getTextDocument().getUri()
 

@@ -7,7 +7,7 @@ import munit.Location
 class JavadocSuite extends BaseSuite {
 
   def check(name: String, original: String, expected: String)(using
-      loc: Location
+      Location
   ): Unit = {
     test(name) {
       val obtained = MarkdownGenerator.toText(original).mkString

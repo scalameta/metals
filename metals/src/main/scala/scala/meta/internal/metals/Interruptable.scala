@@ -21,8 +21,8 @@ class Interruptable[+T] private (
   def flatMap[S](
       f: T => Interruptable[S]
   )(using
-      executor: ExecutionContext,
-      cancelPromise: CancelSwitch,
+      ExecutionContext,
+      CancelSwitch,
   ): Interruptable[S] = {
     val mutCancel =
       cancelable match {
@@ -40,16 +40,16 @@ class Interruptable[+T] private (
   def map[S](
       f: T => S
   )(using
-      executor: ExecutionContext,
-      cancelPromise: CancelSwitch,
+      ExecutionContext,
+      CancelSwitch,
   ): Interruptable[S] =
     new Interruptable(future.map(f(_)), cancelable)
 
   def recover[U >: T](
       pf: PartialFunction[Throwable, U]
   )(using
-      executor: ExecutionContext,
-      cancelPromise: CancelSwitch,
+      ExecutionContext,
+      CancelSwitch,
   ): Interruptable[U] = {
     val pf0: PartialFunction[Throwable, U] = { case MetalsCancelException =>
       throw MetalsCancelException

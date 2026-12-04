@@ -7,7 +7,7 @@ import munit.Location
 
 class SbtOptsSuite extends BaseSuite {
   def check(name: String, original: String, expected: String)(using
-      loc: Location
+      Location
   ): Unit = {
     test(name) {
       val root = FileLayout.fromString(original)

@@ -13,7 +13,7 @@ class DocumentLinkLspSuite extends BaseLspSuite("document-link") {
   private def linkWithTooltip(
       links: List[DocumentLink],
       tooltip: String,
-  )(using loc: Location): DocumentLink =
+  )(using Location): DocumentLink =
     links
       .find(_.getTooltip == tooltip)
       .getOrElse(

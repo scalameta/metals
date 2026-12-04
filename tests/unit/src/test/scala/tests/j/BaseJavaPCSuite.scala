@@ -24,7 +24,7 @@ abstract class BaseJavaPCSuite(name: String) extends BaseLspSuite(name) {
   }
   override def test(
       options: TestOptions
-  )(body: => Any)(using loc: Location): Unit = {
+  )(body: => Any)(using Location): Unit = {
     javaSymbolLoaderMode match {
       case None
           if !options.tags.contains(TurbineClasspath) &&

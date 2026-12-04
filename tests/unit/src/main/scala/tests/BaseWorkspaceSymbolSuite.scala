@@ -23,7 +23,7 @@ abstract class BaseWorkspaceSymbolSuite extends BaseSuite {
   def check(
       query: String,
       expected: String,
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(query) {
       val result = symbols.search(query, None)
       val obtained =

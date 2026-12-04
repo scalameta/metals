@@ -82,7 +82,7 @@ class PatternMatchRefactor(trees: Trees) extends CodeAction {
   }
 
   override def contribute(params: l.CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
 
     val path = params.getTextDocument().getUri().toAbsolutePath

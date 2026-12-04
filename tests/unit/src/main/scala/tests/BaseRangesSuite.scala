@@ -25,7 +25,7 @@ abstract class BaseRangesSuite(name: String) extends BaseLspSuite(name) {
       customMetalsJson: Option[String] = None,
       additionalEdits: () => Future[Unit] = () => Future.successful(()),
   )(using
-      loc: Location
+      Location
   ): Unit = {
     val files = FileLayout.mapFromString(input)
     val allReferenceLocations = FileLayout.queriesFromFiles(files)

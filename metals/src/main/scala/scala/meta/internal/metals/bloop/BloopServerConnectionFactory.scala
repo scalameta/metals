@@ -76,7 +76,7 @@ abstract class BloopServerConnectionFactory(
   ): BloopRifleConfig
 
   override protected def connect()(using
-      ec: ExecutionContextExecutorService
+      ExecutionContextExecutorService
   ): Future[SocketConnection] = {
     // User configuration is mutable, so we retrieve it just once to stay consistent
     val userConfigurationSnapshot = userConfiguration()
@@ -173,7 +173,7 @@ abstract class BloopServerConnectionFactory(
   /* Added after 1.3.4, we can probably remove this in a future version.
    */
   private def checkOldBloopRunning()(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Unit] = try {
     metalsJavaHome.flatMap { home =>
       ShellRunner

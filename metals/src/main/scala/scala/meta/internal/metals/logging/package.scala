@@ -23,10 +23,10 @@ package object logging {
 
   @inline
   def logErrorWhen(condition: Boolean, msg: LogFeature)(using
-      pkg: sourcecode.Pkg,
-      fileName: sourcecode.FileName,
-      name: sourcecode.Name,
-      line: sourcecode.Line,
-      mdc: MDC,
+      sourcecode.Pkg,
+      sourcecode.FileName,
+      sourcecode.Name,
+      sourcecode.Line,
+      MDC,
   ): Unit = scribeLogWhen(Level.Error, condition, msg)
 }

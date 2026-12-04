@@ -29,7 +29,7 @@ class ExtractValueCodeAction(
   override def kind: String = l.CodeActionKind.RefactorExtract
 
   override def contribute(params: CodeActionParams, token: CancelToken)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()

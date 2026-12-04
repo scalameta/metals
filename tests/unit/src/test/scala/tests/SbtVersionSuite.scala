@@ -9,7 +9,7 @@ class SbtVersionSuite extends BaseSuite {
   def check(
       layout: String,
       expected: String,
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(expected) {
       val root = FileLayout.fromString(layout)
       val obtained = SbtBuildTool(

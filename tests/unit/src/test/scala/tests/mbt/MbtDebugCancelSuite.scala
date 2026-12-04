@@ -136,7 +136,7 @@ class MbtDebugCancelSuite extends BaseSuite {
                 Future[Option[JvmEnvironmentItem]]
               ],
           )(using
-              executionContext: ExecutionContext
+              ExecutionContext
           ): Either[String, Future[DebugeeProject]] =
             Right(project.future)
         }

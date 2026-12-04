@@ -25,7 +25,7 @@ class RequestRegistry(
     requestTimeOutNotification: Option[DismissedNotifications#Notification] =
       None,
 )(using
-    ex: ExecutionContext
+    ExecutionContext
 ) {
   private val timeouts: Timeouts = new Timeouts()
   private val ongoingRequests =

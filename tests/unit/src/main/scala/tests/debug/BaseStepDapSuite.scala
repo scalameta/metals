@@ -174,7 +174,7 @@ abstract class BaseStepDapSuite(
       main: String,
       instrument: StepNavigator => StepNavigator,
       focusFile: String = "a/src/main/scala/Main.scala",
-  )(using loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name, withoutVirtualDocs) {
       cleanWorkspace()
       val debugLayout = DebugWorkspaceLayout(sources, workspace)

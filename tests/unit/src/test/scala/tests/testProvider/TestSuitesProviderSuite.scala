@@ -1274,7 +1274,7 @@ class TestSuitesProviderSuite extends BaseLspSuite("testSuitesFinderSuite") {
       uri: () => Option[String] = () => None,
       scalaVersion: String = BuildInfo.scalaVersion,
   )(using
-      loc: munit.Location
+      munit.Location
   ): Unit = {
     val layoutWithDependencies =
       s"""|/metals.json
@@ -1311,7 +1311,7 @@ class TestSuitesProviderSuite extends BaseLspSuite("testSuitesFinderSuite") {
       file: String,
       expected: () => List[BuildTargetUpdate],
   )(using
-      loc: munit.Location
+      munit.Location
   ): Unit = {
     val layoutWithDependencies =
       s"""|/metals.json

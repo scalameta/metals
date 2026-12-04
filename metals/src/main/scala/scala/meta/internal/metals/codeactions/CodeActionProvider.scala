@@ -89,7 +89,7 @@ final class CodeActionProvider(
   def codeActions(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(using ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
     val requestedKinds = Option(params.getContext.getOnly).map(_.asScala.toList)
     def isRequestedKind(action: CodeAction): Boolean =
       requestedKinds match {

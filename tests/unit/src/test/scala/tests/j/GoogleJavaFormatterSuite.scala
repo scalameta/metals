@@ -240,7 +240,7 @@ class GoogleJavaFormatterSuite extends BaseSuite {
       expected: String,
       style: GoogleJavaFormatStyle = GoogleJavaFormatStyle.Google,
   )(using
-      loc: Location
+      Location
   ): Unit = {
     test(name) {
       val start = query.indexOf("<<")

@@ -126,7 +126,7 @@ object MetalsEnrichments
   }
 
   extension [T](future: Future[Option[Future[T]]]) {
-    def getOrElse(default: => T)(using ec: ExecutionContext): Future[T] =
+    def getOrElse(default: => T)(using ExecutionContext): Future[T] =
       future.flatMap {
         case Some(value) => value
         case None => Future.successful(default)
@@ -279,7 +279,7 @@ object MetalsEnrichments
     def asJavaObject: CompletableFuture[Object] =
       future.asJava.asInstanceOf[CompletableFuture[Object]]
 
-    def liftToLspError(using ec: ExecutionContext): Future[A] =
+    def liftToLspError(using ExecutionContext): Future[A] =
       future.recoverWith { case NonFatal(e) =>
         scribe.error(e)
         val responseError = e match {
@@ -298,10 +298,10 @@ object MetalsEnrichments
         }
         Future.failed(new ResponseErrorException(responseError))
       }
-    def asJavaUnit(using ec: ExecutionContext): CompletableFuture[Unit] =
+    def asJavaUnit(using ExecutionContext): CompletableFuture[Unit] =
       future.ignoreValue.asJava
 
-    def ignoreValue(using ec: ExecutionContext): Future[Unit] =
+    def ignoreValue(using ExecutionContext): Future[Unit] =
       future.map(_ => ())
 
     def withObjectValue: Future[Object] =
@@ -309,7 +309,7 @@ object MetalsEnrichments
 
     def logErrorAndContinue(
         doingWhat: String
-    )(using ec: ExecutionContext): Future[Unit] = {
+    )(using ExecutionContext): Future[Unit] = {
       future.ignoreValue.recover { case e =>
         scribe.error(s"Unexpected error while $doingWhat", e)
       }
@@ -317,7 +317,7 @@ object MetalsEnrichments
 
     def logError(
         doingWhat: String
-    )(using ec: ExecutionContext): Future[A] = {
+    )(using ExecutionContext): Future[A] = {
       future.recover { case e =>
         scribe.error(s"Unexpected error while $doingWhat", e)
         throw e
@@ -325,13 +325,13 @@ object MetalsEnrichments
     }
 
     def withTimeout(length: Int, unit: TimeUnit, reason: Option[String])(using
-        ec: ExecutionContext
+        ExecutionContext
     ): Future[A] = withTimeout(FiniteDuration(length, unit), reason)
 
     def withTimeout(
         duration: FiniteDuration,
         reason: Option[String],
-    )(using ec: ExecutionContext): Future[A] = {
+    )(using ExecutionContext): Future[A] = {
       Future {
         try { Await.result(future, duration) }
         catch {
@@ -344,7 +344,7 @@ object MetalsEnrichments
 
     def onTimeout(length: Int, unit: TimeUnit, reason: Option[String])(
         action: => Unit
-    )(using ec: ExecutionContext): Future[A] = {
+    )(using ExecutionContext): Future[A] = {
       // schedule action to execute on timeout
       future.withTimeout(length, unit, reason).recoverWith {
         case e: TimeoutException =>
@@ -354,7 +354,7 @@ object MetalsEnrichments
     }
 
     def liftOption(using
-        ec: ExecutionContext
+        ExecutionContext
     ): Future[Option[A]] = future.map(Some(_))
   }
 
@@ -1327,24 +1327,24 @@ object MetalsEnrichments
   extension [A](state: Future[Option[A]]) {
     def flatMapOption[B](
         f: A => Future[Option[B]]
-    )(using ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.flatMap(_.fold(Future.successful(Option.empty[B]))(f))
 
     def mapOption[B](
         f: A => Future[B]
-    )(using ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.flatMap(
         _.fold(Future.successful(Option.empty[B]))(f(_).liftOption)
       )
 
     def mapOptionInside[B](
         f: A => B
-    )(using ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.map(_.map(f))
 
     def flatMapOptionInside[B](
         f: A => Option[B]
-    )(using ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.map(_.flatMap(f))
   }
 
@@ -1535,7 +1535,7 @@ object MetalsEnrichments
       batchSize: Int,
       isCancelled: IsCancelled,
   )(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[List[T]] = {
     toExec
       .grouped(batchSize)

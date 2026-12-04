@@ -44,7 +44,7 @@ final class ConfiguredLanguageClient(
     initial: MetalsLanguageClient,
     clientConfig: ClientConfiguration,
     service: Option[WorkspaceLspService],
-)(using ec: ExecutionContext)
+)(using ExecutionContext)
     extends DelegatingLanguageClient(initial) {
 
   private val requestMap: ConcurrentHashMap[String, Set[Promise[Unit]]] =

@@ -109,7 +109,7 @@ class PackageProvider(
   def willMovePath(
       oldPath: AbsolutePath,
       newPath: AbsolutePath,
-  )(using ec: ExecutionContext): Future[WorkspaceEdit] = {
+  )(using ExecutionContext): Future[WorkspaceEdit] = {
     val edit = AbsoluteDir.from(oldPath) match {
       case Some(oldDir) =>
         Some(willMoveDir(oldDir, AbsoluteDir(newPath)))
@@ -124,7 +124,7 @@ class PackageProvider(
   private def willMoveDir(
       oldDirPath: AbsoluteDir,
       newDirPath: AbsoluteDir,
-  )(using ec: ExecutionContext): Future[WorkspaceEdit] = {
+  )(using ExecutionContext): Future[WorkspaceEdit] = {
     val filesWithTrees = oldDirPath.listRecursive
       .filter(_.isScalaFilename)
       .flatMap(oldFilePath =>
@@ -176,7 +176,7 @@ class PackageProvider(
       oldPackageParts: List[String],
       newPackageParts: List[String],
       files: List[AbsoluteFile],
-  )(using ec: ExecutionContext): Future[WorkspaceEdit] = Future {
+  )(using ExecutionContext): Future[WorkspaceEdit] = Future {
     def isOneOfMovedFiles(uri: String) =
       files.exists(_.value.toURI.toString() == uri)
     val references =
@@ -196,7 +196,7 @@ class PackageProvider(
   }
 
   private def willMoveFile(oldPath: AbsoluteFile, newPath: AbsoluteFile)(using
-      ec: ExecutionContext
+      ExecutionContext
   ): Future[WorkspaceEdit] = Future {
     val edit =
       for {
