@@ -25,7 +25,7 @@ import tests.mcp.TestMcpClient
  */
 class StandaloneMcpSuite extends BaseLspSuite("standalone-metals-suite") {
 
-  implicit val ec: ExecutionContextExecutorService =
+  given ec: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
 
   private val scheduledExecutor =

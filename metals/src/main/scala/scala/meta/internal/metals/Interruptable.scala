@@ -11,7 +11,7 @@ class Interruptable[+T] private (
     val cancelable: Cancelable,
 ) {
 
-  def future(implicit
+  def future(using
       executor: ExecutionContext,
       cancelPromise: CancelSwitch,
   ): Future[T] = futureIn.map(
@@ -20,9 +20,9 @@ class Interruptable[+T] private (
 
   def flatMap[S](
       f: T => Interruptable[S]
-  )(implicit
-      executor: ExecutionContext,
-      cancelPromise: CancelSwitch,
+  )(using
+      ExecutionContext,
+      CancelSwitch,
   ): Interruptable[S] = {
     val mutCancel =
       cancelable match {
@@ -39,17 +39,17 @@ class Interruptable[+T] private (
 
   def map[S](
       f: T => S
-  )(implicit
-      executor: ExecutionContext,
-      cancelPromise: CancelSwitch,
+  )(using
+      ExecutionContext,
+      CancelSwitch,
   ): Interruptable[S] =
     new Interruptable(future.map(f(_)), cancelable)
 
   def recover[U >: T](
       pf: PartialFunction[Throwable, U]
-  )(implicit
-      executor: ExecutionContext,
-      cancelPromise: CancelSwitch,
+  )(using
+      ExecutionContext,
+      CancelSwitch,
   ): Interruptable[U] = {
     val pf0: PartialFunction[Throwable, U] = { case MetalsCancelException =>
       throw MetalsCancelException
@@ -57,7 +57,7 @@ class Interruptable[+T] private (
     new Interruptable(future.recover(pf0.orElse(pf)), cancelable)
   }
 
-  def toCancellable(implicit cancelPromise: CancelSwitch): CancelableFuture[T] =
+  def toCancellable(using cancelPromise: CancelSwitch): CancelableFuture[T] =
     CancelableFuture(
       futureIn,
       () => { cancelPromise.promise.trySuccess(()); cancelable.cancel() },
@@ -69,12 +69,12 @@ object Interruptable {
     new Interruptable(Future.successful(result), Cancelable.empty)
 
   object MetalsCancelException extends RuntimeException
-  implicit class XtensionFuture[+T](future: Future[T]) {
+  extension [T](future: Future[T]) {
     def withInterrupt: Interruptable[T] =
       new Interruptable(future, Cancelable.empty)
   }
 
-  implicit class XtensionCancelFuture[+T](future: CancelableFuture[T]) {
+  extension [T](future: CancelableFuture[T]) {
     def withInterrupt: Interruptable[T] =
       new Interruptable(future.future, future.cancelable)
   }

@@ -230,7 +230,7 @@ object TokenEditDistance {
       matching: Array[MatchingToken[A]],
       originalInput: Input.VirtualFile,
       revisedInput: Input.VirtualFile,
-  )(implicit ops: TokenOps[A])
+  )(using TokenOps[A])
       extends TokenEditDistance {
 
     private val logger: Logger = LoggerFactory.getLogger(this.getClass)
@@ -396,7 +396,7 @@ object TokenEditDistance {
     override def toString(): String = s"Diff(${matching.length} tokens)"
   }
 
-  implicit class XtensionPositionRangeLSP(val pos: Position) extends AnyVal {
+  extension (pos: Position) {
     def contains(offset: Int): Boolean =
       if (pos.start == pos.end) pos.end == offset
       else {
@@ -418,7 +418,7 @@ object TokenEditDistance {
       original: Array[A],
       revisedInput: Input.VirtualFile,
       revised: Array[A],
-  )(implicit ops: TokenOps[A]): Diff[A] = {
+  )(using ops: TokenOps[A]): Diff[A] = {
     val buffer = Array.newBuilder[MatchingToken[A]]
     buffer.sizeHint(math.max(original.length, revised.length))
     @tailrec

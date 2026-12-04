@@ -28,7 +28,7 @@ object Trace {
   }
 
   // jvm-directories can fail for less common OS versions: https://github.com/soc/directories-jvm/issues/17
-  def globalDirectory(implicit ec: ExecutionContext): Option[AbsolutePath] =
+  def globalDirectory(using ExecutionContext): Option[AbsolutePath] =
     Try {
       val projectDirectories =
         MetalsProjectDirectories.from(
@@ -62,7 +62,7 @@ object Trace {
   // normally be fine, but in others like nvim where "workspace" doesn't really
   // exist, we can only rely on the rootUri that is passed in, but we don't have
   // access to that yet when we use this.
-  def metalsLog(implicit ec: ExecutionContext): AbsolutePath =
+  def metalsLog(using ExecutionContext): AbsolutePath =
     globalDirectory.getOrElse(localDirectory).resolve("metals.log")
 
   def protocolTracePath(
@@ -81,7 +81,7 @@ object Trace {
   def setupTracePrinter(
       protocolName: String,
       workspace: AbsolutePath = PathIO.workingDirectory,
-  )(implicit ec: ExecutionContext): Option[PrintWriter] = {
+  )(using ExecutionContext): Option[PrintWriter] = {
     val metalsDir = workspace.resolve(".metals")
     val tracePaths = (metalsDir :: globalDirectory.toList).map(dir =>
       protocolTracePath(protocolName, dir)

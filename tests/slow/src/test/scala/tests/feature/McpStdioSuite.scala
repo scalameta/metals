@@ -11,7 +11,7 @@ import tests.FileLayout
 class McpStdioSuite extends BaseSuite with StdioMcpTestHelper {
   def suiteName: String = "mcp-stdio-suite"
 
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
 
   test("stdio-initialize-handshake") {

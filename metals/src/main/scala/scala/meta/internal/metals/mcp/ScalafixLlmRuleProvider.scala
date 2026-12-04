@@ -33,7 +33,7 @@ class ScalafixLlmRuleProvider(
     buildTargets: BuildTargets,
     scalaVersionSelector: ScalaVersionSelector,
     compilations: Compilations,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
   private val rulesDirectory = workspace.resolve(Directories.rules)
   private case class ScalafixRule(name: String, dep: Dependency)
   private def ruleLayout(

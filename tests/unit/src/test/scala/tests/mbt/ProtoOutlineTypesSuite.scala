@@ -32,7 +32,7 @@ import tests.BaseSuite
  */
 class ProtoOutlineTypesSuite extends BaseSuite {
 
-  private implicit val reportContext: ReportContext = EmptyReportContext
+  private given reportContext: ReportContext = EmptyReportContext
 
   checkDeclaredTypes(
     name = "a-nested-message-declares-types-under-its-outer",
@@ -135,7 +135,7 @@ class ProtoOutlineTypesSuite extends BaseSuite {
       name: String,
       source: String,
       expected: Set[String],
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     test(name) {
       val outlines = generateOutlines(source)
 

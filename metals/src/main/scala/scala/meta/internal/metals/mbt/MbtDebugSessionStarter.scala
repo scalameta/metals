@@ -41,7 +41,7 @@ class MbtDebugSessionStarter(
     testProvider: TestSuitesProvider,
     debuggeeGracePeriodSeconds: Long = 60L,
     debugServerStartTimeoutSeconds: Int = 60,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   def start(
       target: MbtTarget,

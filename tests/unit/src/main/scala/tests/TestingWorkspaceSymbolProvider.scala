@@ -40,6 +40,6 @@ object TestingWorkspaceSymbolProvider {
       bucketSize = bucketSize,
       mbtWorkspaceSymbolProvider = forTesting(),
       mtags = () => Mtags.testingSingleton,
-    )(EmptyReportContext)
+    )(using EmptyReportContext)
   }
 }

@@ -272,7 +272,7 @@ object McpMain {
     }
 
     val exec = Executors.newCachedThreadPool()
-    implicit val ec: ExecutionContextExecutorService =
+    given ec: ExecutionContextExecutorService =
       ExecutionContext.fromExecutorService(exec)
     val sh = Executors.newSingleThreadScheduledExecutor()
     if (config.transport == Transport.Stdio) {
@@ -292,7 +292,7 @@ object McpMain {
       sh,
       config.client,
       userConfig,
-    )(ec)
+    )(using ec)
 
     Runtime.getRuntime.addShutdownHook(new Thread(() => {
       scribe.info("Shutting down Metals MCP server...")

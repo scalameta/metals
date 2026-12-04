@@ -49,7 +49,7 @@ final class ProjectFileWatcher(
     buildTargets: BuildTargets,
     watchFilter: Path => Boolean,
     onFileWatchEvent: FileWatcherEvent => Unit,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends FileWatcher
     with Cancelable {
   import ProjectFileWatcher.*
@@ -141,7 +141,7 @@ object ProjectFileWatcher {
       pathsToWatch: PathsToWatch,
       callback: FileWatcherEvent => Unit,
       watchFilter: Path => Boolean,
-  )(implicit ec: ExecutionContext): () => Unit = {
+  )(using ExecutionContext): () => Unit = {
     val watchEventQueue: BlockingQueue[FileWatcherEvent] =
       new LinkedBlockingQueue[FileWatcherEvent]
 

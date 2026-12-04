@@ -55,7 +55,7 @@ case class ScalafixProvider(
     buildHasErrors: AbsolutePath => Boolean,
     diagnostics: Diagnostics,
     statusBar: StatusBar,
-)(implicit ec: ExecutionContext, rc: ReportContext)
+)(using ec: ExecutionContext, rc: ReportContext)
     extends SemanticdbFeatureProvider {
   import ScalafixProvider.*
   private val scalafixCache = TrieMap.empty[ScalaVersion, Scalafix]

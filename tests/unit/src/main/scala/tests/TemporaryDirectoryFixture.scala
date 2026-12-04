@@ -6,7 +6,7 @@ import java.nio.file.Path
 
 import scala.sys.process
 
-import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePathBuffers
+import scala.meta.internal.metals.MetalsEnrichments.deleteRecursively
 import scala.meta.io.AbsolutePath
 
 class TemporaryDirectoryFixture extends munit.Fixture[AbsolutePath]("tmp-dir") {

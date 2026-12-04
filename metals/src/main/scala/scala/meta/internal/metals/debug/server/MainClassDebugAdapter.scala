@@ -14,7 +14,7 @@ class MainClassDebugAdapter(
     mainClass: ScalaMainClass,
     project: DebugeeProject,
     userJavaHome: Option[String],
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends MetalsDebuggee(project, userJavaHome) {
   def name: String =
     s"${getClass.getSimpleName}(${project.name}, ${mainClass.getClassName()})"

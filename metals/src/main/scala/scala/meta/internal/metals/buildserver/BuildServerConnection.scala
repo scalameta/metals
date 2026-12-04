@@ -73,7 +73,7 @@ class BuildServerConnection private[metals] (
     workspace: AbsolutePath,
     supportsWrappedSources: Boolean,
     progress: WorkDoneProgress,
-)(implicit ec: ExecutionContextExecutorService)
+)(using ExecutionContextExecutorService)
     extends Cancelable {
 
   private def logInfoInProdDebugInTests(message: => String): Unit = {
@@ -613,9 +613,8 @@ class BuildServerConnection private[metals] (
           synchronized {
             reconnect().flatMap(conn => runWithCanceling(conn))
           }
-        case t
-            if implicitly[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
-          val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
+        case t if summon[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
+          val name = summon[ClassTag[T]].runtimeClass.getSimpleName
           val message = onFail
             .map { case (_, msg) => msg }
             .getOrElse(s"Failed to run request with params ${name}")
@@ -677,7 +676,7 @@ object BuildServerConnection {
 
     def setReconnect(
         reconnect: () => Future[Unit]
-    )(implicit ec: ExecutionContext): Unit =
+    )(using ExecutionContext): Unit =
       socketConnection.finishedPromise.future.foreach(_ => reconnect())
 
     /**

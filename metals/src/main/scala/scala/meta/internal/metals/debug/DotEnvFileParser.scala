@@ -39,7 +39,7 @@ object DotEnvFileParser {
 
   def parse(
       path: AbsolutePath
-  )(implicit ec: ExecutionContext): Future[Map[String, String]] =
+  )(using ExecutionContext): Future[Map[String, String]] =
     if (path.exists && path.isFile && path.toFile.canRead)
       Future(parse(FileIO.slurp(path, Charset.defaultCharset)))
     else

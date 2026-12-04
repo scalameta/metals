@@ -860,7 +860,7 @@ class NewFileLspSuite extends BaseLspSuite("new-file") {
       existingFiles: String = "",
       expectedException: List[Class[?]] = Nil,
       javaMinVersion: Option[String] = None,
-  )(implicit loc: Location): Unit = if (
+  )(using Location): Unit = if (
     Properties.isJavaAtLeast(javaMinVersion.getOrElse("1.8"))
   )
     check(testName)(
@@ -886,7 +886,7 @@ class NewFileLspSuite extends BaseLspSuite("new-file") {
       scalaVersion: Option[String] = None,
       expectedSnippet: Option[String] = None,
       scalacOptions: List[String] = Nil,
-  )(implicit loc: Location): Unit = check(testName)(
+  )(using Location): Unit = check(testName)(
     directory,
     fileType,
     fileName,
@@ -916,7 +916,7 @@ class NewFileLspSuite extends BaseLspSuite("new-file") {
       scalaVersion: Option[String],
       expectedSnippet: Option[String] = None,
       scalacOptions: List[String] = Nil,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     test(testName) {
       val localScalaVersion = scalaVersion.getOrElse(V.scala213)
       val directoryUri = directory.fold(null.asInstanceOf[String])(

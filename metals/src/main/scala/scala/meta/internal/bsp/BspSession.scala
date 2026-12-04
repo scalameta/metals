@@ -14,7 +14,7 @@ import scala.meta.internal.metals.buildserver.BuildServerConnection
 case class BspSession(
     main: BuildServerConnection,
     meta: List[BuildServerConnection],
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends Cancelable {
 
   val connections: List[BuildServerConnection] = main :: meta

@@ -20,7 +20,7 @@ import ch.epfl.scala.debugadapter.testing.TestSuiteSummary
 import tests.BaseSuite
 
 class RunMainSuite extends BaseSuite {
-  private implicit val ec: ExecutionContextExecutorService =
+  private given ec: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
 
   override def afterAll(): Unit = {

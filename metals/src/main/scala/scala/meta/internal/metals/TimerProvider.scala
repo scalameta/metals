@@ -9,15 +9,15 @@ import scala.meta.internal.infra.NoopMonitoringClient
 object TimerProvider {
   def empty: TimerProvider =
     new TimerProvider(time = Time.system, metrics = new NoopMonitoringClient())(
-      ExecutionContext.global
+      using ExecutionContext.global
     )
 }
 
 /**
  * Helper class to provider functionality around timers.
  */
-final class TimerProvider(time: Time, metrics: infra.MonitoringClient)(implicit
-    ec: ExecutionContext
+final class TimerProvider(time: Time, metrics: infra.MonitoringClient)(using
+    ExecutionContext
 ) {
 
   private def logDuration(message: => String): Unit = {

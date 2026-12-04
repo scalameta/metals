@@ -9,7 +9,7 @@ object ScalafmtDialect {
   case object Scala212Source3 extends ScalafmtDialect("scala212source3")
   case object Scala211 extends ScalafmtDialect("scala211")
 
-  implicit val ord: Ordering[ScalafmtDialect] = new Ordering[ScalafmtDialect] {
+  given ord: Ordering[ScalafmtDialect] = new Ordering[ScalafmtDialect] {
 
     override def compare(x: ScalafmtDialect, y: ScalafmtDialect): Int =
       prio(x) - prio(y)

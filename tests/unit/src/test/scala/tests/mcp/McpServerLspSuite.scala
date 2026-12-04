@@ -108,7 +108,7 @@ class McpServerLspSuite extends BaseLspSuite("mcp-server") with McpTestUtils {
       expectedRules: String,
       ruleName: String,
       reverseRule: Option[String => String] = None,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(testName) {
       cleanWorkspace()
       val initial =

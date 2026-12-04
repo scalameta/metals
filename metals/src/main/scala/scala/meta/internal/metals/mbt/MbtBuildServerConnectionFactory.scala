@@ -51,7 +51,7 @@ abstract class MbtBuildServerConnectionFactory(
 
   protected def mbtBuild(): MbtBuild
 
-  override protected def connect()(implicit
+  override protected def connect()(using
       ec: ExecutionContextExecutorService
   ): Future[SocketConnection] = Future.successful {
     val clientInput = new PipedInputStream()

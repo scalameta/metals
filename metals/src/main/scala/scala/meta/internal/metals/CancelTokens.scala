@@ -23,12 +23,12 @@ object CancelTokens {
   def empty: CancelToken = EmptyCancelToken
   def apply[T](
       fn: CancelToken => T
-  )(implicit ec: ExecutionContextExecutorService): CompletableFuture[T] = {
+  )(using ExecutionContextExecutorService): CompletableFuture[T] = {
     future[T](token => Future(fn(token)))
   }
   def future[T](
       fn: CancelToken => Future[T]
-  )(implicit ec: ExecutionContextExecutorService): CompletableFuture[T] = {
+  )(using ExecutionContextExecutorService): CompletableFuture[T] = {
     val token = Promise[Unit]()
     val result = new CompletableFuture[T]() {
       override def cancel(mayInterruptIfRunning: Boolean): Boolean = {

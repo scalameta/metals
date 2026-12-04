@@ -43,7 +43,7 @@ final class WorkspaceSymbolProvider(
       ClasspathSearch.Indexer.default,
     mbtWorkspaceSymbolProvider: MbtWorkspaceSymbolProvider,
     mtags: () => Mtags,
-)(implicit rc: ReportContext) {
+)(using ReportContext) {
   val MaxWorkspaceMatchesForShortQuery = 100
   val inWorkspace: TrieMap[Path, WorkspaceSymbolsIndex] =
     TrieMap.empty[Path, WorkspaceSymbolsIndex]

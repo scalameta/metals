@@ -25,7 +25,7 @@ final class CodeActionProvider(
     diagnostics: Diagnostics,
     languageClient: MetalsLanguageClient,
     clientConfig: ClientConfiguration,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   private val allActions: List[CodeAction] = List(
     new ImplementAbstractMembers(compilers),
@@ -89,7 +89,7 @@ final class CodeActionProvider(
   def codeActions(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
     val requestedKinds = Option(params.getContext.getOnly).map(_.asScala.toList)
     def isRequestedKind(action: CodeAction): Boolean =
       requestedKinds match {

@@ -15,14 +15,14 @@ trait BaseDigestSuite extends BaseSuite {
       name: String,
       layout: String,
       altLayout: String,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     check(name, layout, altLayout, isEqual = true)
 
   def checkDiff(
       name: String,
       layout: String,
       altLayout: String,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     check(name, layout, altLayout, isEqual = false)
 
   private def check(
@@ -30,7 +30,7 @@ trait BaseDigestSuite extends BaseSuite {
       layout: String,
       altLayout: String,
       isEqual: Boolean,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       val root = FileLayout.fromString(layout)
       val altRoot = FileLayout.fromString(altLayout)
