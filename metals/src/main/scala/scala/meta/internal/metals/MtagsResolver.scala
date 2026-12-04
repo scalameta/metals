@@ -17,7 +17,7 @@ trait MtagsResolver {
    * Try and resolve mtags module for a given version of Scala.
    * @return information to use and load the presentation compiler implementation
    */
-  def resolve(scalaVersion: String)(implicit
+  def resolve(scalaVersion: String)(using
       ec: ExecutionContext
   ): Option[MtagsBinaries]
 
@@ -26,7 +26,7 @@ trait MtagsResolver {
    *
    * @param version Scala version to check
    */
-  def isSupportedScalaVersion(version: String)(implicit
+  def isSupportedScalaVersion(version: String)(using
       ec: ExecutionContext
   ): Boolean =
     resolve(version).isDefined
@@ -123,7 +123,7 @@ object MtagsResolver {
 
     def resolve(
         scalaVersion: String
-    )(implicit ec: ExecutionContext): Option[MtagsBinaries] = {
+    )(using ec: ExecutionContext): Option[MtagsBinaries] = {
       if (hasStablePresentationCompiler(scalaVersion))
         resolve(
           scalaVersion.stripSuffix("-nonbootstrapped"),
@@ -151,7 +151,7 @@ object MtagsResolver {
         scalaVersion: String,
         original: Option[String],
         resolveType: ResolveType.Value,
-    )(implicit ec: ExecutionContext): Option[MtagsBinaries] = {
+    )(using ec: ExecutionContext): Option[MtagsBinaries] = {
 
       def fetch(fetchResolveType: ResolveType.Value, tries: Int = 5): State =
         try {

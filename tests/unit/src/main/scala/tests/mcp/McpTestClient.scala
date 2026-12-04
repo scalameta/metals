@@ -17,7 +17,7 @@ import io.modelcontextprotocol.spec.McpSchema.InitializeResult
 import io.modelcontextprotocol.spec.McpSchema.TextContent
 import tools.jackson.databind.json.JsonMapper
 
-class TestMcpClient(url: String, val port: Int)(implicit ec: ExecutionContext)
+class TestMcpClient(url: String, val port: Int)(using ec: ExecutionContext)
     extends TestMcpBaseClient {
   private val jsonMapper = new JacksonMcpJsonMapper(
     JsonMapper.builder().build()

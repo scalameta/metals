@@ -65,7 +65,7 @@ class HeaderCompilerSuite extends munit.FunSuite {
     store.diagnostics.toList
   }
 
-  def checkNoErrors(name: munit.TestOptions, layout: String)(implicit
+  def checkNoErrors(name: munit.TestOptions, layout: String)(using
       loc: munit.Location
   ): Unit = {
     test(name) {
@@ -80,7 +80,7 @@ class HeaderCompilerSuite extends munit.FunSuite {
       name: munit.TestOptions,
       layout: String,
       expectedDiagnostics: String,
-  )(implicit loc: munit.Location): Unit = {
+  )(using loc: munit.Location): Unit = {
     test(name) {
       val obtainedDiagnostics =
         compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler"))

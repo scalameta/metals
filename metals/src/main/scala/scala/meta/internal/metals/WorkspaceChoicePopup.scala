@@ -16,7 +16,7 @@ class WorkspaceChoicePopup(
 ) {
   def interactiveChooseFolder(
       actionName: String
-  )(implicit ec: ExecutionContext): Future[Option[ProjectMetalsLspService]] = {
+  )(using ec: ExecutionContext): Future[Option[ProjectMetalsLspService]] = {
 
     val currentFolders = folders()
     if (currentFolders.length == 1) Future.successful(currentFolders.headOption)

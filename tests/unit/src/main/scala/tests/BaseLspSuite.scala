@@ -201,7 +201,7 @@ abstract class BaseLspSuite(
 
   def assertConnectedToBuildServer(
       expectedName: String
-  )(implicit loc: Location): Unit = {
+  )(using loc: Location): Unit = {
     val obtained =
       server.server.bspSession.get.mainConnection.name
     assertNoDiff(obtained, expectedName)
@@ -213,7 +213,7 @@ abstract class BaseLspSuite(
       maxRetry: Int = 0,
   )(
       fn: => Future[Unit]
-  )(implicit loc: Location): Unit = {
+  )(using loc: Location): Unit = {
     testLSP(testOpts, withoutVirtualDocs, maxRetry)(fn)
   }
 
@@ -229,7 +229,7 @@ abstract class BaseLspSuite(
       maxRetry: Int = 0,
   )(
       fn: => Future[Unit]
-  )(implicit loc: Location): Unit = {
+  )(using loc: Location): Unit = {
     def functionRetry(retry: Int): Future[Unit] = {
       fn.recoverWith {
         case _ if retry > 0 =>
@@ -283,7 +283,7 @@ abstract class BaseLspSuite(
       mtagsResolver = mtagsResolver,
       clientName = clientName,
       onStartCompilation = onStartCompilation,
-    )(
+    )(using
       ex
     )
   }
@@ -319,7 +319,7 @@ abstract class BaseLspSuite(
     path
   }
 
-  def assertNoDiagnostics()(implicit
+  def assertNoDiagnostics()(using
       loc: Location
   ): Unit = {
     assertNoDiff(client.workspaceDiagnostics, "")

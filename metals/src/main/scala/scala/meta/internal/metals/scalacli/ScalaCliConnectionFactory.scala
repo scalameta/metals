@@ -40,7 +40,7 @@ abstract class ScalaCliConnectionFactory(
       workDoneProgress = workDoneProgress,
     ) {
 
-  override protected def connect()(implicit
+  override protected def connect()(using
       ec: ExecutionContextExecutorService
   ): Future[SocketConnection] = Future {
     scribe.info(s"Running $launchCommand")

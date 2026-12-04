@@ -230,7 +230,7 @@ object TokenEditDistance {
       matching: Array[MatchingToken[A]],
       originalInput: Input.VirtualFile,
       revisedInput: Input.VirtualFile,
-  )(implicit ops: TokenOps[A])
+  )(using ops: TokenOps[A])
       extends TokenEditDistance {
 
     private val logger: Logger = LoggerFactory.getLogger(this.getClass)
@@ -418,7 +418,7 @@ object TokenEditDistance {
       original: Array[A],
       revisedInput: Input.VirtualFile,
       revised: Array[A],
-  )(implicit ops: TokenOps[A]): Diff[A] = {
+  )(using ops: TokenOps[A]): Diff[A] = {
     val buffer = Array.newBuilder[MatchingToken[A]]
     buffer.sizeHint(math.max(original.length, revised.length))
     @tailrec

@@ -475,7 +475,7 @@ final class JavaFoldingRangeSuite extends BaseSuite {
     )
   }
 
-  private def check(expected: String, spanThreshold: Int = 0)(implicit
+  private def check(expected: String, spanThreshold: Int = 0)(using
       location: munit.Location
   ): Unit = {
     val text = expected

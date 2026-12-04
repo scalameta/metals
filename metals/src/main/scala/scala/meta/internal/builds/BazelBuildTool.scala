@@ -49,7 +49,7 @@ case class BazelBuildTool(
       languageClient,
       tables,
       mbtWorkspaceSymbolProvider,
-    )(ec)
+    )(using ec)
     with BuildTool
     with BuildServerProvider
     with VersionRecommendation
@@ -307,7 +307,7 @@ case class BazelBuildTool(
             val env =
               BazelQuery.Env(projectRoot, shellRunner, userConfig().javaHome)
             BazelQuery(queryStr, BazelQuery.OutputMode.Label)
-              .run(env, target.javaHome)(ec)
+              .run(env, target.javaHome)(using ec)
               .recover { case e =>
                 scribe.warn(
                   s"bazel-mbt: failed to resolve test targets for ${target.name}, falling back to ${multiple.head}: ${e.getMessage}"

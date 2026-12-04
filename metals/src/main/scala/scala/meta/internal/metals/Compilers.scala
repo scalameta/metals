@@ -126,7 +126,7 @@ class Compilers(
     featureFlags: FeatureFlagProvider,
     mbtBuild: () => MbtBuild,
     mbtWorkspaceSymbolProvider: MbtWorkspaceSymbolProvider,
-)(implicit ec: ExecutionContextExecutorService, rc: ReportContext)
+)(using ec: ExecutionContextExecutorService, rc: ReportContext)
     extends Cancelable {
 
   val compilerConfiguration = new CompilerConfiguration(

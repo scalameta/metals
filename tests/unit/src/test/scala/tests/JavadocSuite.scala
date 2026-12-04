@@ -6,7 +6,7 @@ import munit.Location
 
 class JavadocSuite extends BaseSuite {
 
-  def check(name: String, original: String, expected: String)(implicit
+  def check(name: String, original: String, expected: String)(using
       loc: Location
   ): Unit = {
     test(name) {

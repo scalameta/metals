@@ -87,7 +87,7 @@ abstract class BaseManualSuite extends munit.FunSuite {
           mtagsResolver = new TestMtagsResolver(checkCoursier = true),
           clientName = clientName,
           onStartCompilation = () => (),
-        )(ex)
+        )(using ex)
         for {
           _ <- server.initialize()
           _ <- server.initialized()

@@ -239,7 +239,7 @@ class GoogleJavaFormatterSuite extends BaseSuite {
       query: String,
       expected: String,
       style: GoogleJavaFormatStyle = GoogleJavaFormatStyle.Google,
-  )(implicit
+  )(using
       loc: Location
   ): Unit = {
     test(name) {

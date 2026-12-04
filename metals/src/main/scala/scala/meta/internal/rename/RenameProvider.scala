@@ -67,7 +67,7 @@ final class RenameProvider(
     compilers: Compilers,
     clientConfig: ClientConfiguration,
     trees: Trees,
-)(implicit executionContext: ExecutionContext, reportContext: ReportContext) {
+)(using executionContext: ExecutionContext, reportContext: ReportContext) {
 
   private val awaitingSave = new ConcurrentLinkedQueue[() => Future[Unit]]
 

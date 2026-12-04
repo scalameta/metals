@@ -24,7 +24,7 @@ class ClasspathDefinitionIndexSuite extends munit.FunSuite {
       symbol: String,
       expected: String,
       libs: () => Library = () => defaultLibs,
-  )(implicit loc: munit.Location): Unit = {
+  )(using loc: munit.Location): Unit = {
     test(name) {
       val index =
         new ClasspathDefinitionIndex(

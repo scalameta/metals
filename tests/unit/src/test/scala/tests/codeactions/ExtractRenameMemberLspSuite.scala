@@ -414,7 +414,7 @@ class ExtractRenameMemberLspSuite
       newFile: (String, String),
       selectedActionIndex: Int = 0,
       fileName: String = "A.scala",
-  )(implicit loc: Location): Unit = {
+  )(using loc: Location): Unit = {
     check(
       name,
       input,
@@ -440,7 +440,7 @@ class ExtractRenameMemberLspSuite
       expectedActions: String,
       newFileName: String,
       selectedActionIndex: Int = 0,
-  )(implicit loc: Location): Unit = {
+  )(using loc: Location): Unit = {
     val renamedPath = testedFilePath(newFileName)
     check(
       name,
@@ -466,7 +466,7 @@ class ExtractRenameMemberLspSuite
       codeActionExpected: Boolean = true,
       scalaVersion: String = V.scala213,
       fileName: String = "A.scala",
-  )(implicit loc: munit.Location): Unit =
+  )(using loc: munit.Location): Unit =
     test(name) {
       val (buffers, trees) = TreeUtils.getTrees(scalaVersion)
       val filename = fileName

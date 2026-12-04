@@ -5,7 +5,7 @@ import scala.meta.internal.metals.Fuzzy
 import munit.Location
 
 class FilenameLength extends BaseSuite {
-  def check(filename: String, expected: String)(implicit
+  def check(filename: String, expected: String)(using
       loc: Location
   ): Unit = {
     test(expected) {

@@ -24,7 +24,7 @@ abstract class BaseRangesSuite(name: String) extends BaseLspSuite(name) {
       scalacOptions: List[String] = Nil,
       customMetalsJson: Option[String] = None,
       additionalEdits: () => Future[Unit] = () => Future.successful(()),
-  )(implicit
+  )(using
       loc: Location
   ): Unit = {
     val files = FileLayout.mapFromString(input)

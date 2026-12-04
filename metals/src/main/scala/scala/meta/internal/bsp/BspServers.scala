@@ -52,7 +52,7 @@ final class BspServers(
     scalaVersionSelector: ScalaVersionSelector,
     hasMbtImporters: () => Boolean = () => false,
     mbtDebugStarter: () => Option[MbtDebugSessionStarter] = () => None,
-)(implicit ec: ExecutionContextExecutorService) {
+)(using ec: ExecutionContextExecutorService) {
   private def customProjectRoot =
     userConfig().getCustomProjectRoot(mainWorkspace)
 
@@ -168,7 +168,7 @@ final class BspServers(
 }
 
 object BspServers {
-  def globalInstallDirectories(implicit
+  def globalInstallDirectories(using
       ec: ExecutionContext
   ): List[AbsolutePath] = {
     val dirs = MetalsProjectDirectories.fromPath("bsp", silent = false)

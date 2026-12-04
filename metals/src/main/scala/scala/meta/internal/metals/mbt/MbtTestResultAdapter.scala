@@ -38,7 +38,7 @@ class MbtTestResultAdapter(
     testProvider: TestSuitesProvider,
     targetId: BuildTargetIdentifier,
     consumeReport: () => MbtTestReport,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends Debuggee {
 
   override def name: String = inner.name

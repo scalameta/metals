@@ -86,7 +86,7 @@ class BatchedFunctionSuite extends BaseSuite {
         },
         "stuck example",
         default = Some("default"),
-      )(ec2)
+      )(using ec2)
     val cancelled = stuckExample("loop")
     assertEquals(i, 1)
     assert(cancelled.value.isEmpty)

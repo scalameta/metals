@@ -37,7 +37,7 @@ class McpQueryEngine(
     mtags: () => Mtags,
     workspace: AbsolutePath,
     maxSearchResults: Int,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
   private val mcpDefinitionProvider =
     new McpSymbolProvider(scalaVersionSelector, mcpSearch, mtags)
 

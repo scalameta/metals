@@ -54,10 +54,10 @@ object MetalsTestEnrichments {
         () => UserConfiguration.default,
         BuildTargets.empty,
       ),
-    )(EmptyReportContext)
+    )(using EmptyReportContext)
   }
 
-  def orderly(lst: Iterable[() => Future[Unit]])(implicit
+  def orderly(lst: Iterable[() => Future[Unit]])(using
       ec: ExecutionContext
   ): Future[Unit] =
     lst.foldLeft(Future.unit) { case (acc, next) =>

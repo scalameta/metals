@@ -137,7 +137,7 @@ class InlayHintsHoverSuite extends BaseLspSuite("implicits") {
       fileContent: String,
       hoverMessage: String,
       dependencies: List[String] = Nil,
-  )(implicit
+  )(using
       loc: Location
   ): Unit = {
     val config =

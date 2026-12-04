@@ -135,7 +135,7 @@ class ProtoOutlineTypesSuite extends BaseSuite {
       name: String,
       source: String,
       expected: Set[String],
-  )(implicit loc: Location): Unit =
+  )(using loc: Location): Unit =
     test(name) {
       val outlines = generateOutlines(source)
 

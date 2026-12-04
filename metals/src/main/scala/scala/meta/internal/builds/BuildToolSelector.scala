@@ -22,7 +22,7 @@ final class BuildToolSelector(
     tables: Tables,
     preferredBuildServer: Future[Option[String]],
     userConfig: () => UserConfiguration,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
   def checkForChosenBuildTool(
       buildTools: List[BuildTool]
   ): Future[Option[BuildTool]] =

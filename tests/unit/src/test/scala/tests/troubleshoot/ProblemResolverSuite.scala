@@ -215,7 +215,7 @@ class ProblemResolverSuite extends FunSuite {
       classpath: List[String] = Nil,
       isTestExplorerProvider: Boolean = true,
       assume: () => Unit = () => (),
-  )(implicit loc: Location): Unit = {
+  )(using loc: Location): Unit = {
     test(name) {
       assume()
       val workspace = Files.createTempDirectory("metals")

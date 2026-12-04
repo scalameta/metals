@@ -27,7 +27,7 @@ class TestMcpStdioClient(
     workspacePath: Path,
     classpath: String,
     mainClass: String = "scala.meta.metals.McpMain",
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends TestMcpBaseClient {
 
   private val jsonMapper = new JacksonMcpJsonMapper(
@@ -224,7 +224,7 @@ object TestMcpStdioClient {
   /** Creates a client using the current classpath (for tests running in sbt). */
   def apply(
       workspacePath: Path
-  )(implicit ec: ExecutionContext): TestMcpStdioClient = {
+  )(using ec: ExecutionContext): TestMcpStdioClient = {
     val classpath = System.getProperty("java.class.path")
     new TestMcpStdioClient(workspacePath, classpath)
   }
@@ -232,7 +232,7 @@ object TestMcpStdioClient {
   def withClasspath(
       workspacePath: Path,
       classpath: String,
-  )(implicit ec: ExecutionContext): TestMcpStdioClient = {
+  )(using ec: ExecutionContext): TestMcpStdioClient = {
     new TestMcpStdioClient(workspacePath, classpath)
   }
 }

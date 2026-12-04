@@ -36,7 +36,7 @@ class Supermethods(
     mbt: MbtWorkspaceSymbolProvider,
     userConfig: () => UserConfiguration,
     compilers: Compilers,
-)(implicit
+)(using
     ec: ExecutionContext,
     reports: ReportContext,
 ) {

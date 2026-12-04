@@ -292,7 +292,7 @@ object McpMain {
       sh,
       config.client,
       userConfig,
-    )(ec)
+    )(using ec)
 
     Runtime.getRuntime.addShutdownHook(new Thread(() => {
       scribe.info("Shutting down Metals MCP server...")

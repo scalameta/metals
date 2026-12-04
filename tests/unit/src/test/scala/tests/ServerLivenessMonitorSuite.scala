@@ -32,7 +32,7 @@ class ServerLivenessMonitorSuite extends BaseSuite {
       AbsolutePath(Paths.get(".")),
       Icons.default,
       _ => (),
-    )(LoggerReportContext)
+    )(using LoggerReportContext)
     val livenessMonitor = new ServerLivenessMonitor(
       server,
       () => server.sendRequest(true),

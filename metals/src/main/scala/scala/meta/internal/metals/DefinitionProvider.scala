@@ -67,7 +67,7 @@ final class DefinitionProvider(
     sourceMapper: SourceMapper,
     userConfig: () => UserConfiguration,
     mbt: MbtWorkspaceSymbolProvider,
-)(implicit ec: ExecutionContext, rc: ReportContext) {
+)(using ec: ExecutionContext, rc: ReportContext) {
 
   private val fallback = new FallbackDefinitionProvider(trees, index)
   private val protobufDefinitions = new DefinitionProviderProtobufSupport(

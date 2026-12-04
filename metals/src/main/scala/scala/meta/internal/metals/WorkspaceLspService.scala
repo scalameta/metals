@@ -417,7 +417,7 @@ class WorkspaceLspService(
     // "metalsDecode" prefix is used for showing special files and is not an actual file system
     val strippedUri = uri.stripPrefix("metalsDecode:")
     for {
-      path <- strippedUri.toAbsolutePathSafe()
+      path <- strippedUri.toAbsolutePathSafe
       service <-
         if (strippedUri.startsWith("jar:")) {
           folderServices

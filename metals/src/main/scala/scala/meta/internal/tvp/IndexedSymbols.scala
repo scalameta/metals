@@ -29,7 +29,7 @@ class IndexedSymbols(
     buffers: Buffers,
     buildTargets: BuildTargets,
     mtags: () => Mtags,
-)(implicit rc: ReportContext) {
+)(using rc: ReportContext) {
   // Used for workspace, is eager
   private val workspaceCache = TrieMap.empty[
     AbsolutePath,

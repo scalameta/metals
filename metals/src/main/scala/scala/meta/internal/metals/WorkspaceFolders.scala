@@ -14,7 +14,7 @@ class WorkspaceFolders(
     redirectSystemOut: Boolean,
     initialServerConfig: MetalsServerConfig,
     userConfigSync: UserConfigurationSync,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   private val allFolders: AtomicReference[List[Folder]] =
     new AtomicReference(initialFolders)

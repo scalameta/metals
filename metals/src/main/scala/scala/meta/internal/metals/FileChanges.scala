@@ -15,7 +15,7 @@ class FileChanges(
     buildTargets: BuildTargets,
     workspace: () => AbsolutePath,
     userConfig: () => UserConfiguration,
-)(implicit
+)(using
     ec: ExecutionContext
 ) {
   private val previousSignatures = TrieMap[AbsolutePath, String]()

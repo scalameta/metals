@@ -11,7 +11,7 @@ class Interruptable[+T] private (
     val cancelable: Cancelable,
 ) {
 
-  def future(implicit
+  def future(using
       executor: ExecutionContext,
       cancelPromise: CancelSwitch,
   ): Future[T] = futureIn.map(
@@ -20,7 +20,7 @@ class Interruptable[+T] private (
 
   def flatMap[S](
       f: T => Interruptable[S]
-  )(implicit
+  )(using
       executor: ExecutionContext,
       cancelPromise: CancelSwitch,
   ): Interruptable[S] = {
@@ -39,7 +39,7 @@ class Interruptable[+T] private (
 
   def map[S](
       f: T => S
-  )(implicit
+  )(using
       executor: ExecutionContext,
       cancelPromise: CancelSwitch,
   ): Interruptable[S] =
@@ -47,7 +47,7 @@ class Interruptable[+T] private (
 
   def recover[U >: T](
       pf: PartialFunction[Throwable, U]
-  )(implicit
+  )(using
       executor: ExecutionContext,
       cancelPromise: CancelSwitch,
   ): Interruptable[U] = {
@@ -57,7 +57,7 @@ class Interruptable[+T] private (
     new Interruptable(future.recover(pf0.orElse(pf)), cancelable)
   }
 
-  def toCancellable(implicit cancelPromise: CancelSwitch): CancelableFuture[T] =
+  def toCancellable(using cancelPromise: CancelSwitch): CancelableFuture[T] =
     CancelableFuture(
       futureIn,
       () => { cancelPromise.promise.trySuccess(()); cancelable.cancel() },
