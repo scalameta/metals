@@ -75,9 +75,9 @@ class JavacSourcepathFileManager(
         val result =
           packageListing.listPackage(pkgSymbol).asScala.map {
             case j: JavaFileObject => j: JavaFileObject
-            case els =>
+            case null =>
               throw new IllegalArgumentException(
-                s"Expected JavaFileObject, got $els"
+                "Expected JavaFileObject, got null"
               )
           }
         result.asJava
