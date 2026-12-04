@@ -23,7 +23,7 @@ class JavaTreeScanner(
     logger: Logger,
     task: JavacTask,
     var root: CompilationUnitTree,
-    forReferences: Boolean = false
+    visitConstructorIdentifier: Boolean = false
 ) extends TreePathScanner[TreePath, CursorPosition] {
 
   var lastVisitedParentTrees: List[TreePath] = Nil
@@ -148,8 +148,7 @@ class JavaTreeScanner(
 
     if (start <= p.start && p.end <= end) {
       lastVisitedParentTrees = getCurrentPath :: lastVisitedParentTrees
-      if (forReferences) {
-        // we don't eed the constructor element for references
+      if (visitConstructorIdentifier) {
         super.visitNewClass(node, p)
       } else {
         getCurrentPath()
