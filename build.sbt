@@ -463,10 +463,7 @@ lazy val mtagsShared = project
   )
   .dependsOn(interfaces, jsemanticdb, `semanticdb-protoc`)
 
-// The same sources as mtagsShared, but never built for Scala 3. The modules which stay on Scala 2.13
-// (mtags with the nsc-based presentation compiler) depend on it, because `++3.3` switches mtagsShared
-// to Scala 3 and a project can't depend on another one in a fixed Scala version.
-// Published artifacts still come from mtagsShared.
+// mtagsShared without Scala 3, for the modules that stay on 2.13 (`++3.3` switches mtagsShared).
 lazy val mtagsShared213 = mtagsShared
   .withId("mtags-shared-2-13")
   .settings(
