@@ -784,16 +784,21 @@ class KotlinMtags(
   private def skipBalanced(open: Char, close: Char): Unit = {
     var depth = 1
     while (depth > 0) {
-      next() match {
-        case Token.EOF => depth = 0
-        case Token.Sym(c, _) if c == close => depth -= 1
-        case Token.Sym(c, _) if c == open => depth += 1
-        case Token.Sym('-', _) if open == '<' && isSym(peek(), '>') =>
-          next() // `->` inside a function type
-        // `(...)` inside `<...>`, such as `@Ann(1 < 2)`, has its own `<`.
-        case Token.Sym('(', _) if open == '<' => skipBalanced('(', ')')
-        case _ =>
-      }
+      // An unclosed `<`, such as `val x: List<` while typing, ends before a
+      // token that type arguments cannot contain, so the next declaration
+      // stays in the index.
+      if (open == '<' && endsTypeArguments(peek())) depth = 0
+      else
+        next() match {
+          case Token.EOF => depth = 0
+          case Token.Sym(c, _) if c == close => depth -= 1
+          case Token.Sym(c, _) if c == open => depth += 1
+          case Token.Sym('-', _) if open == '<' && isSym(peek(), '>') =>
+            next() // `->` inside a function type
+          // `(...)` inside `<...>`, such as `@Ann(1 < 2)`, has its own `<`.
+          case Token.Sym('(', _) if open == '<' => skipBalanced('(', ')')
+          case _ =>
+        }
     }
   }
 
@@ -917,6 +922,12 @@ class KotlinMtags(
       }
     }
     result
+  }
+
+  private def endsTypeArguments(t: Token): Boolean = t match {
+    case Token.Sym(c, _) => c == '{' || c == '}' || c == ';' || c == '='
+    case Token.Keyword(k, _) => DeclarationKeywords.contains(k)
+    case _ => false
   }
 
   private def startsDeclaration(t: Token): Boolean = t match {
