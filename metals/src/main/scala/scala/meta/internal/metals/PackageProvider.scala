@@ -125,7 +125,7 @@ class PackageProvider(
       oldDirPath: AbsoluteDir,
       newDirPath: AbsoluteDir,
   )(implicit ec: ExecutionContext): Future[WorkspaceEdit] = {
-    val filesWithTrees = oldDirPath.value.listRecursive
+    val filesWithTrees = oldDirPath.listRecursive
       .filter(_.isScalaFilename)
       .flatMap(oldFilePath =>
         AbsoluteFile.from(oldFilePath).map { oldFile =>
@@ -134,9 +134,9 @@ class PackageProvider(
       )
       .flatMap { case rename @ (oldPath, newPath) =>
         for {
-          oldPkgParts <- deducePackageParts(oldPath.value)
-          newPkgParts <- deducePackageParts(newPath.value)
-          tree <- trees.get(oldPath.value)
+          oldPkgParts <- deducePackageParts(oldPath)
+          newPkgParts <- deducePackageParts(newPath)
+          tree <- trees.get(oldPath)
         } yield (rename, oldPkgParts, newPkgParts, tree)
       }
       .toList
@@ -178,7 +178,7 @@ class PackageProvider(
       files: List[AbsoluteFile],
   )(implicit ec: ExecutionContext): Future[WorkspaceEdit] = Future {
     def isOneOfMovedFiles(uri: String) =
-      files.exists(_.value.toURI.toString() == uri)
+      files.exists(_.toURI.toString() == uri)
     val references =
       files.flatMap { path =>
         for {
@@ -200,9 +200,9 @@ class PackageProvider(
   ): Future[WorkspaceEdit] = Future {
     val edit =
       for {
-        tree <- trees.get(oldPath.value)
-        oldPackageParts <- deducePackageParts(oldPath.value)
-        newPackageParts <- deducePackageParts(newPath.value)
+        tree <- trees.get(oldPath)
+        oldPackageParts <- deducePackageParts(oldPath)
+        newPackageParts <- deducePackageParts(newPath)
         fileEdits <- calcMovedFileEdits(
           tree,
           oldPath,
@@ -249,7 +249,7 @@ class PackageProvider(
           lastPart <- newPackageParts.lastOption
           edits <- calcPackageEdit(pkgs, newPackageParts.dropRight(1), oldPath)
           objectEdit = workspaceEdit(
-            oldPath.value,
+            oldPath,
             lastPart,
             obj.name.pos.toLsp,
           )
@@ -752,7 +752,7 @@ class PackageProvider(
       path: AbsoluteFile,
       topLevelPackageParts: List[String],
   ): List[TopLevelDeclaration] = {
-    val filename = path.value.filename
+    val filename = path.filename
     val filenamePart = filename.stripSuffix(".scala").stripSuffix(".sc")
 
     def isPackageObjectLike(symbol: String) =
@@ -770,7 +770,7 @@ class PackageProvider(
     val dialect = {
       val optDialect =
         for {
-          buidTargetId <- buildTargets.inverseSources(path.value)
+          buidTargetId <- buildTargets.inverseSources(path)
           scalaTarget <- buildTargets.scalaTarget(buidTargetId)
         } yield ScalaVersions.dialectForScalaVersion(
           scalaTarget.scalaVersion,
@@ -779,7 +779,7 @@ class PackageProvider(
       optDialect.getOrElse(dialects.Scala213)
     }
     mtags()
-      .index(path.value, dialect)
+      .index(path, dialect)
       .symbols
       .flatMap { si =>
         if (si.symbol.isPackage)
@@ -837,7 +837,7 @@ class PackageProvider(
   ): List[Reference] = {
     refProvider
       .workspaceReferences(
-        path.value,
+        path,
         decl.symbols,
         isIncludeDeclaration = false,
         sourceContainsDefinition = true,
@@ -983,7 +983,7 @@ class PackageProvider(
     if (edits.isEmpty) None
     else
       for {
-        source <- buffers.get(oldPath.value).orElse(oldPath.content())
+        source <- buffers.get(oldPath).orElse(oldPath.content())
       } yield pkgEditsToWorkspaceEdit(edits, source.toCharArray(), oldPath)
   }
 
@@ -1043,7 +1043,7 @@ class PackageProvider(
           } else List(topEditRange)
         editRanges.map { case (startOffset, endOffset) =>
           workspaceEdit(
-            oldPath.value,
+            oldPath,
             "",
             new m.Position.Range(pkg.pos.input, startOffset, endOffset).toLsp,
           )
@@ -1052,7 +1052,7 @@ class PackageProvider(
       case PackageEdit(pkg, newParts) =>
         val edit =
           workspaceEdit(
-            oldPath.value,
+            oldPath,
             newParts.mkString("."),
             pkg.ref.pos.toLsp,
           )
@@ -1257,7 +1257,7 @@ class PackageObject(filenamePart: String) {
   else packageObjectLike.map(owner ++ _)
 }
 
-opaque type AbsoluteDir = AbsolutePath
+opaque type AbsoluteDir <: AbsolutePath = AbsolutePath
 
 object AbsoluteDir {
   def apply(value: AbsolutePath): AbsoluteDir = value
@@ -1267,13 +1267,12 @@ object AbsoluteDir {
     else None
 
   extension (dir: AbsoluteDir) {
-    def value: AbsolutePath = dir
     def resolve(file: AbsoluteFile, relativeTo: AbsoluteDir): AbsolutePath =
-      dir.resolve(file.value.toRelative(relativeTo))
+      dir.resolve(file.toRelative(relativeTo))
   }
 }
 
-opaque type AbsoluteFile = AbsolutePath
+opaque type AbsoluteFile <: AbsolutePath = AbsolutePath
 
 object AbsoluteFile {
   def apply(value: AbsolutePath): AbsoluteFile = value
@@ -1287,7 +1286,6 @@ object AbsoluteFile {
     else None
 
   extension (file: AbsoluteFile) {
-    def value: AbsolutePath = file
     def content(): Option[String] = file.readTextOpt
     def stringUri: String = file.toURI.toString()
   }
