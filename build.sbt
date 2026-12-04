@@ -166,6 +166,7 @@ def configureMtagsScalaVersionDynamically(
   val scalaVersionSettings =
     List(
       mtagsShared / scalaVersion := scalaV,
+      mtagsShared213 / scalaVersion := scalaV,
       mtest / scalaVersion := scalaV,
       mtags / scalaVersion := scalaV,
       cross / scalaVersion := scalaV,
@@ -462,6 +463,18 @@ lazy val mtagsShared = project
   )
   .dependsOn(interfaces, jsemanticdb, `semanticdb-protoc`)
 
+// The same sources as mtagsShared, but never built for Scala 3. The modules which stay on Scala 2.13
+// (mtags with the nsc-based presentation compiler) depend on it, because `++3.3` switches mtagsShared
+// to Scala 3 and a project can't depend on another one in a fixed Scala version.
+// Published artifacts still come from mtagsShared.
+lazy val mtagsShared213 = mtagsShared
+  .withId("mtags-shared-2-13")
+  .settings(
+    crossScalaVersions := V.supportedScalaVersions,
+    target := (mtagsShared / baseDirectory).value / "target-2.13",
+    publish / skip := true,
+  )
+
 def multiScalaDirectories(root: File, scalaVersion: String) = {
   val base = root / "src" / "main"
   val result = mutable.ListBuffer.empty[File]
@@ -572,7 +585,7 @@ lazy val mtags = project
     moduleName := "mtags",
     projectDependencies := projectDependencies.value,
   )
-  .dependsOn(mtagsShared, `semanticdb-protoc`)
+  .dependsOn(mtagsShared213, `semanticdb-protoc`)
   .enablePlugins(BuildInfoPlugin)
 
 val toolchainJavaOptions = List(
@@ -641,7 +654,7 @@ lazy val `mtags-java` = project
   )
   .configure(JavaPcSettings.settings(sharedSettings))
   .settings(onScala213)
-  .dependsOn(interfaces, mtagsShared, `semanticdb-javac`, turbine)
+  .dependsOn(interfaces, mtagsShared213, `semanticdb-javac`, turbine)
 
 lazy val `semanticdb-protoc` = project
   .settings(
@@ -667,7 +680,7 @@ lazy val `mtags-protobuf` = project
     libraryDependencies +=
       "org.scalameta" %% "scalameta" % V.semanticdb(scalaVersion.value),
   )
-  .dependsOn(interfaces, mtagsShared, `semanticdb-protoc`)
+  .dependsOn(interfaces, mtagsShared213, `semanticdb-protoc`)
 
 lazy val `gradle-extractor` = project
   .settings(scala213OnlyScalafix)
@@ -1005,6 +1018,7 @@ def runMtagsPublishLocal(
     .appendWithSession(
       List(
         mtagsShared / scalaVersion := scalaV,
+        mtagsShared213 / scalaVersion := scalaV,
         mtags / scalaVersion := scalaV,
         ThisBuild / version := projectV,
         ThisBuild / useSuperShell := false,
@@ -1030,6 +1044,7 @@ def runMtagsPublishGhPackages(
     .appendWithSession(
       List(
         mtagsShared / scalaVersion := scalaV,
+        mtagsShared213 / scalaVersion := scalaV,
         mtags / scalaVersion := scalaV,
         ThisBuild / useSuperShell := false,
       ),

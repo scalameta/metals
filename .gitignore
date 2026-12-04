@@ -68,3 +68,4 @@ index.scip
 **/*ManualSuite.scala
 CLAUDE.md
 maven-metals/.flattened-pom.xml
+target-2.13/
