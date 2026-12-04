@@ -1,6 +1,6 @@
 package docs
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 import scala.meta.inputs.Input
 import scala.meta.metals.SupportedScalaVersions
