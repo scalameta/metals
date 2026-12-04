@@ -8,7 +8,6 @@ import java.nio.file.Paths
 import java.util.concurrent.CancellationException
 
 import scala.collection.mutable
-import scala.reflect.internal.util.Position
 import scala.util.Failure
 import scala.util.Properties
 import scala.util.Success
@@ -18,14 +17,15 @@ import scala.{meta => m}
 import scala.meta.internal.semanticdb.SymbolInformation.{Property => p}
 import scala.meta.io.AbsolutePath
 import scala.meta.pc.OffsetParams
-import scala.meta.pc.RangeParams
 import scala.meta.tokens.Token
 
 import org.eclipse.lsp4j.jsonrpc.CancelChecker
 import org.eclipse.{lsp4j => l}
 
 object MtagsEnrichments extends MtagsEnrichments
-trait MtagsEnrichments extends ScalametaCommonEnrichments {
+trait MtagsEnrichments
+    extends ScalametaCommonEnrichments
+    with MtagsPlatformEnrichments {
 
   implicit class XtensionIteratorCollection[T](it: Iterator[T]) {
     def headOption: Option[T] = {
@@ -257,45 +257,6 @@ trait MtagsEnrichments extends ScalametaCommonEnrichments {
 
   implicit class XtensionRangeLspInverse(range: l.Range) {
     def toLocation(uri: URI): l.Location = new l.Location(uri.toString(), range)
-  }
-
-  implicit class XtensionPositionMtags(pos: Position) {
-    def encloses(other: Position): Boolean =
-      pos.start <= other.start && pos.end >= other.end
-
-    def encloses(other: RangeParams): Boolean =
-      pos.start <= other.offset() && pos.end >= other.endOffset()
-
-    def adjust(
-        text: Array[Char],
-        forRename: Boolean = false
-    ): (Position, Boolean) = {
-      val isBackticked = text(pos.start) == '`' &&
-        text(pos.end - 1) == '`' &&
-        pos.start != (pos.end - 1) // for one character names, e.g. `c`
-      //                                                    start-^^-end
-      lazy val backtickedSetter =
-        text(pos.start) == '`' && text.length > pos.end + 4 && text
-          .slice(pos.end + 1, pos.end + 4)
-          .mkString == backtickedSetterEnding
-      val isOldNameBackticked = text(pos.start) == '`' &&
-        (text(pos.end - 1) != '`' || pos.start == (pos.end - 1)) &&
-        text(pos.end + 1) == '`'
-      if (isBackticked && forRename)
-        (pos.withStart(pos.start + 1).withEnd(pos.end - 1), true)
-      else if (backtickedSetter)
-        (pos.withStart(pos.start + 1).withEnd(pos.end + 1), false)
-      else if (isOldNameBackticked) // pos
-        (pos.withEnd(pos.end + 2), false)
-      else (pos, false)
-    }
-  }
-
-  private val backtickedSetterEnding = "_=`"
-
-  implicit class XtensionRangeParameters(pos: RangeParams) {
-    def encloses(other: Position): Boolean =
-      pos.offset <= other.start && pos.endOffset >= other.end
   }
 
 }

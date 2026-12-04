@@ -432,6 +432,24 @@ lazy val mtagsShared = project
       "io.get-coursier" % "interface" % V.coursierInterfaces,
       "org.lz4" % "lz4-java" % "1.8.1",
       "org.slf4j" % "slf4j-api" % "1.7.36",
+      "org.ow2.asm" % "asm" % "9.9",
+      "com.lihaoyi" %% "geny" % V.genyVersion,
+      "org.scala-lang.modules" %% "scala-java8-compat" % V.java8Compat,
+      "org.jsoup" % "jsoup" % V.jsoup, // for extracting HTML from javadocs
+    ),
+    libraryDependencies ++= crossSetting(
+      scalaVersion.value,
+      if212 = List(
+        // for token edit-distance used by goto definition
+        "com.googlecode.java-diff-utils" % "diffutils" % "1.3.0",
+        ("org.scalameta" % "semanticdb-scalac-core" % V.semanticdb(
+          scalaVersion.value
+        )).cross(CrossVersion.full),
+      ),
+      if3 = List(
+        scala3ScalametaDependency,
+        scala3SemanticdbDependency,
+      ),
     ),
     libraryDependencies ++= {
       if (isCI) Nil
@@ -442,7 +460,7 @@ lazy val mtagsShared = project
     (Compile / PB.targets) :=
       Seq(PB.gens.java(V.protobuf) -> (Compile / sourceManaged).value),
   )
-  .dependsOn(interfaces, jsemanticdb)
+  .dependsOn(interfaces, jsemanticdb, `semanticdb-protoc`)
 
 def multiScalaDirectories(root: File, scalaVersion: String) = {
   val base = root / "src" / "main"

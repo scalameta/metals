@@ -21,8 +21,8 @@ object MarkdownGenerator extends ScalaDocPrinter {
    */
   def toText(code: String): Seq[String] =
     code.safeTokenize(Scala213).get.collect {
-      case c: Token.Comment if c.syntax.startsWith("/**") =>
-        fromDocstring(c.syntax, Map.empty)
+      case c: Token.Comment if c.text.startsWith("/**") =>
+        fromDocstring(c.text, Map.empty)
     }
 
   def fromDocstring(
