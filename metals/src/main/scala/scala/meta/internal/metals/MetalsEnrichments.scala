@@ -1503,8 +1503,8 @@ object MetalsEnrichments
             .toRight(cannotDecode(className))
         case b.TestParamsDataKind.SCALA_TEST_SUITES =>
           (for (
-            tests <- decodeJson(params.getData(), classOf[util.List[String]])
-          )
+              tests <- decodeJson(params.getData(), classOf[util.List[String]])
+            )
             yield {
               val suites =
                 tests.map(new b.ScalaTestSuiteSelection(_, Nil.asJava))
