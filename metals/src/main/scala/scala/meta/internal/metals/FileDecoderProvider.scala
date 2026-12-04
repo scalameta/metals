@@ -96,7 +96,7 @@ final class FileDecoderProvider(
     interactiveSemanticdbs: InteractiveSemanticdbs,
     languageClient: MetalsLanguageClient,
     classFinder: ClassFinder,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   private case class PathInfo(
       targetId: BuildTargetIdentifier,

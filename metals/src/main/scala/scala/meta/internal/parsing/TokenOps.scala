@@ -48,13 +48,13 @@ object TokenOps {
   object syntax {
 
     extension [T](token: T) {
-      def pos(implicit t: TokenOps[T]): Position =
+      def pos(using t: TokenOps[T]): Position =
         t.pos(token)
-      def input(implicit t: TokenOps[T]): Input =
+      def input(using t: TokenOps[T]): Input =
         t.input(token)
-      def start(implicit t: TokenOps[T]): Int = t.start(token)
-      def end(implicit t: TokenOps[T]): Int = t.end(token)
-      def isLF(implicit t: TokenOps[T]): Boolean = t.isLF(token)
+      def start(using t: TokenOps[T]): Int = t.start(token)
+      def end(using t: TokenOps[T]): Int = t.end(token)
+      def isLF(using t: TokenOps[T]): Boolean = t.isLF(token)
     }
   }
 

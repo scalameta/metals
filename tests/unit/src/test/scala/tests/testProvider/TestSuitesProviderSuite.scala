@@ -1273,7 +1273,7 @@ class TestSuitesProviderSuite extends BaseLspSuite("testSuitesFinderSuite") {
       expected: () => List[BuildTargetUpdate],
       uri: () => Option[String] = () => None,
       scalaVersion: String = BuildInfo.scalaVersion,
-  )(implicit
+  )(using
       loc: munit.Location
   ): Unit = {
     val layoutWithDependencies =
@@ -1310,7 +1310,7 @@ class TestSuitesProviderSuite extends BaseLspSuite("testSuitesFinderSuite") {
       layout: String,
       file: String,
       expected: () => List[BuildTargetUpdate],
-  )(implicit
+  )(using
       loc: munit.Location
   ): Unit = {
     val layoutWithDependencies =

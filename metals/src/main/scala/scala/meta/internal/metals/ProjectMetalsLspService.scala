@@ -221,7 +221,7 @@ class ProjectMetalsLspService(
         testProvider = testProvider,
         debugServerStartTimeoutSeconds =
           clientConfig.initialConfig.debugServerStartTimeout,
-      )(ec)
+      )(using ec)
     }
 
   val connectionProvider: ConnectionProvider = {

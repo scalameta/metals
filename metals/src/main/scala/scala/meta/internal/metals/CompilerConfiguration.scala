@@ -62,7 +62,7 @@ class CompilerConfiguration(
     mbtBuild: () => MbtBuild,
     mtags: () => Mtags,
     mbtWorkspaceSymbolProvider: MbtWorkspaceSymbolProvider,
-)(implicit ec: ExecutionContextExecutorService, rc: ReportContext) {
+)(using ec: ExecutionContextExecutorService, rc: ReportContext) {
 
   private val plugins = new CompilerPlugins()
   val fallbackClasspaths = new FallbackClasspaths(

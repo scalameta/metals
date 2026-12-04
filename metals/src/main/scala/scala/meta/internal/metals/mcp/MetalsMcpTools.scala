@@ -1407,7 +1407,7 @@ trait MetalsMcpTools extends Cancelable {
         case value => Try(value.asInstanceOf[T]).toOption
       }
 
-    def getAsList[T](key: String)(implicit ct: ClassTag[T]): List[T] =
+    def getAsList[T](key: String)(using ct: ClassTag[T]): List[T] =
       try {
         arguments.get(key) match {
           case null => throw new MissingArgumentException(key)

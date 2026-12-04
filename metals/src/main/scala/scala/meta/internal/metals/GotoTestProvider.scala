@@ -30,7 +30,7 @@ class GotoTestProvider(
     symbolSearch: MetalsSymbolSearch,
     workspaceSymbols: WorkspaceSymbolProvider,
     languageClient: ConfiguredLanguageClient,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   def goto(
       params: TextDocumentPositionParams

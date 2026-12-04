@@ -30,7 +30,7 @@ abstract class BaseToplevelSuite extends BaseSuite {
       mode: Mode = Toplevel,
       dialect: Dialect = dialects.Scala3,
       errorExpected: Boolean = false,
-  )(implicit location: munit.Location): Unit = {
+  )(using location: munit.Location): Unit = {
     test(options) {
       implicit val testReportContext = new TestReportContext()
       if (!allowedModes(mode)) {

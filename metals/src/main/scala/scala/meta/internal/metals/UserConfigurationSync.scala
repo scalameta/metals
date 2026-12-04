@@ -18,7 +18,7 @@ class UserConfigurationSync(
     languageClient: MetalsLanguageClient,
     clientConfig: ClientConfiguration,
     featureFlags: FeatureFlagProvider,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
   private val section = "metals"
   private val supportsConfiguration: Boolean = (for {
     capabilities <- Option(initializeParams.getCapabilities)

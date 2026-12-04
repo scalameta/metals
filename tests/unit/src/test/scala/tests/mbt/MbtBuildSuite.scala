@@ -300,7 +300,7 @@ class MbtBuildSuite extends tests.BaseSuite {
         () => build,
         ScalaVersionSelector.default,
         debugStarter = None,
-      )(scala.concurrent.ExecutionContext.global)
+      )(using scala.concurrent.ExecutionContext.global)
     val targets = build.mbtTargets
     val result =
       server
@@ -428,7 +428,7 @@ class MbtBuildSuite extends tests.BaseSuite {
         () => build,
         ScalaVersionSelector.default,
         debugStarter = None,
-      )(scala.concurrent.ExecutionContext.global)
+      )(using scala.concurrent.ExecutionContext.global)
     val classNames = server
       .buildTargetScalaMainClasses(
         new ScalaMainClassesParams(List(target.id).asJava)

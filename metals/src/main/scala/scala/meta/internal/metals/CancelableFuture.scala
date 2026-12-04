@@ -8,9 +8,9 @@ case class CancelableFuture[+T](
     future: Future[T],
     cancelable: Cancelable = Cancelable.empty,
 ) extends Cancelable {
-  def map[U](f: T => U)(implicit ec: ExecutionContext): CancelableFuture[U] =
+  def map[U](f: T => U)(using ec: ExecutionContext): CancelableFuture[U] =
     CancelableFuture(future.map(f), cancelable)
-  def transform[U](f: Try[T] => Try[U])(implicit
+  def transform[U](f: Try[T] => Try[U])(using
       ec: ExecutionContext
   ): CancelableFuture[U] =
     CancelableFuture(future.transform(f), cancelable)
@@ -22,14 +22,14 @@ case class CancelableFuture[+T](
 object CancelableFuture {
   def apply[T](
       thunk: => T
-  )(implicit ec: ExecutionContext): CancelableFuture[T] = {
+  )(using ec: ExecutionContext): CancelableFuture[T] = {
     CancelableFuture(Future(thunk), Cancelable.empty)
   }
   def successful[T](value: T): CancelableFuture[T] =
     CancelableFuture(Future.successful(value), Cancelable.empty)
   def sequence[T](
       futures: Seq[CancelableFuture[T]]
-  )(implicit ec: ExecutionContext): CancelableFuture[Seq[T]] =
+  )(using ec: ExecutionContext): CancelableFuture[Seq[T]] =
     CancelableFuture(
       Future.sequence(futures.map(_.future)),
       new MutableCancelable().addAll(futures.map(_.cancelable)),

@@ -30,7 +30,7 @@ class NewProjectProvider(
     shell: ShellRunner,
     icons: Icons,
     workspace: () => AbsolutePath,
-)(implicit context: ExecutionContext) {
+)(using context: ExecutionContext) {
 
   private val templatesUrl =
     "https://github.com/foundweekends/giter8/wiki/giter8-templates.md"
@@ -254,7 +254,7 @@ object NewProjectProvider {
       from: Option[AbsolutePath],
       icons: Icons,
       client: MetalsLanguageClient,
-  )(implicit ex: ExecutionContext): Future[Option[AbsolutePath]] = {
+  )(using ex: ExecutionContext): Future[Option[AbsolutePath]] = {
 
     def quickPickDir(filename: String) = {
       MetalsQuickPickItem(

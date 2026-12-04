@@ -33,7 +33,7 @@ abstract class BazelMbtImporter(
     languageClient: Option[MetalsLanguageClient] = None,
     tables: Option[Tables] = None,
     mbtWorkspaceSymbolProvider: Option[MbtWorkspaceSymbolProvider] = None,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends MbtImportProvider {
 
   override val name: String = "bazel"

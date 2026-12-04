@@ -22,7 +22,7 @@ object MetalsProjectDirectories {
       organization: String,
       application: String,
       silent: Boolean,
-  )(implicit
+  )(using
       ec: ExecutionContext
   ): Option[ProjectDirectories] =
     wrap(silent) { () =>
@@ -34,7 +34,7 @@ object MetalsProjectDirectories {
       )
     }
 
-  def fromPath(path: String, silent: Boolean)(implicit
+  def fromPath(path: String, silent: Boolean)(using
       ec: ExecutionContext
   ): Option[ProjectDirectories] =
     wrap(silent) { () =>
@@ -43,7 +43,7 @@ object MetalsProjectDirectories {
 
   private def wrap(silent: Boolean)(
       f: () => ProjectDirectories
-  )(implicit ec: ExecutionContext): Option[ProjectDirectories] = {
+  )(using ec: ExecutionContext): Option[ProjectDirectories] = {
     Try {
       val dirs = Future { f() }
       Await.result(dirs, 5.seconds)

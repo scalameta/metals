@@ -17,7 +17,7 @@ final class JavaFormattingProvider(
     userConfig: () => UserConfiguration,
     buildTargets: BuildTargets,
     client: () => l.services.LanguageClient,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
   private lazy val eclipseFormatter =
     new EclipseJavaFormatter(buffers, userConfig, buildTargets)
   private lazy val googleFormatter =

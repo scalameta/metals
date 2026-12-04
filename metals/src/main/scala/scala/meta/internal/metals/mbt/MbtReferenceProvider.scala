@@ -62,7 +62,7 @@ class MbtReferenceProvider(
     metrics: MonitoringClient,
     workspace: AbsolutePath,
     userConfig: () => UserConfiguration,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
   private val cache = new TextDocumentCache(
     workspace.resolve(Directories.semanticdbCache),
     () => userConfig().mbt.semanticdbCacheEnabled,

@@ -57,7 +57,7 @@ abstract class BspServerConnectionFactory(
       supportsWrappedSources = None,
       workDoneProgress = workDoneProgress,
     ) {
-  override protected def connect()(implicit
+  override protected def connect()(using
       ec: ExecutionContextExecutorService
   ): Future[SocketConnection] = {
 

@@ -31,7 +31,7 @@ final class TestDebugger(
     connect: RemoteServer.Listener => Debugger,
     onStoppage: Stoppage.Handler,
     requestOtherThreadStackTrace: Boolean = false,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends RemoteServer.Listener {
   @volatile private var debugger = connect(this)
   @volatile private var terminated: Promise[Unit] = Promise()
@@ -320,7 +320,7 @@ object TestDebugger {
       uri: URI,
       stoppageHandler: Stoppage.Handler,
       requestOtherThreadStackTrace: Boolean = false,
-  )(implicit
+  )(using
       ec: ExecutionContext
   ): TestDebugger = {
     def connect(listener: RemoteServer.Listener): Debugger = {

@@ -12,7 +12,7 @@ abstract class BaseInlayHintsLspSuite(name: String, scalaVersion: String)
       expected: String,
       config: Option[String] = None,
       dependencies: List[String] = Nil,
-  )(implicit
+  )(using
       loc: Location
   ): Unit = {
     val initConfig = config

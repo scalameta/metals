@@ -75,7 +75,7 @@ abstract class BloopServerConnectionFactory(
       projectRoot: Option[AbsolutePath],
   ): BloopRifleConfig
 
-  override protected def connect()(implicit
+  override protected def connect()(using
       ec: ExecutionContextExecutorService
   ): Future[SocketConnection] = {
     // User configuration is mutable, so we retrieve it just once to stay consistent
@@ -172,7 +172,7 @@ abstract class BloopServerConnectionFactory(
 
   /* Added after 1.3.4, we can probably remove this in a future version.
    */
-  private def checkOldBloopRunning()(implicit
+  private def checkOldBloopRunning()(using
       ec: ExecutionContext
   ): Future[Unit] = try {
     metalsJavaHome.flatMap { home =>

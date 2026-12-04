@@ -158,7 +158,7 @@ final case class TestingServer(
     mtagsResolver: MtagsResolver,
     clientName: String,
     onStartCompilation: () => Unit = () => (),
-)(implicit ex: ExecutionContextExecutorService) {
+)(using ex: ExecutionContextExecutorService) {
   import scala.meta.internal.metals.JsonParser.*
 
   val languageServer = new scala.meta.metals.MetalsLanguageServer(
@@ -265,7 +265,7 @@ final case class TestingServer(
   def assertGotoSuperMethod(
       asserts: Map[Int, Option[Int]],
       context: Map[Int, (l.Position, String)],
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     def exec(
         toCheck: List[(Int, Option[Int])]
     ): Future[List[Option[(l.Position, String)]]] = {
@@ -349,7 +349,7 @@ final case class TestingServer(
       expectations: List[(Int, List[String])],
       context: Map[Int, l.Position],
       rawSymbols: Boolean = false,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     val obtained = scala.collection.mutable.Buffer[Set[String]]()
     client.showMessageRequestHandler = { req =>
       val titles = req.getActions.asScala
@@ -403,7 +403,7 @@ final case class TestingServer(
       filename: String,
       subquery: String,
       expected: String,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       locations <- implementationsSubquery(filename, subquery)
     } yield {
@@ -428,7 +428,7 @@ final case class TestingServer(
       filename: String,
       subquery: String,
       expected: String,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       locations <- referencesSubquery(filename, subquery)
     } yield {
@@ -440,7 +440,7 @@ final case class TestingServer(
       locations: List[l.Location],
       kind: String,
       expected: String,
-  )(implicit loc: munit.Location): Unit = {
+  )(using loc: munit.Location): Unit = {
     val sortedLocations = locations.sorted
     val references = for {
       loc <- sortedLocations
@@ -459,7 +459,7 @@ final case class TestingServer(
       query: String,
       expected: Map[String, String],
       base: Map[String, String],
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       referenceLocations <- getReferenceLocations(filename, query)
     } yield {
@@ -476,7 +476,7 @@ final case class TestingServer(
     }
   }
 
-  def assertReferenceDefinitionBijection()(implicit
+  def assertReferenceDefinitionBijection()(using
       loc: munit.Location
   ): Future[Unit] = workspaceReferences().map { compare =>
     assert(compare.definition.nonEmpty, "Definitions should not be empty")
@@ -489,7 +489,7 @@ final case class TestingServer(
 
   def assertReferenceDefinitionDiff(
       expectedDiff: String
-  )(implicit loc: munit.Location): Future[Unit] =
+  )(using loc: munit.Location): Future[Unit] =
     workspaceReferences().map(refs =>
       Assertions.assertNoDiff(refs.diff, expectedDiff)
     )
@@ -579,7 +579,7 @@ final case class TestingServer(
       calls: List[C],
       getItem: C => CallHierarchyItem,
       getFromRanges: C => List[l.Range],
-  )(implicit loc: munit.Location): (List[C], CallHierarchyItem) = {
+  )(using loc: munit.Location): (List[C], CallHierarchyItem) = {
     val pattern = """(<|>)(\?)(<|>)""".r
     val itemExpected = expected.map { (filename, code) =>
       filename -> pattern.replaceAllIn(code, "")
@@ -1085,7 +1085,7 @@ final case class TestingServer(
     } yield TextEdits.applyEdits(textContents(filename), textEdits)
   }
 
-  def assertFolded(filename: String, expected: String)(implicit
+  def assertFolded(filename: String, expected: String)(using
       loc: munit.Location
   ): Future[Unit] =
     for {
@@ -1134,7 +1134,7 @@ final case class TestingServer(
       autoInserted: String,
       triggerChar: String,
       root: AbsolutePath = workspace,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       (_, params) <- onTypeParams(
         filename,
@@ -1161,7 +1161,7 @@ final case class TestingServer(
       paste: String,
       root: AbsolutePath,
       formattingOptions: Option[FormattingOptions],
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       (_, params) <- rangeFormattingParams(
         filename,
@@ -1185,7 +1185,7 @@ final case class TestingServer(
       expected: String,
       root: AbsolutePath = workspace,
       formattingOptions: Option[FormattingOptions] = None,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       (_, params) <- rangeFormattingParams(
         filename,
@@ -1514,7 +1514,7 @@ final case class TestingServer(
       query: String,
       expected: String,
       root: AbsolutePath = workspace,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     val text = root.resolve(filename).readText
     val fullQuery = text.replace(query.replace("@@", "") + "\n", query + "\n")
     assertHover(filename, fullQuery, expected, root)
@@ -1525,7 +1525,7 @@ final case class TestingServer(
       query: String,
       expected: String,
       root: AbsolutePath = workspace,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       hover <- hover(filename, query, root)
     } yield {
@@ -1540,7 +1540,7 @@ final case class TestingServer(
       kind: List[String],
       root: AbsolutePath = workspace,
       filterAction: l.CodeAction => Boolean = _ => true,
-  )(implicit loc: munit.Location): Future[List[l.CodeAction]] =
+  )(using loc: munit.Location): Future[List[l.CodeAction]] =
     for {
       (codeActions, codeActionString) <- codeAction(
         filename,
@@ -1620,7 +1620,7 @@ final case class TestingServer(
       filePath: String,
       expected: String,
       fileContent: String,
-  )(implicit location: munit.Location): Future[Unit] = {
+  )(using location: munit.Location): Future[Unit] = {
     val uri = toPath(filePath).toTextDocumentIdentifier
     val params = new org.eclipse.lsp4j.SemanticTokensParams(uri)
 
@@ -1648,7 +1648,7 @@ final case class TestingServer(
       root: AbsolutePath = workspace,
       withTooltip: Boolean = false,
       postprocessObtained: String => String = identity,
-  )(implicit
+  )(using
       location: munit.Location
   ): Future[Unit] = {
     val fileContent = TestInlayHints.removeInlayHints(expected)
@@ -1669,7 +1669,7 @@ final case class TestingServer(
       root: AbsolutePath,
       withTooltip: Boolean,
       postprocessObtained: String => String,
-  )(implicit
+  )(using
       location: munit.Location
   ): Future[Unit] = {
     for {
@@ -1748,7 +1748,7 @@ final case class TestingServer(
       query: String,
       expected: String,
       root: AbsolutePath = workspace,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       highlight <- highlight(filename, query, root)
     } yield {
@@ -1762,7 +1762,7 @@ final case class TestingServer(
       expected: String,
       redactLineNumbers: Boolean = false,
       includeLocation: Location => Boolean = _ => true,
-  )(implicit loc: munit.Location): Future[List[Location]] = {
+  )(using loc: munit.Location): Future[List[Location]] = {
     for {
       unfilteredLocations <- definitionSubstringQuery(filename, substringQuery)
     } yield {
@@ -1885,7 +1885,7 @@ final case class TestingServer(
       expected: Map[String, String],
       files: Set[String],
       newName: String,
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       renames <- rename(filename, query, files, newName)
     } yield {
@@ -1990,7 +1990,7 @@ final case class TestingServer(
       query: String,
       expected: Map[String, String],
       base: Map[String, String],
-  )(implicit loc: munit.Location): Future[Unit] = {
+  )(using loc: munit.Location): Future[Unit] = {
     for {
       implementations <- implementation(filename, query, base)
     } yield {
@@ -2400,7 +2400,7 @@ final case class TestingServer(
   def assertTreeViewChildren(
       uri: String,
       expected: String,
-  )(implicit loc: munit.Location): Unit = {
+  )(using loc: munit.Location): Unit = {
     val viewId: String = TreeViewProvider.Project
     val result =
       fullServer.treeView

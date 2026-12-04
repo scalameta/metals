@@ -309,7 +309,7 @@ class MetalsPasteSuite
       name: TestOptions,
       layout: String,
       expected: String,
-  )(implicit loc: Location): Unit =
+  )(using loc: Location): Unit =
     test(name) {
       cleanWorkspace()
       val fromMarkerStart = "<<from<<"

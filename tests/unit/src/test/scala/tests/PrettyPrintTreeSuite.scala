@@ -3,7 +3,7 @@ package tests
 import munit.Location
 
 class PrettyPrintTreeSuite extends BaseSuite {
-  def check(name: String, tree: PrettyPrintTree, expected: String)(implicit
+  def check(name: String, tree: PrettyPrintTree, expected: String)(using
       loc: Location
   ): Unit = {
     test(name) {

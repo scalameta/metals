@@ -193,7 +193,7 @@ abstract class BaseStackFrameDapSuite(
   def assertStackFrame(
       name: TestOptions,
       disabled: Boolean = false,
-  )(source: String, expectedFrames: List[Variables => Unit])(implicit
+  )(source: String, expectedFrames: List[Variables => Unit])(using
       loc: Location
   ): Unit = {
     if (disabled) return

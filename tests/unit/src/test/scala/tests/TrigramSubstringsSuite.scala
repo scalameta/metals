@@ -5,7 +5,7 @@ import scala.meta.internal.metals.TrigramSubstrings
 import munit.Location
 
 class TrigramSubstringsSuite extends BaseSuite {
-  def check(original: String, expected: String)(implicit
+  def check(original: String, expected: String)(using
       loc: Location
   ): Unit = {
     test(original) {
@@ -15,7 +15,7 @@ class TrigramSubstringsSuite extends BaseSuite {
     }
   }
 
-  def checkUppercase(original: String, expected: String)(implicit
+  def checkUppercase(original: String, expected: String)(using
       loc: Location
   ): Unit = {
     test(original) {

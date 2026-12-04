@@ -27,7 +27,7 @@ final class TestServer(
     eventHandler: LoggingEventHandler,
     classLoader: ClassLoader,
     discoveredTests: Map[Framework, List[TaskDef]],
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   private val server = new ServerSocket(0)
   private val (runners, tasks) = {

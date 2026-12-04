@@ -31,7 +31,7 @@ trait JavaHomeChangeTest { self: BaseLspSuite =>
            |  val gen = RandomGenerator.of("name")
            |            ^^^^^^^^^^^^^^^
            |""".stripMargin,
-  )(implicit loc: Location): Unit = {
+  )(using loc: Location): Unit = {
     test(name) {
       val pathToJava11 = resolvePathToJava11()
       val java11Code =

@@ -11,7 +11,7 @@ package object logging {
       level: Level,
       condition: Boolean,
       msg: LogFeature,
-  )(implicit
+  )(using
       pkg: sourcecode.Pkg,
       fileName: sourcecode.FileName,
       name: sourcecode.Name,
@@ -22,7 +22,7 @@ package object logging {
       scribe.log(level, mdc, msg)
 
   @inline
-  def logErrorWhen(condition: Boolean, msg: LogFeature)(implicit
+  def logErrorWhen(condition: Boolean, msg: LogFeature)(using
       pkg: sourcecode.Pkg,
       fileName: sourcecode.FileName,
       name: sourcecode.Name,

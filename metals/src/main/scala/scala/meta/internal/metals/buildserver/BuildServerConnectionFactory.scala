@@ -51,13 +51,13 @@ abstract class BuildServerConnectionFactory(
     supportsWrappedSources: Option[Boolean] = None,
     workDoneProgress: WorkDoneProgress,
 ) {
-  protected def connect()(implicit
+  protected def connect()(using
       ec: ExecutionContextExecutorService
   ): Future[SocketConnection]
 
   protected def userConfiguration(): UserConfiguration
 
-  def fromSockets(retry: Int = 5)(implicit
+  def fromSockets(retry: Int = 5)(using
       ec: ExecutionContextExecutorService
   ): Future[BuildServerConnection] = {
     setupServer()
@@ -85,7 +85,7 @@ abstract class BuildServerConnectionFactory(
 
   }
 
-  private def setupServer()(implicit
+  private def setupServer()(using
       ec: ExecutionContextExecutorService
   ): Future[BuildServerConnection.LauncherConnection] = {
     connect().map { case conn @ SocketConnection(_, output, input, _, _) =>

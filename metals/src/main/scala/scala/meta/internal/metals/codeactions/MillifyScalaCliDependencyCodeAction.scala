@@ -22,7 +22,7 @@ class MillifyScalaCliDependencyCodeAction(buffers: Buffers) extends CodeAction {
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit
+  )(using
       ec: ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
 

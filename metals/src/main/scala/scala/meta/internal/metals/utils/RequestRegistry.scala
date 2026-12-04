@@ -24,7 +24,7 @@ class RequestRegistry(
     languageClient: MetalsLanguageClient,
     requestTimeOutNotification: Option[DismissedNotifications#Notification] =
       None,
-)(implicit
+)(using
     ex: ExecutionContext
 ) {
   private val timeouts: Timeouts = new Timeouts()

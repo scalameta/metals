@@ -616,7 +616,7 @@ class TestingClient(workspace: AbsolutePath, val buffers: Buffers)
       selectedActionIndex: Int,
       codeActions: List[CodeAction],
       server: TestingServer,
-  )(implicit ec: ExecutionContext): Future[Any] = {
+  )(using ec: ExecutionContext): Future[Any] = {
     if (codeActions.nonEmpty) {
       if (selectedActionIndex >= codeActions.length) {
         Assertions.fail(

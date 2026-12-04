@@ -23,7 +23,7 @@ class HeadDoctor(
     clientConfig: ClientConfiguration,
     languageClient: MetalsLanguageClient,
     isHttpEnabled: Boolean,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   private val isVisible = new AtomicBoolean(false)
 
