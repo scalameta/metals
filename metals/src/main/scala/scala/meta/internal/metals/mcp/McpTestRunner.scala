@@ -162,7 +162,7 @@ class McpDebuggeeListener(verbose: Boolean) extends DebuggeeListener {
           case test: SingleTestResult.Failed => test.kind
           case test: SingleTestResult.Skipped => test.kind
         }
-        .map { case (kind, tests) => (kind, tests.length) }
+        .map { (kind, tests) => (kind, tests.length) }
         .withDefaultValue(0)
       buffer.append(
         s"""|

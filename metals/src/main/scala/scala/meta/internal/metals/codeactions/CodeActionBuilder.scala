@@ -34,7 +34,7 @@ object CodeActionBuilder {
       val workspaceEdits = new l.WorkspaceEdit()
       workspaceEdits.setChanges(
         changes
-          .map { case (path, edits) =>
+          .map { (path, edits) =>
             path.toURI.toString -> edits.asJava
           }
           .toMap

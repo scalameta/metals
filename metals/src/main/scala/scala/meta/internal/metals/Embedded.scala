@@ -294,7 +294,7 @@ object Embedded {
     def withForcedVersions(
         versions: Map[coursier.Module, VersionConstraint]
     ): ResolutionParams =
-      params.withForceVersion(versions.map { case (module, version) =>
+      params.withForceVersion(versions.map { (module, version) =>
         module -> version.asString
       })
   }

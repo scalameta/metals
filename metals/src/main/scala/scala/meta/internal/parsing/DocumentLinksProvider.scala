@@ -56,7 +56,7 @@ final class DocumentLinksProvider(
         val isJava = filePath.isJava
         val fileUri = filePath.toURI.toString
         val lineLinks = content.linesIterator.zipWithIndex.flatMap {
-          case (line, lineNo) =>
+          (line, lineNo) =>
             linksForLine(line, lineNo, fileUri, isJava)
         }.toSeq
         val scaladocLinks =

@@ -116,7 +116,7 @@ class GenerateEqualsHashCodeToString(
       val resultLines =
         if (fields.isEmpty) Seq(s"""${unit}return "${cls.name}{}";""")
         else {
-          val fieldLines = fields.zipWithIndex.map { case (field, index) =>
+          val fieldLines = fields.zipWithIndex.map { (field, index) =>
             val prefix = if (index == 0) "" else ", "
             s"""${unit}${unit}"$prefix${field.name}=" + ${toStringExpression(field)} +"""
           }

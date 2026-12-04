@@ -409,7 +409,7 @@ object BazelMavenJsonImporter {
         },
       )
 
-    externalDeps.map { case (target, labels) =>
+    externalDeps.map { (target, labels) =>
       target -> labels.flatMap(resolveLabel).distinct
     }
   }

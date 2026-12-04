@@ -215,7 +215,7 @@ case class QuickBuild(
     }
     val resolution = allJars
       .groupBy(artifactName)
-      .map { case (name, jars) =>
+      .map { (name, jars) =>
         val artifacts = jars.map { jar =>
           val classifier = if (isSourceJar(jar)) Some("sources") else None
           C.Artifact(

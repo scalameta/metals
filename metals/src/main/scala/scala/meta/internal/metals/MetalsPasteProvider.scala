@@ -103,7 +103,7 @@ class MetalsPasteProvider(
               .groupBy(edit =>
                 (edit.getRange().getStart(), edit.getRange().getEnd())
               )
-              .map { case (_, editsWithSameRange) =>
+              .map { (_, editsWithSameRange) =>
                 if (editsWithSameRange.size > 1) {
                   val merged = new TextEdit(
                     editsWithSameRange.head.getRange(),

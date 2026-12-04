@@ -636,8 +636,8 @@ final class MbtBuildServer(
       verifiedClasses
         .groupBy(tc => Option(tc.framework))
         .toSeq
-        .sortBy { case (framework, _) => framework.getOrElse("") }
-        .map { case (framework, classes) =>
+        .sortBy { (framework, _) => framework.getOrElse("") }
+        .map { (framework, classes) =>
           val item = new ScalaTestClassesItem(
             target.id,
             classes.map(_.className).distinct.asJava,

@@ -81,7 +81,7 @@ class UserConfigurationModifier extends StringModifier {
 
         case other => other -> Nil
       }
-      .map { case (option, subFields) =>
+      .map { (option, subFields) =>
         render(option, None) + "\n" + subFields
           .map(render(_, Some(option.camelCaseKey)))
           .mkString("\n")

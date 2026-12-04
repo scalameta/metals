@@ -152,7 +152,7 @@ final class BuildTargetClasses(
       .map(targetId => index.get(targetId).toList.map(targetId -> _))
       .getOrElse(index.toList)
     val targetsWithMatchingCandidates = requestedTargets.flatMap {
-      case (targetId, classes) =>
+      (targetId, classes) =>
         val hasMatchingCandidate = classes
           .candidateTestClasses()
           .values
@@ -180,7 +180,7 @@ final class BuildTargetClasses(
       )
       classes
         .testClasses()
-        .filter { case (_, info) =>
+        .filter { (_, info) =>
           info.fullyQualifiedName == name
         }
         .toList
@@ -246,7 +246,7 @@ final class BuildTargetClasses(
             )
           } yield {
             targetsList.forEach(invalidate)
-            classes.foreach { case (id, classes) =>
+            classes.foreach { (id, classes) =>
               index.put(id, classes)
             }
           }
@@ -586,7 +586,7 @@ final class BuildTargetClasses(
 
     targets.foreach { target =>
       val sourceFiles = buildTargets.sourceItemsToBuildTargets
-        .filter { case (_, buildTargetIds) =>
+        .filter { (_, buildTargetIds) =>
           buildTargetIds.asScala.toList.contains(target)
         }
         .map(_._1)
@@ -595,7 +595,7 @@ final class BuildTargetClasses(
 
       sourceFiles.foreach { sourcePath =>
         bazelTestClassCache.get(sourcePath).foreach { testClasses =>
-          testClasses.foreach { case (symbol, testInfo) =>
+          testClasses.foreach { (symbol, testInfo) =>
             classes(target).putTestClass(symbol, testInfo)
           }
         }
@@ -616,7 +616,7 @@ final class BuildTargetClasses(
         if buildTarget.getTags.asScala.contains("test")
       } {
         val classes = index.getOrElseUpdate(targetId, new Classes)
-        testClasses.foreach { case (symbol, testInfo) =>
+        testClasses.foreach { (symbol, testInfo) =>
           classes.putTestClass(symbol, testInfo)
         }
       }
@@ -758,7 +758,7 @@ final class BuildTargetClasses(
       candidatePaths: Seq[AbsolutePath]
   )(f: TextDocument => Future[Unit]): Future[Unit] = {
     candidatePaths.grouped(MbtSemanticdbBatchSize).foldLeft(Future.unit) {
-      case (previous, batch) =>
+      (previous, batch) =>
         previous.flatMap { _ =>
           compilers()
             .batchSemanticdbTextDocuments(

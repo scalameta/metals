@@ -44,7 +44,7 @@ class UserConfigurationSuite extends BaseSuite {
       val json = UserConfiguration.parse(original)
       val jprops = new Properties()
       // java11 ambiguous .putAll via Properties/Hashtable, use .put
-      props.foreach { case (k, v) => jprops.put(k, v) }
+      props.foreach { (k, v) => jprops.put(k, v) }
       val obtained =
         UserConfiguration.fromJson(
           json,

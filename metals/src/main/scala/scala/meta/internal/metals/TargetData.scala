@@ -88,8 +88,8 @@ final class TargetData() {
                 dealiasedSourceItem.toNIO.startsWith(source.toNIO) =>
             (source, buildTargets.asScala)
         }
-        .maxByOption { case (source, _) => source.toNIO.getNameCount }
-        .map { case (_, buildTargets) => buildTargets }
+        .maxByOption { (source, _) => source.toNIO.getNameCount }
+        .map { (_, buildTargets) => buildTargets }
       val prevOrNull =
         sourceBuildTargetsCache.putIfAbsent(dealiasedSourceItem, value)
       if (prevOrNull == null) value
@@ -110,10 +110,10 @@ final class TargetData() {
                 dealiasedSource.toNIO.startsWith(dependencySource.toNIO) =>
             (dependencySource, buildTargets)
         }
-        .maxByOption { case (dependencySource, _) =>
+        .maxByOption { (dependencySource, _) =>
           dependencySource.toNIO.getNameCount
         }
-        .map { case (_, buildTargets) => buildTargets }
+        .map { (_, buildTargets) => buildTargets }
       val prevOrNull =
         dependencySourceBuildTargetsCache.putIfAbsent(dealiasedSource, value)
       if (prevOrNull == null) value
@@ -122,7 +122,7 @@ final class TargetData() {
   }
 
   def allTargetRoots: Iterator[AbsolutePath] = {
-    val scalaTargetRoots = scalaTargetInfo.flatMap { case (_, scalaTarget) =>
+    val scalaTargetRoots = scalaTargetInfo.flatMap { (_, scalaTarget) =>
       Seq(
         Some(scalaTarget.targetroot),
         scalaTarget.targetroot.alternativeTargetRoot,
@@ -255,7 +255,7 @@ final class TargetData() {
     targetToConnectionId
       .get(id)
       .zip(jvmTarget(id))
-      .map { case (bspConnection, jvmTarget) =>
+      .map { (bspConnection, jvmTarget) =>
         val classpath =
           jvmTarget.classpath.orElse(buildTargetClasspath.get(id)) match {
             case None =>
@@ -502,7 +502,7 @@ final class TargetData() {
       dependencyModules: DependencyModulesResult
   ): Unit = {
     dependencyModules.getItems().asScala.groupBy(_.getTarget()).foreach {
-      case (id, items) =>
+      (id, items) =>
         val modules = items
           .flatMap(_.getModules().asScala)
           .flatMap(_.asMavenDependencyModule)
@@ -514,7 +514,7 @@ final class TargetData() {
       idToConn: List[(BuildTargetIdentifier, BuildServerConnection)]
   ): Unit = {
     targetToConnectionId.clear()
-    idToConn.foreach { case (id, conn) => targetToConnectionId.put(id, conn) }
+    idToConn.foreach { (id, conn) => targetToConnectionId.put(id, conn) }
   }
 
   def onCreate(source: AbsolutePath): Unit = {

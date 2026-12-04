@@ -96,7 +96,7 @@ class ExtractMethodCodeAction(
         head <- exprs.headOption if returnsValue(expr)
         scopes = enclosingList(head).flatMap(enclosingDef(_))
       } yield {
-        scopes.map { case (defn, block) =>
+        scopes.map { (defn, block) =>
           val defnPos =
             stats(block).find(_.pos.end >= head.pos.end).getOrElse(defn)
           val scopeName = defnTitle(defn)

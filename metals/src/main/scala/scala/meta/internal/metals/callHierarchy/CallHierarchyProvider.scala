@@ -135,12 +135,12 @@ final case class CallHierarchyProvider(
               location.getUri().toAbsolutePath,
             )
           } yield { (reference.symbol, call, location) }
-          val deduplicated = allDefns.groupBy { case (_, call, _) =>
+          val deduplicated = allDefns.groupBy { (_, call, _) =>
             call
           }
           val all = deduplicated.toList.flatMap {
             case ((nameRange, _, enclosingSource), calls) => {
-              val ranges = calls.map { case (_, _, location) =>
+              val ranges = calls.map { (_, _, location) =>
                 location.getRange
               }.distinct
               mbtReferenceProvider
@@ -221,11 +221,11 @@ final case class CallHierarchyProvider(
               bodyRange,
             )
           groupedBySymbol =
-            methodReferences.groupBy { case (occ, _) => occ.symbol }
+            methodReferences.groupBy { (occ, _) => occ.symbol }
           (symbol, occurrencesWithDefs) <- groupedBySymbol.toList
           if !info.visited.contains(symbol)
           localDef = occurrencesWithDefs
-            .flatMap { case (_, defs) => defs.headOption }
+            .flatMap { (_, defs) => defs.headOption }
             .headOption
             // default record classes constructors have that at -1 -1
             .filter(isValidLocation(_))
@@ -246,7 +246,7 @@ final case class CallHierarchyProvider(
                 })
           }
         } yield {
-          val callRanges = occurrencesWithDefs.flatMap { case (occ, _) =>
+          val callRanges = occurrencesWithDefs.flatMap { (occ, _) =>
             occ.range.map(_.toLsp)
           }.toList
           methodDefLocation.map { methodDefLocation =>

@@ -60,7 +60,7 @@ object MetalsTestEnrichments {
   def orderly(lst: Iterable[() => Future[Unit]])(implicit
       ec: ExecutionContext
   ): Future[Unit] =
-    lst.foldLeft(Future.unit) { case (acc, next) =>
+    lst.foldLeft(Future.unit) { (acc, next) =>
       acc.flatMap(_ => next())
     }
 
@@ -75,7 +75,7 @@ object MetalsTestEnrichments {
 
   implicit class XtensionTestClasspath(classpath: Classpath) {
     def bytesSize: String = {
-      val bytes = classpath.entries.foldLeft(0L) { case (a, b) =>
+      val bytes = classpath.entries.foldLeft(0L) { (a, b) =>
         a + Files.size(b.toNIO)
       }
       Memory.approx(bytes)

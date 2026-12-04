@@ -11,10 +11,10 @@ final class DebugWorkspaceLayout(val filesBreakpoints: List[FileBreakpoints]) {
 
 object DebugWorkspaceLayout {
   def apply(layout: String, root: AbsolutePath): DebugWorkspaceLayout = {
-    val files = FileLayout.mapFromString(layout).toList.map {
-      case (name, originalContent) =>
+    val files =
+      FileLayout.mapFromString(layout).toList.map { (name, originalContent) =>
         FileBreakpoints(name, originalContent, root)
-    }
+      }
 
     new DebugWorkspaceLayout(files)
   }

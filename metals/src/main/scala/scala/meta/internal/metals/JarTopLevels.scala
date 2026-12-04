@@ -134,7 +134,7 @@ final class JarTopLevels(conn: () => Connection) extends JarIndexingInfo(conn) {
         symbolStmt = conn().prepareStatement(
           s"insert into toplevel_symbol (symbol, path, jar) values (?, ?, ?)"
         )
-        toplevels.foreach { case (symbol, source) =>
+        toplevels.foreach { (symbol, source) =>
           symbolStmt.setString(1, symbol)
           symbolStmt.setString(2, source.toString)
           symbolStmt.setInt(3, jar)
@@ -295,7 +295,7 @@ class JarIndexingInfo(conn: () => Connection) {
         symbolStmt = conn().prepareStatement(
           s"insert into type_hierarchy (symbol, parent_name, path, jar, is_resolved) values (?, ?, ?, ?, ?)"
         )
-        type_hierarchy.foreach { case (path, symbol, overridden) =>
+        type_hierarchy.foreach { (path, symbol, overridden) =>
           symbolStmt.setString(1, symbol)
           overridden match {
             case ResolvedOverriddenSymbol(name) =>
@@ -351,7 +351,7 @@ class JarIndexingInfo(conn: () => Connection) {
         .headOption
         .map(_ =>
           toplevelMembers.result().groupBy(_._1).map {
-            case (path, toplevelMembers) =>
+            (path, toplevelMembers) =>
               (path, toplevelMembers.map(_._2))
           }
         )
@@ -381,7 +381,7 @@ class JarIndexingInfo(conn: () => Connection) {
           s"insert into toplevel_members (symbol, start_line, start_character, end_line, end_character, path, kind, jar) values (?, ?, ?, ?, ?, ?, ?, ?)"
         )
 
-        toplevelMemberMap.foreach { case (path, toplevelMembers) =>
+        toplevelMemberMap.foreach { (path, toplevelMembers) =>
           toplevelMembers.foreach { toplevelMember =>
             toplevelMemberStmt.setString(1, toplevelMember.symbol)
             toplevelMemberStmt.setInt(2, toplevelMember.range.startLine)

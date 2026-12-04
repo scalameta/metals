@@ -30,10 +30,10 @@ abstract class BaseRangesSuite(name: String) extends BaseLspSuite(name) {
     val files = FileLayout.mapFromString(input)
     val allReferenceLocations = FileLayout.queriesFromFiles(files)
 
-    val expected = files.map { case (fileName, code) =>
+    val expected = files.map { (fileName, code) =>
       fileName -> code.replaceAll("@@", "")
     }
-    val base = files.map { case (fileName, code) =>
+    val base = files.map { (fileName, code) =>
       fileName -> code.replaceAll("(<<|>>|@@)", "")
     }
     val actualScalaVersion = scalaVersion.getOrElse(BuildInfo.scalaVersion)

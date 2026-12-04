@@ -407,7 +407,7 @@ object MetalsEnrichments
         )
         val newOwner: String = s.getKind match {
           case l.SymbolKind.Package =>
-            s.getName.split("\\.").foldLeft(owner) { case (accum, name) =>
+            s.getName.split("\\.").foldLeft(owner) { (accum, name) =>
               Symbols.Global(accum, Descriptor.Package(name))
             }
           case l.SymbolKind.Class | l.SymbolKind.Interface =>
@@ -490,7 +490,7 @@ object MetalsEnrichments
      * Resolve each path segment individually to prevent FileSystem mismatch errors.
      */
     def resolveZipPath(zipPath: Path): AbsolutePath = {
-      zipPath.iterator().asScala.foldLeft(path) { case (accum, filename) =>
+      zipPath.iterator().asScala.foldLeft(path) { (accum, filename) =>
         accum.resolve(filename.toString)
       }
     }
@@ -1540,7 +1540,7 @@ object MetalsEnrichments
   ): Future[List[T]] = {
     toExec
       .grouped(batchSize)
-      .foldLeft(Future.successful(List.empty[List[T]])) { case (accF, toExec) =>
+      .foldLeft(Future.successful(List.empty[List[T]])) { (accF, toExec) =>
         if (isCancelled()) Future.successful(Nil)
         else {
           for {

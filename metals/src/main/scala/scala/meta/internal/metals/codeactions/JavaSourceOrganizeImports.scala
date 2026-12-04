@@ -104,12 +104,12 @@ object JavaSourceOrganizeImports {
   ): Option[l.TextEdit] = Option.unless(original == organized) {
     val prefix = original
       .zip(organized)
-      .takeWhile { case (o, n) => o == n }
+      .takeWhile { (o, n) => o == n }
       .length
     val maxSuffix = math.min(original.length, organized.length) - prefix
     val suffix = original.reverse
       .zip(organized.reverse)
-      .takeWhile { case (o, n) => o == n }
+      .takeWhile { (o, n) => o == n }
       .length
       .min(maxSuffix)
     val input = m.Input.VirtualFile(path.toURI.toString, original)

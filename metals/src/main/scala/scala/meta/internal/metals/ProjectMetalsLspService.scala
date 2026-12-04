@@ -755,7 +755,7 @@ class ProjectMetalsLspService(
 
     if (userConfig.scalaCliEnabled) {
       result ++= scalaCli.lastImportedBuilds.map {
-        case (lastImportedBuild, buildTargetsData) =>
+        (lastImportedBuild, buildTargetsData) =>
           Indexer.BuildTool("scala-cli", buildTargetsData, lastImportedBuild)
       }
     }

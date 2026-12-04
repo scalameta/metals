@@ -128,7 +128,7 @@ object BazelScalaVersionResolver {
             ujson
               .read(buf.toString)
               .obj
-              .map { case (apparent, canonical) =>
+              .map { (apparent, canonical) =>
                 apparent -> canonical.str
               }
               .toMap
@@ -150,6 +150,6 @@ object BazelScalaVersionResolver {
             None
         }
       }
-      .maxByOption { case (_, parsed) => parsed }
-      .map { case (version, _) => version }
+      .maxByOption { (_, parsed) => parsed }
+      .map { (version, _) => version }
 }

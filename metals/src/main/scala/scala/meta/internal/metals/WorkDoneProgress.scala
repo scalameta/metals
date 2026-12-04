@@ -363,7 +363,7 @@ class WorkDoneProgress(
     value.onComplete { _ =>
       task.wasFinished.set(true)
       endProgress(token)
-      metricName.foreach { case (name, metrics) =>
+      metricName.foreach { (name, metrics) =>
         metrics.recordEvent(infra.Event.duration(name, task.timer.elapsed))
       }
     }

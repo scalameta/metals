@@ -161,7 +161,7 @@ class MbtReferenceProvider(
       taskProgress => {
         val timer = new Timer(time)
         Future(doImplementations(path, pos, taskProgress, createOutput)).map {
-          case (results, symbol) =>
+          (results, symbol) =>
             metrics.recordEvent(
               Event
                 .duration("find_implementations", timer.elapsed)
@@ -646,7 +646,7 @@ class MbtReferenceProvider(
     scribe.info(
       s"references: found $resultCount reference results in $timer"
     )
-    val results = referenceResults.iterator.map { case (symbol, locations) =>
+    val results = referenceResults.iterator.map { (symbol, locations) =>
       ReferencesResult(
         symbol,
         locations.toSeq,
@@ -802,7 +802,7 @@ class MbtReferenceProvider(
           path -> md5
       }.toMap
 
-      val toIndex = pathsWithMd5.filter { case (path, md5) =>
+      val toIndex = pathsWithMd5.filter { (path, md5) =>
         Option(cache.get(path)) match {
           case Some(doc) if doc.md5 == md5 =>
             docs += doc

@@ -45,7 +45,7 @@ class FindTextInDependencyJars(
     readInclude.zipWith(readPattern) { (maybeInclude, maybePattern) =>
       maybeInclude
         .zip(maybePattern)
-        .map { case (include, pattern) =>
+        .map { (include, pattern) =>
           val allLocations = mutable.ArrayBuffer.empty[Location]
           val includeMatcher = Nio(s"glob:**$include")
           val excludeMatcher =
@@ -55,7 +55,7 @@ class FindTextInDependencyJars(
             buildTargets.allWorkspaceJars.map((_, false)) ++
               buildTargets.allSourceJars.map((_, true))
 
-          allJars.foreach { case (classpathEntry, isSourceJar) =>
+          allJars.foreach { (classpathEntry, isSourceJar) =>
             try {
               val locations: List[Location] =
                 if (

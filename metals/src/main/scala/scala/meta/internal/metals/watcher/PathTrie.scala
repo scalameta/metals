@@ -41,7 +41,7 @@ class PathTrie private (root: Node) {
         case Multi(children, terminal) =>
           if (terminal || children.size > availableRoots) acc :: Nil
           else
-            children.flatMap { case (segment, child) =>
+            children.flatMap { (segment, child) =>
               go(acc.resolve(segment), child, availableRoots / children.size)
             }
       }
@@ -74,7 +74,7 @@ object PathTrie {
           Single(singleGroup._1, construct(singleGroup._2), terminal)
         case _ =>
           val children = groupedNonEmptyPaths.map {
-            case (topSegment, tailSegments) =>
+            (topSegment, tailSegments) =>
               topSegment -> construct(tailSegments)
           }.toMap
           Multi(children, terminal)

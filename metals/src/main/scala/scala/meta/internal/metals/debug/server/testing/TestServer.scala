@@ -106,7 +106,7 @@ final class TestServer(
         }
         scribe.debug(s"Sent task defs to test server: $taskDefsDescription")
 
-        runners.foreach { case (frameworkClass, runner) =>
+        runners.foreach { (frameworkClass, runner) =>
           scribe.debug(
             s"Sending runner to test server: ${frameworkClass} ${runner.args.toList}"
           )

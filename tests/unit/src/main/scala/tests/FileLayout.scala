@@ -21,7 +21,7 @@ object FileLayout {
 
     val queries = singleQuery match {
       case None =>
-        files.flatMap { case (file, code) =>
+        files.flatMap { (file, code) =>
           code.indicesOf("<<").map { ind =>
             val updated =
               code.substring(0, ind + 3) + "@@" + code.substring(ind + 3)
@@ -61,7 +61,7 @@ object FileLayout {
       charset: Charset = StandardCharsets.UTF_8,
   ): AbsolutePath = {
     if (!layout.trim.isEmpty) {
-      mapFromString(layout).foreach { case (path, contents) =>
+      mapFromString(layout).foreach { (path, contents) =>
         val file =
           path.split("/").foldLeft(root)(_ resolve _)
         val parent = file.toNIO.getParent

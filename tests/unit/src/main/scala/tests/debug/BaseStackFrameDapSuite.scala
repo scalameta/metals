@@ -187,7 +187,7 @@ abstract class BaseStackFrameDapSuite(
     assertEquals(scopeLocal.size, expectedVariables.size)
     scopeLocal
       .zip(expectedVariables)
-      .foreach { case (variable, assert) => assert(variable.toString) }
+      .foreach { (variable, assert) => assert(variable.toString) }
   }
 
   def assertStackFrame(
@@ -218,7 +218,7 @@ abstract class BaseStackFrameDapSuite(
         assertEquals(frames.size, expectedFrames.size)
         frames
           .zip(expectedFrames)
-          .foreach { case (frame, assert) => assert(frame) }
+          .foreach { (frame, assert) => assert(frame) }
       }
     }
   }

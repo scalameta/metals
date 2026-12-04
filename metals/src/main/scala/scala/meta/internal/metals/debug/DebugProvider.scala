@@ -643,7 +643,7 @@ class DebugProvider(
           )
         }
         .groupBy(_._1)
-        .map { case (framework, entries) =>
+        .map { (framework, entries) =>
           framework -> entries.map(_._2).toList
         }
     }
@@ -1006,7 +1006,7 @@ object DebugProvider {
       environmentVariables: Map[String, String],
   ) {
     def environmentVariablesAsStrings: List[String] =
-      environmentVariables.map { case (k, v) => s"$k=$v" }.toList
+      environmentVariables.map { (k, v) => s"$k=$v" }.toList
   }
 
   def scalaTestLocalRunSettings(
@@ -1030,7 +1030,7 @@ object DebugProvider {
   }
 
   def createEnvList(env: ju.Map[String, String]): List[String] = {
-    env.asScala.map { case (key, value) =>
+    env.asScala.map { (key, value) =>
       s"$key=$value"
     }.toList
   }
@@ -1044,7 +1044,7 @@ object DebugProvider {
         val path = AbsolutePath(file)(workspace)
         DotEnvFileParser
           .parse(path)
-          .map(_.map { case (key, value) => s"$key=$value" }.toList)
+          .map(_.map { (key, value) => s"$key=$value" }.toList)
       }
       .getOrElse(Future.successful(List.empty))
 

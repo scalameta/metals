@@ -64,7 +64,7 @@ abstract class BaseCallHierarchySuite(name: String) extends BaseLspSuite(name) {
       if (item.isEmpty)
         files
           .find(_._2.contains("@@"))
-          .map { case (fileName, code) =>
+          .map { (fileName, code) =>
             (fileName, code.replaceAll(toEscape(false), ""))
           }
           .getOrElse {
@@ -77,17 +77,17 @@ abstract class BaseCallHierarchySuite(name: String) extends BaseLspSuite(name) {
     val pattern = """(<\??<)(\w*)(>\??>)(\/\*((\d|,)+)\*\/)""".r
 
     val identifiers = files
-      .flatMap { case (_, code) =>
+      .flatMap { (_, code) =>
         pattern.findAllMatchIn(code).map(_.group(5).split(","))
       }
       .flatten
       .toSet
 
-    val base = files.map { case (fileName, code) =>
+    val base = files.map { (fileName, code) =>
       fileName -> code.replaceAll(toEscape(), "")
     }
 
-    val expected = files.map { case (fileName, code) =>
+    val expected = files.map { (fileName, code) =>
       val codeWithoutCursorPos = code.replaceAll("@@", "")
       fileName -> identifiers
         .map(id =>
@@ -147,7 +147,7 @@ abstract class BaseCallHierarchySuite(name: String) extends BaseLspSuite(name) {
         (calls, Map.empty[String, CallHierarchyItem])
       ) { case ((calls, checked), id) =>
         val (remaining, item) = server.assertCallHierarchy(
-          expected.map { case (fileName, codes) => fileName -> codes(id) },
+          expected.map { (fileName, codes) => fileName -> codes(id) },
           base,
           mayItem.map(_.getUri()).filter(_ => isOutgoingCall),
           calls,

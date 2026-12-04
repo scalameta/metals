@@ -201,7 +201,7 @@ class ScalafmtConfigSuite extends BaseSuite {
   private def fileOverrides(
       values: (String, ScalafmtDialect)*
   ): List[(PathMatcher, ScalafmtDialect)] =
-    values.map { case (pattern, dialect) =>
+    values.map { (pattern, dialect) =>
       PathMatcher.Nio(pattern) -> dialect
     }.toList
 

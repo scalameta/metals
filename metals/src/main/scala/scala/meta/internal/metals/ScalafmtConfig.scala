@@ -100,7 +100,7 @@ object ScalafmtConfig {
       else {
         val sep = System.lineSeparator
         val values = overrides
-          .map { case (key, dialect) =>
+          .map { (key, dialect) =>
             s"""|  "$key" {
                 |     runner.dialect = ${dialect.value}
                 |  }""".stripMargin
@@ -174,12 +174,12 @@ object ScalafmtConfig {
               .partition(_._1.startsWith("lang:"))
 
           val overrides =
-            globs.map { case (key, dialect) =>
+            globs.map { (key, dialect) =>
               val glob = if (key.startsWith(".")) s"glob:**$key" else key
               PathMatcher.Nio(glob) -> dialect
             }
           val langOverrides =
-            langs.map { case (lang, dialect) =>
+            langs.map { (lang, dialect) =>
               lang.stripPrefix("lang:") -> dialect
             }.toMap
           (overrides, langOverrides)
@@ -259,7 +259,7 @@ object StandardConvention {
         ("scala-2", ScalafmtDialect.Scala3),
       )
 
-    defaults.flatMap { case (language, default) =>
+    defaults.flatMap { (language, default) =>
       val dialect = langMap.get(language).getOrElse(default)
       modules.map { module =>
         (PathMatcher.Nio(s"glob:**/src/$module/$language/**"), dialect)

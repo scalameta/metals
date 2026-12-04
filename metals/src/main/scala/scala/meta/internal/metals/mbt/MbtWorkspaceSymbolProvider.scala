@@ -1194,7 +1194,7 @@ class MbtWorkspaceSymbolProvider(
     )
     tmp.toFile.deleteOnExit()
     Using(bufferedOutputStream) { out =>
-      documents.foreach { case (path, doc) =>
+      documents.foreach { (path, doc) =>
         if (!path.exists) {
           this.documents.remove(path)
         } else {

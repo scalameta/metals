@@ -880,7 +880,7 @@ abstract class MetalsLspService(
 
   def onShutdown(): Unit = {
     tables.fingerprints.save(fingerprints.getAllFingerprints().filter {
-      case (path, _) => path.isScalaOrJava && !isDependencySource(path)
+      (path, _) => path.isScalaOrJava && !isDependencySource(path)
     })
     cancel()
   }
@@ -1639,7 +1639,7 @@ abstract class MetalsLspService(
     referencesResult
       .flatMap(_.locations)
       .groupBy(_.getUri())
-      .flatMap { case (_, locs) =>
+      .flatMap { (_, locs) =>
         locs.sortWith(sortByLocationPosition).distinct
       }
       .toSeq
@@ -2013,7 +2013,7 @@ abstract class MetalsLspService(
       for {
         sym <- definitionProvider
           .symbolOccurrence(path, pos)
-          .map { case (occ, _) =>
+          .map { (occ, _) =>
             occ.symbol
           }
           .orElse {

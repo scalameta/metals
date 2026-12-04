@@ -122,7 +122,7 @@ class JavaTreesLineMapRaceSuite extends BaseSuite {
           s"$label range" -> method.range,
           s"$label nameRange" -> method.nameRange,
           s"$label bodyRange" -> method.bodyRange,
-        ).flatMap { case (rangeLabel, range) =>
+        ).flatMap { (rangeLabel, range) =>
           positionErrors(rangeLabel, range)
         }
     }

@@ -175,7 +175,7 @@ case class DebugeeProject(
     jvmOptions: List[String],
 ) {
   def environmentVariablesAsStrings: Iterator[String] =
-    environmentVariables.iterator.map { case (k, v) => s"$k=$v" }
+    environmentVariables.iterator.map { (k, v) => s"$k=$v" }
 
   /**
    * Merge the build server's JVM options with the user-provided ones (e.g. from

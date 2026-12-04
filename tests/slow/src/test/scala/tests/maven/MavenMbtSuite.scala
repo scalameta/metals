@@ -546,7 +546,7 @@ class MavenMbtSuite extends munit.FunSuite {
       workspace: Path,
       entries: (String, Option[String], String)*
   ): Path = {
-    val resolved = entries.toList.map { case (version, vendor, name) =>
+    val resolved = entries.toList.map { (version, vendor, name) =>
       (version, vendor, fakeJdk(workspace, name, s"$version.0.1"))
     }
     writeToolchains(workspace.resolve("toolchains.xml"), resolved*)
@@ -556,7 +556,7 @@ class MavenMbtSuite extends munit.FunSuite {
       dest: Path,
       entries: (String, Option[String], Path)*
   ): Path = {
-    val blocks = entries.map { case (version, vendor, path) =>
+    val blocks = entries.map { (version, vendor, path) =>
       val vendorXml =
         vendor.map(v => s"\n      <vendor>$v</vendor>").getOrElse("")
       s"""|  <toolchain>

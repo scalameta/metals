@@ -47,7 +47,7 @@ class TimeoutSuite extends FunSuite {
 
   test("no-timeout") {
     FutureWithTimeout(duration, onTimeout)(ExampleFutures.fast).future.map {
-      case (res, time) =>
+      (res, time) =>
         assert(time.toMillis >= ExampleFutures.timeStep)
         assertEquals(res, 1)
     }

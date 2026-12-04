@@ -84,7 +84,7 @@ final class Diagnostics(
   }
 
   def allDiagnostics: Seq[(AbsolutePath, Diagnostic)] =
-    diagnostics.toList.flatMap { case (path, queue) =>
+    diagnostics.toList.flatMap { (path, queue) =>
       queue.asScala.map(diag => (path, diag.diagnostic))
     }
 
@@ -133,10 +133,10 @@ final class Diagnostics(
     val isBazel = buildTargets.buildServerOf(target).exists(_.isBazel)
     if (isBazel) {
       diagnostics
-        .filter { case (path, _) =>
+        .filter { (path, _) =>
           buildTargets.inverseSources(path).exists(target => target == target)
         }
-        .foreach { case (path, queue) =>
+        .foreach { (path, queue) =>
           val updatedQueue = queue.asScala.filter {
             case DiagnosticWithOrigin(_, diagOriginId) =>
               diagOriginId == originId

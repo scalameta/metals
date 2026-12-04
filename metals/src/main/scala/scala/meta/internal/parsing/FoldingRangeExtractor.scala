@@ -321,7 +321,7 @@ final class FoldingRangeExtractor(
                   startFoldIfEOL = true,
                 )
 
-              startPosAndAdjust.map { case (startPos, adjust) =>
+              startPosAndAdjust.map { (startPos, adjust) =>
                 (range(defn.pos.input, startPos, defn.pos.end), adjust)
               }
             } else {
