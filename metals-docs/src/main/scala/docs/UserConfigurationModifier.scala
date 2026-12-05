@@ -45,7 +45,7 @@ class UserConfigurationModifier extends StringModifier {
   ): String = {
 
     def render(
-        option: ConfigurationOption[_, _],
+        option: ConfigurationOption[?, ?],
         topFieldKey: Option[String],
     ): String = {
       val renderedExample = topFieldKey match {
@@ -76,7 +76,7 @@ class UserConfigurationModifier extends StringModifier {
 
     UserConfiguration.settings
       .map {
-        case option: ObjectConfigurationOption[_] =>
+        case option: ObjectConfigurationOption[?] =>
           option -> option.subFields
 
         case other => other -> Nil
@@ -107,7 +107,7 @@ class UserConfigurationModifier extends StringModifier {
         s"""$indent"$key": $example"""
     }
 
-  private def markdownDefault(option: ConfigurationOption[_, _]): String = {
+  private def markdownDefault(option: ConfigurationOption[?, ?]): String = {
     option.defaultDescription.getOrElse {
       option.default match {
         case "" => """empty string `""`."""
