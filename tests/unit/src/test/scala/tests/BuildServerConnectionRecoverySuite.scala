@@ -522,9 +522,122 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
     } yield ()
   }
 
+  test("obsolete-socket-completion-does-not-trigger-reconnect") {
+    val workspace = AbsolutePath(
+      Files.createTempDirectory("metals-bsp-obsolete-socket")
+    )
+    val attempt = new AtomicInteger(0)
+    val disconnectCount = new AtomicInteger(0)
+    val finished1 = Promise[Unit]()
+    val finished2 = Promise[Unit]()
+    var firstServerClose: () => Unit = () => ()
+    var secondServerClose: () => Unit = () => ()
+    var thirdServerClose: () => Unit = () => ()
+    val reconnectedToV2 = new CountDownLatch(1)
+    val reconnectedToV3 = new CountDownLatch(1)
+
+    val spyingBuildClient = new MetalsBuildClient {
+      override def onBuildShowMessage(params: l.MessageParams): Unit = ()
+      override def onBuildLogMessage(params: l.MessageParams): Unit = ()
+      override def onBuildPublishDiagnostics(
+          params: b.PublishDiagnosticsParams
+      ): Unit = ()
+      override def onBuildTargetDidChange(
+          params: b.DidChangeBuildTarget
+      ): Unit = ()
+      override def onBuildTargetCompileReport(params: b.CompileReport): Unit =
+        ()
+      override def buildHasErrors(
+          buildTargetId: b.BuildTargetIdentifier
+      ): Boolean = false
+      override def buildHasErrors(file: AbsolutePath): Boolean = false
+      override def buildHasErrors: Boolean = false
+      override def onBuildServerDisconnect(
+          connection: BuildServerConnection
+      ): Unit = {
+        val _ = connection
+        disconnectCount.incrementAndGet()
+        ()
+      }
+    }
+
+    val connect: () => Future[SocketConnection] = () => {
+      attempt.incrementAndGet() match {
+        case 1 =>
+          val (socket, close) =
+            createFakeSocket("1.0", finishedPromise = finished1)
+          firstServerClose = close
+          Future.successful(socket)
+        case 2 =>
+          val (socket, close) =
+            createFakeSocket("2.0", finishedPromise = finished2)
+          secondServerClose = close
+          Future.successful(socket)
+        case _ =>
+          val (socket, close) = createFakeSocket("3.0")
+          thirdServerClose = close
+          Future.successful(socket)
+      }
+    }
+
+    for {
+      conn <- BuildServerConnection.fromSockets(
+        projectRoot = workspace,
+        bspTraceRoot = workspace,
+        localClient = spyingBuildClient,
+        languageClient = noopConfiguredClient,
+        connect = connect,
+        requestTimeOutNotification = null,
+        reconnectNotification = null,
+        config = MetalsServerConfig.default.copy(askToReconnect = false),
+        userConfiguration = UserConfiguration(),
+        serverName = "test-bsp",
+        retry = 0,
+        workDoneProgress = new WorkDoneProgress(NoopLanguageClient, Time.system),
+      )
+      _ = conn.onReconnection { c =>
+        if (c.version == "2.0") reconnectedToV2.countDown()
+        else if (c.version == "3.0") reconnectedToV3.countDown()
+        Future.unit
+      }
+      // Drop the first server so a request triggers reconnect to v2.
+      _ = firstServerClose()
+      _ <- conn.workspaceBuildTargets()
+      _ = assert(
+        reconnectedToV2.await(5, TimeUnit.SECONDS),
+        "Expected reconnect callback for v2",
+      )
+      _ = assertEquals(conn.version, "2.0")
+      _ = assertEquals(attempt.get(), 2)
+      _ = assertEquals(disconnectCount.get(), 1)
+      // Complete the obsolete v1 socket's finishedPromise after v2 is active:
+      // must NOT trigger reconnect or progress cleanup.
+      _ = finished1.trySuccess(())
+      _ = Thread.sleep(50)
+      _ <- conn.workspaceBuildTargets()
+      _ = assertEquals(conn.version, "2.0")
+      _ = assertEquals(attempt.get(), 2)
+      _ = assertEquals(disconnectCount.get(), 1)
+      // Complete the active v2 socket's finishedPromise:
+      // MUST trigger progress cleanup and reconnect to v3.
+      _ = finished2.trySuccess(())
+      _ = assert(
+        reconnectedToV3.await(5, TimeUnit.SECONDS),
+        "Expected reconnect to v3 when active v2 socket completed",
+      )
+      _ = assertEquals(conn.version, "3.0")
+      _ = assertEquals(attempt.get(), 3)
+      _ = assertEquals(disconnectCount.get(), 2)
+      _ <- conn.shutdown()
+      _ = secondServerClose()
+      _ = thirdServerClose()
+    } yield ()
+  }
+
   private def createFakeSocket(
       version: String,
       onCompile: () => Unit = () => (),
+      finishedPromise: Promise[Unit] = Promise[Unit](),
   ): (SocketConnection, () => Unit) = {
     val clientToServerOut = new PipedOutputStream()
     val clientToServerIn = new PipedInputStream(clientToServerOut)
@@ -558,7 +671,7 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
           serverToClientIn.close()
         }
       ),
-      finishedPromise = Promise[Unit](),
+      finishedPromise = finishedPromise,
     )
     (socket, closeServer)
   }

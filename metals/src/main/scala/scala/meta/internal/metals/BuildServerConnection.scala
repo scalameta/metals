@@ -69,7 +69,8 @@ class BuildServerConnection private (
     Timeout.default(FiniteDuration(minutes, TimeUnit.MINUTES))
   )
 
-  @volatile private var connection = Future.successful(initialConnection)
+  private val initialConnectionFuture = Future.successful(initialConnection)
+  @volatile private var connection = initialConnectionFuture
   private def reestablishConnection(
       original: Future[BuildServerConnection.LauncherConnection]
   ) = {
@@ -99,7 +100,9 @@ class BuildServerConnection private (
   private def capabilities: BuildServerCapabilities =
     initialConnection.capabilities
 
-  initialConnection.setReconnect(() => reconnect().ignoreValue)
+  initialConnection.setReconnect(() =>
+    reconnect(initialConnectionFuture).ignoreValue
+  )
 
   def isBloop: Boolean = name == BloopServers.name
 
@@ -520,21 +523,26 @@ class BuildServerConnection private (
   }
 
   private def reconnect(
-      expected: Future[BuildServerConnection.LauncherConnection] = connection
+      expected: Future[BuildServerConnection.LauncherConnection]
   ): Future[BuildServerConnection.LauncherConnection] = {
     if (!isShuttingDown.get()) {
       synchronized {
         // if the future is different then the connection is already being reestablished
         if (connection eq expected) {
           localClient.onBuildServerDisconnect(this)
-          connection = askUser(expected).map { conn =>
+          val nextConnection = askUser(expected).map { conn =>
             // version can change when reconnecting
             _version.set(conn.version)
             requestRegistry.addOngoingRequest(conn.cancelables)
-            conn.setReconnect(() => reconnect().ignoreValue)
             conn
           }
-          connection.foreach(_ => onReconnection.get()(this))
+          connection = nextConnection
+          nextConnection.foreach { conn =>
+            if (!expected.value.flatMap(_.toOption).exists(_ eq conn)) {
+              conn.setReconnect(() => reconnect(nextConnection).ignoreValue)
+              onReconnection.get()(this)
+            }
+          }
         }
         connection
       }
@@ -587,9 +595,8 @@ class BuildServerConnection private (
       activeConnection
         .flatMap { launcherConnection =>
           runWithCanceling(launcherConnection).recoverWith {
-            case t
-                if !isRequestCancelled.get() && BuildServerConnection
-                  .unwrapError(t)
+            case io: JsonRpcException
+                if !isRequestCancelled.get() && io.getCause
                   .isInstanceOf[IOException] =>
               reconnect(activeConnection)
                 .flatMap(conn => runWithCanceling(conn))
