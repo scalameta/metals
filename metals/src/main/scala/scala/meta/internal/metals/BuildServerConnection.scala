@@ -548,64 +548,76 @@ class BuildServerConnection private (
       restartByDefault: Boolean = false,
   ): CompletableFuture[T] = {
     val localCancelable = new MutableCancelable()
+    val isRequestCancelled = new AtomicBoolean(false)
     def runWithCanceling(
         launcherConnection: BuildServerConnection.LauncherConnection
     ): Future[T] = {
-      val CancelableFuture(result, cancelable) = requestRegistry.register(
-        action = () => action(launcherConnection.server),
-        timeout = timeout,
-        cancelByDefault = restartByDefault,
-      )
-      localCancelable.add(cancelable)
-      result.onComplete(_ => localCancelable.remove(cancelable))
-      result
-    }
-
-    val original = connection
-    val activeConnection =
-      if (original.value.exists(_.isFailure)) reconnect(original)
-      else original
-    val actionFuture = activeConnection
-      .flatMap { launcherConnection =>
-        runWithCanceling(launcherConnection).recoverWith {
-          case t
-              if BuildServerConnection
-                .unwrapError(t)
-                .isInstanceOf[IOException] =>
-            reconnect(activeConnection).flatMap(conn => runWithCanceling(conn))
+      if (isRequestCancelled.get()) {
+        Future.failed(new CancellationException())
+      } else {
+        val CancelableFuture(result, cancelable) = requestRegistry.register(
+          action = () => action(launcherConnection.server),
+          timeout = timeout,
+          cancelByDefault = restartByDefault,
+        )
+        localCancelable.add(cancelable)
+        if (isRequestCancelled.get()) {
+          localCancelable.cancel()
         }
+        result.onComplete(_ => localCancelable.remove(cancelable))
+        result
       }
-      .recoverWith {
-        case t
-            if implicitly[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
-          val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
-          val message = onFail
-            .map { case (_, msg) => msg }
-            .getOrElse(s"Failed to run request with params ${name}")
-
-          t match {
-            case _: CancellationException =>
-              scribe.info(message)
-            case issue: MessageIssueException =>
-              scribe.info(issue.getRpcMessage().toString())
-            case _ =>
-              scribe.info(message, t)
-          }
-          onFail
-            .map { case (defaultResult, _) =>
-              Future.successful(defaultResult)
-            }
-            .getOrElse({
-              Future.failed(new MetalsBspException(name, t))
-            })
-      }
+    }
 
     CancelTokens.future { token =>
       token.onCancel().asScala.onComplete {
-        case Success(java.lang.Boolean.TRUE) => localCancelable.cancel()
+        case Success(java.lang.Boolean.TRUE) =>
+          isRequestCancelled.set(true)
+          localCancelable.cancel()
         case _ =>
       }
-      actionFuture
+
+      val original = connection
+      val activeConnection =
+        if (original.value.exists(_.isFailure)) reconnect(original)
+        else original
+      activeConnection
+        .flatMap { launcherConnection =>
+          runWithCanceling(launcherConnection).recoverWith {
+            case t
+                if !isRequestCancelled.get() && BuildServerConnection
+                  .unwrapError(t)
+                  .isInstanceOf[IOException] =>
+              reconnect(activeConnection)
+                .flatMap(conn => runWithCanceling(conn))
+          }
+        }
+        .recoverWith {
+          case t
+              if implicitly[
+                ClassTag[T]
+              ].runtimeClass.getSimpleName != "Object" =>
+            val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
+            val message = onFail
+              .map { case (_, msg) => msg }
+              .getOrElse(s"Failed to run request with params ${name}")
+
+            t match {
+              case _: CancellationException =>
+                scribe.info(message)
+              case issue: MessageIssueException =>
+                scribe.info(issue.getRpcMessage().toString())
+              case _ =>
+                scribe.info(message, t)
+            }
+            onFail
+              .map { case (defaultResult, _) =>
+                Future.successful(defaultResult)
+              }
+              .getOrElse({
+                Future.failed(new MetalsBspException(name, t))
+              })
+        }
     }
   }
 

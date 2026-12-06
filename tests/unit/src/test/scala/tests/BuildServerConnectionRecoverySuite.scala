@@ -451,15 +451,87 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
     } yield ()
   }
 
+  test("cancel-while-reconnect-pending-prevents-replacement-dispatch") {
+    val workspace = AbsolutePath(
+      Files.createTempDirectory("metals-bsp-cancel-reconnect")
+    )
+    val attempt = new AtomicInteger(0)
+    var firstServerClose: () => Unit = () => ()
+    var secondServerClose: () => Unit = () => ()
+    val reconnectStarted = new CountDownLatch(1)
+    val reconnectGate = Promise[SocketConnection]()
+    val replacementCompileCalls = new AtomicInteger(0)
+
+    val connect: () => Future[SocketConnection] = () => {
+      attempt.incrementAndGet() match {
+        case 1 =>
+          val (socket, close) = createFakeSocket("1.0")
+          firstServerClose = close
+          Future.successful(socket)
+        case _ =>
+          reconnectStarted.countDown()
+          reconnectGate.future
+      }
+    }
+
+    for {
+      conn <- BuildServerConnection.fromSockets(
+        projectRoot = workspace,
+        bspTraceRoot = workspace,
+        localClient = noopBuildClient,
+        languageClient = noopConfiguredClient,
+        connect = connect,
+        requestTimeOutNotification = null,
+        reconnectNotification = null,
+        config = MetalsServerConfig.default.copy(askToReconnect = false),
+        userConfiguration = UserConfiguration(),
+        serverName = "test-bsp",
+        retry = 0,
+        workDoneProgress = new WorkDoneProgress(NoopLanguageClient, Time.system),
+      )
+      // Drop the first server so `compile` hits IOException and blocks on reconnect.
+      _ = firstServerClose()
+      compileFuture = conn.compile(
+        new b.CompileParams(Collections.emptyList()),
+        timeout = None,
+      )
+      _ = assert(
+        reconnectStarted.await(5, TimeUnit.SECONDS),
+        "Expected reconnect to start after broken pipe",
+      )
+      // Cancel while reconnect is still pending so `localCancelable` drains
+      // before the replacement server is ready.
+      _ = assert(compileFuture.cancel(true))
+      _ = Thread.sleep(50)
+      (socket2, close2) = createFakeSocket(
+        "2.0",
+        onCompile = () => {
+          replacementCompileCalls.incrementAndGet()
+          ()
+        },
+      )
+      _ = secondServerClose = close2
+      _ = reconnectGate.success(socket2)
+      // Verify the reconnected server is healthy and the cancelled compile was not dispatched.
+      targets <- conn.workspaceBuildTargets()
+      _ = assertEquals(targets.getTargets().size(), 0)
+      _ = assertEquals(conn.version, "2.0")
+      _ = assertEquals(replacementCompileCalls.get(), 0)
+      _ <- conn.shutdown()
+      _ = secondServerClose()
+    } yield ()
+  }
+
   private def createFakeSocket(
-      version: String
+      version: String,
+      onCompile: () => Unit = () => (),
   ): (SocketConnection, () => Unit) = {
     val clientToServerOut = new PipedOutputStream()
     val clientToServerIn = new PipedInputStream(clientToServerOut)
     val serverToClientOut = new PipedOutputStream()
     val serverToClientIn = new PipedInputStream(serverToClientOut)
 
-    val fakeServer = new FakeBspServer(version)
+    val fakeServer = new FakeBspServer(version, onCompile)
     val serverLauncher = new Launcher.Builder[MetalsBuildClient]()
       .setLocalService(fakeServer)
       .setRemoteInterface(classOf[MetalsBuildClient])
@@ -514,7 +586,7 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
     override def buildHasErrors: Boolean = false
   }
 
-  private class FakeBspServer(version: String) {
+  private class FakeBspServer(version: String, onCompile: () => Unit) {
     @JsonRequest("build/initialize")
     def buildInitialize(
         params: b.InitializeBuildParams
@@ -538,6 +610,15 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
       CompletableFuture.completedFuture(
         new b.WorkspaceBuildTargetsResult(Collections.emptyList())
       )
+
+    @JsonRequest("buildTarget/compile")
+    def buildTargetCompile(
+        params: b.CompileParams
+    ): CompletableFuture[b.CompileResult] = {
+      val _ = params
+      onCompile()
+      CompletableFuture.completedFuture(new b.CompileResult(b.StatusCode.OK))
+    }
 
     @JsonRequest("build/shutdown")
     def buildShutdown(): CompletableFuture[Object] =
