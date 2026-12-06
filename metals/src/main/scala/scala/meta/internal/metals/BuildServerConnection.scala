@@ -51,6 +51,7 @@ class BuildServerConnection private (
       BuildServerConnection.LauncherConnection
     ],
     initialConnection: BuildServerConnection.LauncherConnection,
+    localClient: MetalsBuildClient,
     languageClient: ConfiguredLanguageClient,
     reconnectNotification: DismissedNotifications#Notification,
     requestTimeOutNotification: DismissedNotifications#Notification,
@@ -189,6 +190,7 @@ class BuildServerConnection private (
           conn.optLivenessMonitor.foreach(_.shutdown())
           // Cancel pending compilations on our side, this is not needed for Bloop.
           cancel()
+          localClient.onBuildServerDisconnect(this)
           // Destroy the BSP process so a cancelled or replaced connect cannot
           // leave mill --bsp running and auto-reconnecting.
           Cancelable.cancelAll(conn.cancelables)
@@ -520,6 +522,7 @@ class BuildServerConnection private (
       synchronized {
         // if the future is different then the connection is already being reestablished
         if (connection eq original) {
+          localClient.onBuildServerDisconnect(this)
           connection = askUser(original).map { conn =>
             // version can change when reconnecting
             _version.set(conn.version)
@@ -771,6 +774,7 @@ object BuildServerConnection {
       new BuildServerConnection(
         () => setupServerWithRecovery(retry, alreadyRecovered = false),
         connection,
+        localClient,
         languageClient,
         requestTimeOutNotification,
         reconnectNotification,

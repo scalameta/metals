@@ -35,4 +35,7 @@ trait MetalsBuildClient {
   def buildHasErrors(file: AbsolutePath): Boolean
 
   def buildHasErrors: Boolean
+
+  /** Called when a build server connection is lost or shut down. */
+  def onBuildServerDisconnect(connection: BuildServerConnection): Unit = ()
 }
