@@ -6,11 +6,14 @@ import java.net.URI
 import java.util.Collections
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+import scala.annotation.tailrec
 import scala.build.bsp.WrappedSourcesItem
 import scala.build.bsp.WrappedSourcesParams
 import scala.build.bsp.WrappedSourcesResult
@@ -514,13 +517,14 @@ class BuildServerConnection private (
     }
   }
 
-  private def reconnect(): Future[BuildServerConnection.LauncherConnection] = {
-    val original = connection
+  private def reconnect(
+      expected: Future[BuildServerConnection.LauncherConnection] = connection
+  ): Future[BuildServerConnection.LauncherConnection] = {
     if (!isShuttingDown.get()) {
       synchronized {
         // if the future is different then the connection is already being reestablished
-        if (connection eq original) {
-          connection = askUser(original).map { conn =>
+        if (connection eq expected) {
+          connection = askUser(expected).map { conn =>
             // version can change when reconnecting
             _version.set(conn.version)
             requestRegistry.addOngoingRequest(conn.cancelables)
@@ -558,15 +562,20 @@ class BuildServerConnection private (
     }
 
     val original = connection
-    val actionFuture = original
+    val activeConnection =
+      if (original.value.exists(_.isFailure)) reconnect(original)
+      else original
+    val actionFuture = activeConnection
       .flatMap { launcherConnection =>
-        runWithCanceling(launcherConnection)
+        runWithCanceling(launcherConnection).recoverWith {
+          case t
+              if BuildServerConnection
+                .unwrapError(t)
+                .isInstanceOf[IOException] =>
+            reconnect(activeConnection).flatMap(conn => runWithCanceling(conn))
+        }
       }
       .recoverWith {
-        case io: JsonRpcException if io.getCause.isInstanceOf[IOException] =>
-          synchronized {
-            reconnect().flatMap(conn => runWithCanceling(conn))
-          }
         case t
             if implicitly[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
           val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
@@ -604,6 +613,15 @@ class BuildServerConnection private (
 
 object BuildServerConnection {
 
+  @tailrec
+  private def unwrapError(error: Throwable): Throwable =
+    error match {
+      case e @ (_: ExecutionException | _: CompletionException |
+          _: JsonRpcException) if e.getCause != null && (e.getCause ne e) =>
+        unwrapError(e.getCause)
+      case other => other
+    }
+
   /**
    * What to do after an attempt to connect to the build server has failed.
    *
@@ -630,7 +648,7 @@ object BuildServerConnection {
         retriesLeft: Int,
         alreadyRecovered: Boolean,
     ): RecoverConnectAction =
-      error match {
+      unwrapError(error) match {
         case (_: TimeoutException | _: IOException)
             if retriesLeft > 0 && !alreadyRecovered =>
           RecoverAndRetry
@@ -699,10 +717,20 @@ object BuildServerConnection {
               userConfiguration,
             )
           } catch {
-            case e: TimeoutException =>
+            case NonFatal(e) =>
               conn.cancelables.foreach(_.cancel())
               stopListening.cancel()
-              scribe.error("Timeout waiting for 'build/initialize' response")
+              e match {
+                case _: TimeoutException =>
+                  scribe.error(
+                    "Timeout waiting for 'build/initialize' response"
+                  )
+                case _ =>
+                  scribe.error(
+                    "Error waiting for 'build/initialize' response",
+                    e,
+                  )
+              }
               throw e
           }
 
