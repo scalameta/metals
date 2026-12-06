@@ -505,12 +505,12 @@ class BuildServerConnection private (
               reestablishConnection(original)
             case response if response == Messages.DisconnectedServer.notNow =>
               reconnectNotification.dismiss(5, TimeUnit.MINUTES)
-              connection
+              original
             case _ =>
-              connection
+              original
           }
       } else {
-        connection
+        original
       }
     } else {
       reestablishConnection(original)

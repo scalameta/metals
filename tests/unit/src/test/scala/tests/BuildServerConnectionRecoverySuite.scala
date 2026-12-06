@@ -10,9 +10,11 @@ import java.util.concurrent.CompletionException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContextExecutorService
@@ -25,6 +27,8 @@ import scala.meta.internal.metals.BuildServerConnection.RecoverConnectAction
 import scala.meta.internal.metals.Cancelable
 import scala.meta.internal.metals.ClientConfiguration
 import scala.meta.internal.metals.ClosableOutputStream
+import scala.meta.internal.metals.DismissedNotifications
+import scala.meta.internal.metals.Messages
 import scala.meta.internal.metals.MetalsBuildClient
 import scala.meta.internal.metals.MetalsServerConfig
 import scala.meta.internal.metals.SocketConnection
@@ -32,6 +36,7 @@ import scala.meta.internal.metals.Time
 import scala.meta.internal.metals.UserConfiguration
 import scala.meta.internal.metals.WorkDoneProgress
 import scala.meta.internal.metals.clients.language.ConfiguredLanguageClient
+import scala.meta.internal.metals.clients.language.DelegatingLanguageClient
 import scala.meta.internal.metals.clients.language.NoopLanguageClient
 import scala.meta.io.AbsolutePath
 
@@ -301,44 +306,6 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
     var firstServerClose: () => Unit = () => ()
     var secondServerClose: () => Unit = () => ()
 
-    def createFakeSocket(version: String): (SocketConnection, () => Unit) = {
-      val clientToServerOut = new PipedOutputStream()
-      val clientToServerIn = new PipedInputStream(clientToServerOut)
-      val serverToClientOut = new PipedOutputStream()
-      val serverToClientIn = new PipedInputStream(serverToClientOut)
-
-      val fakeServer = new FakeBspServer(version)
-      val serverLauncher = new Launcher.Builder[MetalsBuildClient]()
-        .setLocalService(fakeServer)
-        .setRemoteInterface(classOf[MetalsBuildClient])
-        .setInput(clientToServerIn)
-        .setOutput(serverToClientOut)
-        .setExecutorService(ec)
-        .create()
-      val listening = serverLauncher.startListening()
-
-      val closeServer: () => Unit = () => {
-        listening.cancel(true)
-        clientToServerIn.close()
-        serverToClientOut.close()
-      }
-
-      val socket = SocketConnection(
-        serverName = "test-bsp",
-        output = new ClosableOutputStream(clientToServerOut, s"out-$version"),
-        input = serverToClientIn,
-        cancelables = List(
-          Cancelable { () =>
-            closeServer()
-            clientToServerOut.close()
-            serverToClientIn.close()
-          }
-        ),
-        finishedPromise = Promise[Unit](),
-      )
-      (socket, closeServer)
-    }
-
     val connect: () => Future[SocketConnection] = () => {
       attempt.incrementAndGet() match {
         case 1 =>
@@ -390,6 +357,138 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
       _ <- conn.shutdown()
       _ = secondServerClose()
     } yield ()
+  }
+
+  test("declined-reconnect-prompt-does-not-hang") {
+    val workspace = AbsolutePath(
+      Files.createTempDirectory("metals-bsp-decline-reconnect")
+    )
+    val attempt = new AtomicInteger(0)
+    var firstServerClose: () => Unit = () => ()
+    val promptResponse =
+      new AtomicReference[l.MessageActionItem](
+        Messages.DisconnectedServer.reconnect
+      )
+    val promptCount = new AtomicInteger(0)
+    val dismissed = new AtomicBoolean(false)
+    val notifications = new DismissedNotifications(
+      () => throw new UnsupportedOperationException,
+      Time.system,
+    )
+    val reconnectNotification = new notifications.Notification(0) {
+      override def isDismissed: Boolean = dismissed.get()
+      override def dismiss(count: Long, unit: TimeUnit): Unit =
+        dismissed.set(true)
+    }
+    val respondingClient = new ConfiguredLanguageClient(
+      new DelegatingLanguageClient(NoopLanguageClient) {
+        override def showMessageRequest(
+            params: l.ShowMessageRequestParams
+        ): CompletableFuture[l.MessageActionItem] = {
+          promptCount.incrementAndGet()
+          // Complete asynchronously so `connection = askUser(expected).map(...)`
+          // has already been assigned when `askUser`'s `flatMap` runs.
+          CompletableFuture.supplyAsync(
+            () => {
+              Thread.sleep(20)
+              promptResponse.get()
+            },
+            ec,
+          )
+        }
+      },
+      ClientConfiguration.default,
+      None,
+    )
+
+    val connect: () => Future[SocketConnection] = () => {
+      attempt.incrementAndGet() match {
+        case 1 =>
+          val (socket, close) = createFakeSocket("1.0")
+          firstServerClose = close
+          Future.successful(socket)
+        case _ =>
+          Future.failed(new IOException("server unavailable"))
+      }
+    }
+
+    for {
+      conn <- BuildServerConnection.fromSockets(
+        projectRoot = workspace,
+        bspTraceRoot = workspace,
+        localClient = noopBuildClient,
+        languageClient = respondingClient,
+        connect = connect,
+        requestTimeOutNotification = reconnectNotification,
+        reconnectNotification = reconnectNotification,
+        config = MetalsServerConfig.default.copy(askToReconnect = true),
+        userConfiguration = UserConfiguration(),
+        serverName = "test-bsp",
+        retry = 0,
+        workDoneProgress = new WorkDoneProgress(NoopLanguageClient, Time.system),
+      )
+      // Drop the first server and accept reconnect -> fails, leaving `connection` failed.
+      _ = firstServerClose()
+      res1 <- conn.workspaceBuildTargets().transform(scala.util.Success(_))
+      _ = assert(res1.isFailure)
+      _ = assertEquals(promptCount.get(), 1)
+      // Default-response branch (prompt dismissed with null) must not hang.
+      _ = promptResponse.set(null)
+      res2 <- conn.workspaceBuildTargets().transform(scala.util.Success(_))
+      _ = assert(res2.isFailure)
+      _ = assertEquals(promptCount.get(), 2)
+      _ = assert(!dismissed.get())
+      // notNow branch must dismiss notification and complete without hanging.
+      _ = promptResponse.set(Messages.DisconnectedServer.notNow)
+      res3 <- conn.workspaceBuildTargets().transform(scala.util.Success(_))
+      _ = assert(res3.isFailure)
+      _ = assertEquals(promptCount.get(), 3)
+      _ = assert(dismissed.get())
+      // Already-dismissed branch must not prompt again and must not hang.
+      res4 <- conn.workspaceBuildTargets().transform(scala.util.Success(_))
+      _ = assert(res4.isFailure)
+      _ = assertEquals(promptCount.get(), 3)
+    } yield ()
+  }
+
+  private def createFakeSocket(
+      version: String
+  ): (SocketConnection, () => Unit) = {
+    val clientToServerOut = new PipedOutputStream()
+    val clientToServerIn = new PipedInputStream(clientToServerOut)
+    val serverToClientOut = new PipedOutputStream()
+    val serverToClientIn = new PipedInputStream(serverToClientOut)
+
+    val fakeServer = new FakeBspServer(version)
+    val serverLauncher = new Launcher.Builder[MetalsBuildClient]()
+      .setLocalService(fakeServer)
+      .setRemoteInterface(classOf[MetalsBuildClient])
+      .setInput(clientToServerIn)
+      .setOutput(serverToClientOut)
+      .setExecutorService(ec)
+      .create()
+    val listening = serverLauncher.startListening()
+
+    val closeServer: () => Unit = () => {
+      listening.cancel(true)
+      clientToServerIn.close()
+      serverToClientOut.close()
+    }
+
+    val socket = SocketConnection(
+      serverName = "test-bsp",
+      output = new ClosableOutputStream(clientToServerOut, s"out-$version"),
+      input = serverToClientIn,
+      cancelables = List(
+        Cancelable { () =>
+          closeServer()
+          clientToServerOut.close()
+          serverToClientIn.close()
+        }
+      ),
+      finishedPromise = Promise[Unit](),
+    )
+    (socket, closeServer)
   }
 
   private def noopConfiguredClient = new ConfiguredLanguageClient(
