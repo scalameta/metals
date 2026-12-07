@@ -1,8 +1,8 @@
 package tests
 
-import scala.compiletime.uninitialized
-
 import java.nio.file.Files
+
+import scala.compiletime.uninitialized
 
 import scala.meta.internal.metals.RecursivelyDelete
 import scala.meta.internal.metals.Tables

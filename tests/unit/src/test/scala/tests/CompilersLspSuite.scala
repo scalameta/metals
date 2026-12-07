@@ -1,10 +1,9 @@
 package tests
 
-import scala.compiletime.uninitialized
-
 import java.util.concurrent.TimeUnit
 
 import scala.collection.JavaConverters.*
+import scala.compiletime.uninitialized
 import scala.concurrent.Future
 
 import scala.meta.internal.metals.MetalsServerConfig

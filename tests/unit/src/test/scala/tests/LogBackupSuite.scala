@@ -1,9 +1,8 @@
 package tests
 
-import scala.compiletime.uninitialized
-
 import java.nio.file.Files
 
+import scala.compiletime.uninitialized
 import scala.util.control.NonFatal
 
 import scala.meta.internal.io.PathIO
