@@ -1262,11 +1262,6 @@ lazy val bench = project
     publish / skip := true,
     moduleName := "metals-bench",
     buildInfoKeys := Seq[BuildInfoKey](scalaVersion),
-    libraryDependencies ++= List(
-      ("org.scalameta" % "semanticdb-scalac" % V.semanticdb(
-        V.scala213
-      )).cross(CrossVersion.constant(V.scala213))
-    ),
     buildInfoPackage := "bench",
     libraryDependencies ++= List(
       "tools.profiler" % "async-profiler" % "4.2",
@@ -1280,8 +1275,6 @@ lazy val bench = project
   )
   .dependsOn(unit)
   .enablePlugins(JmhPlugin)
-  // TODO: bench does not compile on Scala 3 yet (sourcecode.Pkg in scribe calls)
-  .disablePlugins(ScalafixPlugin)
 
 lazy val docs = project
   .in(file("metals-docs"))
