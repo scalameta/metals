@@ -3,8 +3,8 @@ package tests
 import scala.meta.inputs.Input
 import scala.meta.internal.metals.ReportContext
 import scala.meta.internal.metals.Reporter
-import scala.meta.internal.mtags.KotlinMtags
 import scala.meta.internal.mtags.UnresolvedOverriddenSymbol
+import scala.meta.internal.mtags.kotlin.KotlinMtags
 import scala.meta.internal.semanticdb as s
 
 class KotlinMtagsSuite extends munit.FunSuite {

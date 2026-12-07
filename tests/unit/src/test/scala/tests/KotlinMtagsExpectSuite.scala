@@ -3,8 +3,8 @@ package tests
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.jsemanticdb.Semanticdb
 import scala.meta.internal.metals.EmptyReportContext
-import scala.meta.internal.mtags.KotlinMtags
 import scala.meta.internal.mtags.SemanticdbPrinter
+import scala.meta.internal.mtags.kotlin.KotlinMtags
 
 /**
  * Expect tests for the Kotlin indexer. Inputs are in
