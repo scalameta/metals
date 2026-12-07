@@ -91,6 +91,43 @@ class SemanticdbSuite extends BaseJavaSemanticdbSuite {
     assert(isFound, "java/lang/String.java not found")
   }
 
+  test("overrides-through-superclass-and-interfaces") {
+    val code =
+      """|interface Contract { void run(); }
+         |interface OtherContract { void run(); }
+         |class Parent implements Contract {
+         |    @Override public void run() {}
+         |}
+         |class Child extends Parent implements OtherContract {
+         |    @Override public void run() {}
+         |}
+         |class Middle extends Parent {}
+         |class Descendant extends Middle {
+         |    @Override public void run() {}
+         |}
+         |""".stripMargin
+    val document = textDocument(code, URI.create("file:///Child.java"))
+    val symbols = s.TextDocument.parseFrom(document.toByteArray).symbols
+    val overrides = symbols
+      .filter(info =>
+        Set("Child#run().", "Descendant#run().").contains(info.symbol)
+      )
+      .map(info => info.symbol -> info.overriddenSymbols)
+      .toMap
+
+    assertEquals(
+      overrides,
+      Map(
+        "Child#run()." -> Seq(
+          "Contract#run().",
+          "Parent#run().",
+          "OtherContract#run().",
+        ),
+        "Descendant#run()." -> Seq("Contract#run().", "Parent#run()."),
+      ),
+    )
+  }
+
   test("scalameta-proto-compatibility") {
     val code =
       """|package protocompat;
