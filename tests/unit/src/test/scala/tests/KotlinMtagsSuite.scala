@@ -495,6 +495,18 @@ class KotlinMtagsSuite extends munit.FunSuite {
     )
   }
 
+  test("supertype-references") {
+    // The search for subtypes of `Base` queries `Base:`.
+    val references = symbols(
+      mtags(
+        "package a\nclass A : Base(), b.Api\nobject O : Base()\n",
+        includeFuzzyReferences = true,
+      ).index(),
+      s.SymbolOccurrence.Role.REFERENCE,
+    ).filter(_.endsWith(":"))
+    assertEquals(references, List("Base:", "Api:", "Base:"))
+  }
+
   test("modifiers-of-next-declaration") {
     assertEquals(
       definitions(
