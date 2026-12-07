@@ -28,9 +28,9 @@ import scala.meta.internal.metals.mbt.MbtBuildServer
 import scala.meta.internal.metals.mbt.OnDidChangeSymbolsParams
 import scala.meta.internal.mtags.DependencyModule
 import scala.meta.internal.mtags.IndexingResult
-import scala.meta.internal.mtags.KotlinMtags
 import scala.meta.internal.mtags.MavenCoordinates
 import scala.meta.internal.mtags.MtagsIndexer
+import scala.meta.internal.mtags.kotlin.KotlinMtags
 import scala.meta.internal.semanticdb.Scala.*
 import scala.meta.io.AbsolutePath
 import scala.meta.metals.MetalsLanguageServer

@@ -6,11 +6,11 @@ import scala.meta.Dialect
 import scala.meta.inputs.Input
 import scala.meta.internal.jsemanticdb.Semanticdb
 import scala.meta.internal.metals.ReportContext
-import scala.meta.internal.mtags.KotlinMtags
 import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.mtags.MtagsIndexer
 import scala.meta.internal.mtags.ScalaToplevelMtags
 import scala.meta.internal.mtags.ScalametaCommonEnrichments._
+import scala.meta.internal.mtags.kotlin.KotlinMtags
 import scala.meta.internal.semanticdb.SymbolInformation
 import scala.meta.internal.semanticdb.SymbolOccurrence
 import scala.meta.internal.tokenizers.UnexpectedInputEndException
