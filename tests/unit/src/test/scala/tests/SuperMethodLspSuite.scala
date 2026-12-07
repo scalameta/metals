@@ -345,7 +345,7 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
     val code =
       """|package supermethod;
          |class Child extends Parent implements OtherContract {
-         |  @Override public void <<3->1>>run() {}
+         |  @Override public void <<3->2>>run() {}
          |}
          |""".stripMargin
     cleanWorkspace()
@@ -393,7 +393,7 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
       _ = assertEquals(
         lens.getCommand.getArguments,
         ServerCommands.GotoSymbol
-          .toLsp("supermethod/Contract#run().")
+          .toLsp("supermethod/Parent#run().")
           .getArguments,
       )
       (contractContext, _) =
@@ -452,7 +452,7 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
       lenses <- server.codeLenses(path)
     } yield {
       val expected = ServerCommands.GotoSymbol.toLsp(
-        "java/lang/Comparable#compareTo()."
+        "org/apache/commons/lang3/tuple/Pair#compareTo()."
       )
       assertEquals(
         lenses

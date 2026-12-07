@@ -11,8 +11,8 @@ import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.ScalaVersionSelector
 import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.config.UserConfiguration
+import scala.meta.internal.search.SymbolHierarchyOps
 import scala.meta.internal.semanticdb.Scala.*
-import scala.meta.internal.semanticdb.SymbolInformation
 import scala.meta.internal.semanticdb.SymbolOccurrence
 import scala.meta.internal.semanticdb.TextDocument
 import scala.meta.io.AbsolutePath
@@ -24,6 +24,7 @@ final class SuperMethodCodeLens(
     userConfig: () => UserConfiguration,
     scalaVersionSelector: ScalaVersionSelector,
     clientConfig: ClientConfiguration,
+    symbolHierarchyOps: SymbolHierarchyOps,
 )(implicit val ec: ExecutionContext)
     extends CodeLens {
 
@@ -35,7 +36,11 @@ final class SuperMethodCodeLens(
     val textDocument = textDocumentWithPath.textDocument
     val path = textDocumentWithPath.filePath
 
-    def search(query: String) = textDocument.symbols.find(_.symbol == query)
+    val symbols = textDocument.symbols.map(info => info.symbol -> info).toMap
+    val superMethods = new SuperMethodProvider(
+      path.isJavaFilename,
+      symbolHierarchyOps.defaultSymbolSearch(path, textDocument),
+    )
 
     val distance =
       buffers.tokenEditDistance(path, textDocument.text, scalaVersionSelector)
@@ -44,9 +49,13 @@ final class SuperMethodCodeLens(
       occurrence <- textDocument.occurrences
       if occurrence.role.isDefinition
       symbol = occurrence.symbol
-      gotoSuperMethod <- createSuperMethodCommand(
-        symbol,
-        search,
+      symbolInformation <- symbols.get(symbol).toIterable
+      gotoParentSymbol <- superMethods
+        .findSuperForMethodOrField(symbolInformation)
+        .toIterable
+      gotoSuperMethod <- convertToSuperMethodCommand(
+        gotoParentSymbol,
+        symbolInformation.displayName,
         textDocument,
         path,
       ).toIterable
@@ -55,26 +64,6 @@ final class SuperMethodCodeLens(
           .flatMap(r => distance.toRevisedStrict(r).map(_.toLsp))
           .toList
     } yield new l.CodeLens(range, gotoSuperMethod, null)
-  }
-
-  private def createSuperMethodCommand(
-      symbol: String,
-      findSymbol: String => Option[SymbolInformation],
-      textDocument: TextDocument,
-      path: AbsolutePath,
-  ): Option[l.Command] = {
-    for {
-      symbolInformation <- findSymbol(symbol)
-      gotoParentSymbol <- SuperMethodProvider.findSuperForMethodOrField(
-        symbolInformation
-      )
-      command <- convertToSuperMethodCommand(
-        gotoParentSymbol,
-        symbolInformation.displayName,
-        textDocument,
-        path,
-      )
-    } yield command
   }
 
   private def convertToSuperMethodCommand(
