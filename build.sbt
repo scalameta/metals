@@ -1160,8 +1160,7 @@ lazy val kotlinpc = project
   .settings(
     testSettings,
     sharedSettings,
-    scalaVersion := V.scala213,
-    crossScalaVersions := Seq(V.scala213),
+    scala3With213Mtags,
   )
   .dependsOn(mtest, `mtags-kotlin`)
 
