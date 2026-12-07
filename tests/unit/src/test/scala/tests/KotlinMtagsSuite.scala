@@ -46,12 +46,16 @@ class KotlinMtagsSuite extends munit.FunSuite {
          |""".stripMargin,
       includeFuzzyReferences = true,
     ).index()
-    val references =
-      symbols(doc, s.SymbolOccurrence.Role.REFERENCE).filter(_.endsWith("()."))
+    val references = symbols(doc, s.SymbolOccurrence.Role.REFERENCE)
+    // A name can be a method, a value or a type, so the scanner records each
+    // name in all three forms.
     assertEquals(
-      references,
-      List("a().", "f().", "listOf().", "map().", "it().", "offset().",
-        "label().", "s()."),
+      references.filter(_.startsWith("offset")),
+      List("offset().", "offset.", "offset#"),
+    )
+    assertEquals(
+      references.filter(_.endsWith("().")).map(_.stripSuffix("().")),
+      List("a", "f", "listOf", "map", "it", "offset", "label", "s"),
     )
   }
 
