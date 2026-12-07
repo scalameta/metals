@@ -120,7 +120,7 @@ jobs:
             os: ubuntu-latest
             java: "17"
           - type: mtags-scala3
-            command: sbt ++3.3 mtags/compile
+            command: sbt mtags-3/compile
             name: mtags on Scala 3
             os: ubuntu-latest
             java: "17"
