@@ -357,6 +357,41 @@ message Dependency {}
     )
   }
 
+  test("candidate-test-classes-kotlin") {
+    FileLayout.fromString(
+      """|/com/BaseTest.kt
+         |package com
+         |import org.junit.Test
+         |open class BaseTest {
+         |  @Test
+         |  fun runs() {}
+         |}
+         |/com/SubTest.kt
+         |package com
+         |class SubTest : BaseTest()
+         |/com/Helper.kt
+         |package com
+         |class Helper {
+         |  fun runs() {}
+         |}
+         |""".stripMargin,
+      root = workspace(),
+    )
+    val provider = newProvider()
+    workspace.executeCommand("git init -b main")
+    workspace.gitCommitAllChanges()
+    provider.onReindex().awaitBackgroundJobs()
+    val candidates = provider.candidateTestClasses(
+      _ => true,
+      TestFrameworkSymbolRegistry.annotationSymbols,
+      TestFrameworkSymbolRegistry.baseParentSymbols,
+    )
+    assertEquals(
+      candidates.map(_.candidateSymbol).toSet,
+      Set("com/BaseTest#", "com/SubTest#"),
+    )
+  }
+
   test("candidate-test-classes-junit-inherited-scala") {
     FileLayout.fromString(
       """|/example/BaseTest.scala
