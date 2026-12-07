@@ -1,15 +1,8 @@
 package scala.meta.internal.metals.config
 
-sealed trait CompilerProgressConfig {
-  def isEnabled: Boolean = false
-  def isDisabled: Boolean = false
-}
+enum CompilerProgressConfig {
+  case Enabled, Disabled
 
-object CompilerProgressConfig {
-  case object Enabled extends CompilerProgressConfig {
-    override def isEnabled: Boolean = true
-  }
-  case object Disabled extends CompilerProgressConfig {
-    override def isDisabled: Boolean = true
-  }
+  def isEnabled: Boolean = this == Enabled
+  def isDisabled: Boolean = this == Disabled
 }

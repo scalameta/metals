@@ -6,11 +6,9 @@ final case class Stoppage(frame: StackFrame, cause: Stoppage.Cause)
 
 object Stoppage {
 
-  sealed trait Cause
-  object Cause {
-    case object Breakpoint extends Cause
-    case object Step extends Cause
-    case class Other(name: String) extends Cause
+  enum Cause {
+    case Breakpoint, Step
+    case Other(name: String)
   }
 
   trait Handler {

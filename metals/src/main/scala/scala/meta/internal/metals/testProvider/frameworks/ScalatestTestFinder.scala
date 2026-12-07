@@ -289,110 +289,99 @@ object ScalatestTestFinder {
 
 }
 
-sealed trait ScalatestStyle {
-  def symbols: Set[String]
-  def intermediateMethods: Set[String] = Set.empty
-  def leafMethods: Set[String] = Set.empty
+enum ScalatestStyle(
+    val symbols: Set[String],
+    val intermediateMethods: Set[String] = Set.empty,
+    val leafMethods: Set[String] = Set.empty,
+) {
+  case AnyFunSuite
+      extends ScalatestStyle(
+        symbols = Set(
+          "org/scalatest/funsuite/AnyFunSuite#",
+          "org/scalatest/funsuite/AnyFunSuiteLike#",
+          "org/scalatest/funsuite/FixtureAnyFunSuiteLike#",
+          "org/scalatest/funsuite/FixtureAnyFunSuite#",
+        ),
+        leafMethods = Set("test", "ignore"),
+      )
+  case AnyPropSpec
+      extends ScalatestStyle(
+        symbols = Set(
+          "org/scalatest/propspec/AnyPropSpec#",
+          "org/scalatest/propspec/AnyPropSpecLike#",
+          "org/scalatest/propspec/FixtureAnyPropSpecLike#",
+          "org/scalatest/propspec/FixtureAnyPropSpec#",
+        ),
+        leafMethods = Set("property", "ignore"),
+      )
+  case AnyFlatSpec
+      extends ScalatestStyle(
+        symbols = Set(
+          "org/scalatest/flatspec/AnyFlatSpec#",
+          "org/scalatest/flatspec/AnyFlatSpecLike#",
+          "org/scalatest/flatspec/FixtureAnyFlatSpecLike#",
+          "org/scalatest/flatspec/FixtureAnyFlatSpec#",
+        )
+      )
+  case AnyFunSpec
+      extends ScalatestStyle(
+        symbols = Set(
+          "org/scalatest/funspec/AnyFunSpec#",
+          "org/scalatest/funspec/AnyFunSpecLike#",
+          "org/scalatest/funspec/FixtureAnyFunSpecLike#",
+          "org/scalatest/funspec/FixtureAnyFunSpec#",
+          "org/scalatest/funspec/PathAnyFunSpec#",
+          "org/scalatest/funspec/PathAnyFunSpecLike#",
+        )
+      )
+  case AnyWordSpec
+      extends ScalatestStyle(
+        symbols = Set(
+          "org/scalatest/wordspec/AnyWordSpec#",
+          "org/scalatest/wordspec/AnyWordSpecLike#",
+          "org/scalatest/wordspec/AsyncWordSpec#",
+          "org/scalatest/wordspec/AsyncWordSpecLike#",
+          "org/scalatest/wordspec/FixtureAnyWordSpec#",
+          "org/scalatest/wordspec/FixtureAnyWordSpecLike#",
+          "org/scalatest/wordspec/FixtureAsyncWordSpec#",
+          "org/scalatest/wordspec/FixtureAsyncWordSpecLike#",
+        ),
+        intermediateMethods = Set("when", "should", "must", "can", "which"),
+        leafMethods = Set("in", "ignore"),
+      )
+  case AnyFreeSpec
+      extends ScalatestStyle(
+        symbols = Set(
+          "org/scalatest/freespec/AnyFreeSpec#",
+          "org/scalatest/freespec/AnyFreeSpecLike#",
+          "org/scalatest/freespec/FixtureAnyFreeSpecLike#",
+          "org/scalatest/freespec/FixtureAnyFreeSpec#",
+          "org/scalatest/freespec/PathAnyFreeSpec#",
+          "org/scalatest/freespec/PathAnyFreeSpecLike#",
+        ),
+        intermediateMethods = Set("-"),
+        leafMethods = Set("in", "ignore"),
+      )
+  case AnyFeatureSpec
+      extends ScalatestStyle(
+        symbols = Set(
+          "org/scalatest/featurespec/AnyFeatureSpec#",
+          "org/scalatest/featurespec/AnyFeatureSpecLike#",
+          "org/scalatest/featurespec/AsyncFeatureSpec#",
+          "org/scalatest/featurespec/AsyncFeatureSpecLike#",
+          "org/scalatest/featurespec/FixtureAnyFeatureSpec#",
+          "org/scalatest/featurespec/FixtureAnyFeatureSpecLike#",
+          "org/scalatest/featurespec/FixtureAsyncFeatureSpec#",
+          "org/scalatest/featurespec/FixtureAsyncFeatureSpecLike#",
+        ),
+        intermediateMethods = Set("Feature"),
+        leafMethods = Set("Scenario"),
+      )
 }
 
 object ScalatestStyle {
-  private val styles: Vector[ScalatestStyle] =
-    Vector(
-      AnyFunSuite,
-      AnyPropSpec,
-      AnyFlatSpec,
-      AnyFunSpec,
-      AnyWordSpec,
-      AnyFreeSpec,
-      AnyFeatureSpec,
-    )
-
-  val baseSymbols: Set[String] = styles.flatMap(_.symbols).toSet
+  val baseSymbols: Set[String] = values.flatMap(_.symbols).toSet
 
   def unapply(symbol: String): Option[ScalatestStyle] =
-    styles.find(_.symbols.contains(symbol))
-
-  case object AnyFunSuite extends ScalatestStyle {
-    val symbols: Set[String] = Set(
-      "org/scalatest/funsuite/AnyFunSuite#",
-      "org/scalatest/funsuite/AnyFunSuiteLike#",
-      "org/scalatest/funsuite/FixtureAnyFunSuiteLike#",
-      "org/scalatest/funsuite/FixtureAnyFunSuite#",
-    )
-    override val leafMethods: Set[String] = Set("test", "ignore")
-  }
-
-  case object AnyPropSpec extends ScalatestStyle {
-    val symbols: Set[String] = Set(
-      "org/scalatest/propspec/AnyPropSpec#",
-      "org/scalatest/propspec/AnyPropSpecLike#",
-      "org/scalatest/propspec/FixtureAnyPropSpecLike#",
-      "org/scalatest/propspec/FixtureAnyPropSpec#",
-    )
-    override val leafMethods: Set[String] = Set("property", "ignore")
-  }
-
-  case object AnyFlatSpec extends ScalatestStyle {
-    val symbols: Set[String] = Set(
-      "org/scalatest/flatspec/AnyFlatSpec#",
-      "org/scalatest/flatspec/AnyFlatSpecLike#",
-      "org/scalatest/flatspec/FixtureAnyFlatSpecLike#",
-      "org/scalatest/flatspec/FixtureAnyFlatSpec#",
-    )
-  }
-
-  case object AnyFunSpec extends ScalatestStyle {
-    val symbols: Set[String] = Set(
-      "org/scalatest/funspec/AnyFunSpec#",
-      "org/scalatest/funspec/AnyFunSpecLike#",
-      "org/scalatest/funspec/FixtureAnyFunSpecLike#",
-      "org/scalatest/funspec/FixtureAnyFunSpec#",
-      "org/scalatest/funspec/PathAnyFunSpec#",
-      "org/scalatest/funspec/PathAnyFunSpecLike#",
-    )
-  }
-
-  case object AnyWordSpec extends ScalatestStyle {
-    val symbols: Set[String] = Set(
-      "org/scalatest/wordspec/AnyWordSpec#",
-      "org/scalatest/wordspec/AnyWordSpecLike#",
-      "org/scalatest/wordspec/AsyncWordSpec#",
-      "org/scalatest/wordspec/AsyncWordSpecLike#",
-      "org/scalatest/wordspec/FixtureAnyWordSpec#",
-      "org/scalatest/wordspec/FixtureAnyWordSpecLike#",
-      "org/scalatest/wordspec/FixtureAsyncWordSpec#",
-      "org/scalatest/wordspec/FixtureAsyncWordSpecLike#",
-    )
-    override val intermediateMethods: Set[String] =
-      Set("when", "should", "must", "can", "which")
-    override val leafMethods: Set[String] = Set("in", "ignore")
-  }
-
-  case object AnyFreeSpec extends ScalatestStyle {
-    val symbols: Set[String] = Set(
-      "org/scalatest/freespec/AnyFreeSpec#",
-      "org/scalatest/freespec/AnyFreeSpecLike#",
-      "org/scalatest/freespec/FixtureAnyFreeSpecLike#",
-      "org/scalatest/freespec/FixtureAnyFreeSpec#",
-      "org/scalatest/freespec/PathAnyFreeSpec#",
-      "org/scalatest/freespec/PathAnyFreeSpecLike#",
-    )
-    override val intermediateMethods: Set[String] = Set("-")
-    override val leafMethods: Set[String] = Set("in", "ignore")
-  }
-
-  case object AnyFeatureSpec extends ScalatestStyle {
-    val symbols: Set[String] = Set(
-      "org/scalatest/featurespec/AnyFeatureSpec#",
-      "org/scalatest/featurespec/AnyFeatureSpecLike#",
-      "org/scalatest/featurespec/AsyncFeatureSpec#",
-      "org/scalatest/featurespec/AsyncFeatureSpecLike#",
-      "org/scalatest/featurespec/FixtureAnyFeatureSpec#",
-      "org/scalatest/featurespec/FixtureAnyFeatureSpecLike#",
-      "org/scalatest/featurespec/FixtureAsyncFeatureSpec#",
-      "org/scalatest/featurespec/FixtureAsyncFeatureSpecLike#",
-    )
-    override val intermediateMethods: Set[String] = Set("Feature")
-    override val leafMethods: Set[String] = Set("Scenario")
-  }
+    values.find(_.symbols.contains(symbol))
 }

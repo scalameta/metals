@@ -2,26 +2,23 @@ package scala.meta.internal.bsp
 
 import scala.meta.internal.process.ExitCodes
 
-object BspConfigGenerationStatus {
-  type ExitCode = Int
-  type Message = String
-  sealed trait BspConfigGenerationStatus
-  case object Generated extends BspConfigGenerationStatus
-  case object Cancelled extends BspConfigGenerationStatus
+enum BspConfigGenerationStatus {
+  case Generated, Cancelled
+
+  /** The build tool tried to generate the bsp config and exited with an error. */
+  case FailedWithExitCode(exitCode: Int)
 
   /**
-   * This is special cased as an Either to account for a build tool trying to
-   * generate the bsp config and failing, thus returning an exit code, but also
-   * used in the case where we can see that the build tool is maybe too old,
-   * and therefore we can just fail right away and return a Failed with the
-   * message that it's too old.
+   * We failed without running the build tool, for example because we can see
+   * that the build tool is too old.
    */
-  case class Failed(reason: Either[ExitCode, Message])
-      extends BspConfigGenerationStatus
+  case Failed(message: String)
+}
 
+object BspConfigGenerationStatus {
   def fromExitCode(exit: Int): BspConfigGenerationStatus = exit match {
     case ExitCodes.Success => Generated
     case ExitCodes.Cancel => Cancelled
-    case result => Failed(Left(result))
+    case result => FailedWithExitCode(result)
   }
 }

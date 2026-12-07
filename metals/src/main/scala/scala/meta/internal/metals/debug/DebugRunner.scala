@@ -62,7 +62,7 @@ class DebugRunner(
       terminated.setMethod("terminated")
       terminated.setId(lastId.incrementAndGet())
       client.consume(terminated)
-      DebugProxy.Terminated
+      DebugProxy.ExitStatus.Terminated
     }
 
   private val cancelled = new AtomicBoolean()

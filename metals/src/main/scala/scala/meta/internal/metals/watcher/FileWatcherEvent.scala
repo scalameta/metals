@@ -8,12 +8,10 @@ final case class FileWatcherEvent(
 )
 
 object FileWatcherEvent {
-  sealed trait EventType
-
-  object EventType {
-    case object CreateOrModify extends EventType
-    case object Delete extends EventType
-    case object Overflow extends EventType
+  enum EventType {
+    case CreateOrModify
+    case Delete
+    case Overflow
   }
 
   def createOrModify(path: Path): FileWatcherEvent =

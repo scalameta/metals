@@ -520,9 +520,10 @@ case class MethodInspectResult(
     override val symbolType: SymbolType,
 ) extends SymbolInspectResult
 
-sealed trait ParamList
-case class TypedParamList(params: List[String]) extends ParamList
-case class TermParamList(params: List[String], prefix: String) extends ParamList
+enum ParamList {
+  case TypedParamList(params: List[String])
+  case TermParamList(params: List[String], prefix: String)
+}
 
 case class PackageInspectResult(
     override val path: String,

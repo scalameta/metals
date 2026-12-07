@@ -1,13 +1,14 @@
 package scala.meta.internal.metals.config
 
-object RunType {
-  sealed trait RunType
-  case object Run extends RunType
-  case object RunOrTestFile extends RunType
-  case object TestFile extends RunType
-  case object TestTarget extends RunType
-  case object RunClosest extends RunType
+enum RunType {
+  case Run
+  case RunOrTestFile
+  case TestFile
+  case TestTarget
+  case RunClosest
+}
 
+object RunType {
   def fromString(string: String): Option[RunType] = {
     string match {
       case "run" => Some(Run)

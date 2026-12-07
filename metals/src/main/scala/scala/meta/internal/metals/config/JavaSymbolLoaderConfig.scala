@@ -1,17 +1,10 @@
 package scala.meta.internal.metals.config
 
-sealed trait JavaSymbolLoaderConfig {
-  def isTurbineClasspath: Boolean = false
-  def isJavacSourcepath: Boolean = false
-}
+enum JavaSymbolLoaderConfig(name: String) {
+  case TurbineClasspath extends JavaSymbolLoaderConfig("turbine-classpath")
+  case JavacSourcepath extends JavaSymbolLoaderConfig("javac-sourcepath")
 
-object JavaSymbolLoaderConfig {
-  case object TurbineClasspath extends JavaSymbolLoaderConfig {
-    override def toString: String = "turbine-classpath"
-    override def isTurbineClasspath: Boolean = true
-  }
-  case object JavacSourcepath extends JavaSymbolLoaderConfig {
-    override def toString: String = "javac-sourcepath"
-    override def isJavacSourcepath: Boolean = true
-  }
+  override def toString: String = name
+  def isTurbineClasspath: Boolean = this == TurbineClasspath
+  def isJavacSourcepath: Boolean = this == JavacSourcepath
 }

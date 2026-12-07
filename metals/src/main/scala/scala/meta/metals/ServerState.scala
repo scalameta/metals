@@ -8,10 +8,8 @@ import scala.meta.internal.metals.WorkspaceLspService
  * client. Next, the server is fully working and can receive requests and
  * notifications from the client.
  */
-sealed trait ServerState
-object ServerState {
-  case object Started extends ServerState
-  final case class Initialized(service: WorkspaceLspService) extends ServerState
-  final case class ShuttingDown(service: WorkspaceLspService)
-      extends ServerState
+enum ServerState {
+  case Started
+  case Initialized(service: WorkspaceLspService)
+  case ShuttingDown(service: WorkspaceLspService)
 }

@@ -17,6 +17,8 @@ import scala.meta.io.AbsolutePath
 import munit.TestOptions
 
 abstract class BaseToplevelSuite extends BaseSuite {
+  export BaseToplevelSuite.Mode
+  export BaseToplevelSuite.Mode.*
 
   def filename: String = "Test.scala"
   def allowedModes: Set[Mode] = Set(All, Toplevel, ToplevelWithInner)
@@ -112,14 +114,18 @@ abstract class BaseToplevelSuite extends BaseSuite {
     }
 
   }
-  sealed trait Mode
-  // includeInnerClasses = false
-  // includeMembers = false
-  case object Toplevel extends Mode
-  // includeInnerClasses = true
-  // includeMembers = false
-  case object ToplevelWithInner extends Mode
-  // includeInnerClasses = true
-  // includeMembers = true
-  case object All extends Mode
+}
+
+object BaseToplevelSuite {
+  enum Mode {
+    // includeInnerClasses = false
+    // includeMembers = false
+    case Toplevel
+    // includeInnerClasses = true
+    // includeMembers = false
+    case ToplevelWithInner
+    // includeInnerClasses = true
+    // includeMembers = true
+    case All
+  }
 }

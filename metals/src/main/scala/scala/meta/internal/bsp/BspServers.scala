@@ -9,6 +9,9 @@ import scala.concurrent.ExecutionContextExecutorService
 import scala.concurrent.Future
 import scala.util.Try
 
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedBspOne
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedMultiple
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedNone
 import scala.meta.internal.bsp.BspServers.readInBspConfig
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.metals.Directories

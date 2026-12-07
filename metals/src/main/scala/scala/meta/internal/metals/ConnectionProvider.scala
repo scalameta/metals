@@ -14,7 +14,7 @@ import scala.util.Failure
 import scala.util.control.NonFatal
 
 import scala.meta.internal.bsp
-import scala.meta.internal.bsp.BspConfigGenerationStatus.BspConfigGenerationStatus
+import scala.meta.internal.bsp.BspConfigGenerationStatus
 import scala.meta.internal.bsp.BspConnector
 import scala.meta.internal.bsp.BspSession
 import scala.meta.internal.bsp.BuildChange
@@ -30,6 +30,9 @@ import scala.meta.internal.builds.SbtBuildTool
 import scala.meta.internal.builds.ScalaCliBuildTool
 import scala.meta.internal.builds.ShellRunner
 import scala.meta.internal.builds.WorkspaceLoadedStatus
+import scala.meta.internal.metals.ConflictBehaviour.Queue
+import scala.meta.internal.metals.ConflictBehaviour.TakeOver
+import scala.meta.internal.metals.ConflictBehaviour.Yield
 import scala.meta.internal.metals.Interruptable.*
 import scala.meta.internal.metals.Messages.IncompatibleBloopVersion
 import scala.meta.internal.metals.MetalsEnrichments.*
@@ -908,22 +911,18 @@ class ConnectionProvider(
         tables.buildServers.chooseServer(buildTool.buildServerName)
         true
       case bsp.BspConfigGenerationStatus.Cancelled => false
-      case bsp.BspConfigGenerationStatus.Failed(exit) =>
-        exit match {
-          case Left(exitCode) =>
-            scribe.error(
-              s"Creation of .bsp/${buildTool.buildServerName} failed with exit code: $exitCode"
-            )
-            languageClient.showMessage(
-              Messages.BspProvider.genericUnableToCreateConfig
-            )
-          case Right(message) =>
-            languageClient.showMessage(
-              Messages.BspProvider.unableToCreateConfigFromMessage(
-                message
-              )
-            )
-        }
+      case bsp.BspConfigGenerationStatus.FailedWithExitCode(exitCode) =>
+        scribe.error(
+          s"Creation of .bsp/${buildTool.buildServerName} failed with exit code: $exitCode"
+        )
+        languageClient.showMessage(
+          Messages.BspProvider.genericUnableToCreateConfig
+        )
+        false
+      case bsp.BspConfigGenerationStatus.Failed(message) =>
+        languageClient.showMessage(
+          Messages.BspProvider.unableToCreateConfigFromMessage(message)
+        )
         false
     }
 
@@ -1052,10 +1051,9 @@ class ConnectionProvider(
 sealed trait ConnectKind
 object SlowConnect extends ConnectKind
 
-sealed trait ConflictBehaviour
-case object Yield extends ConflictBehaviour
-case object TakeOver extends ConflictBehaviour
-case object Queue extends ConflictBehaviour
+enum ConflictBehaviour {
+  case Yield, TakeOver, Queue
+}
 
 sealed abstract class ConnectRequest(
     val userMessage: String,

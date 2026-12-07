@@ -7,8 +7,8 @@ import java.util.Collections
 import java.util.function.Consumer
 
 import scala.meta.internal.metals.debug.EndpointLogger.Direction
-import scala.meta.internal.metals.debug.EndpointLogger.Received
-import scala.meta.internal.metals.debug.EndpointLogger.Sent
+import scala.meta.internal.metals.debug.EndpointLogger.Direction.Received
+import scala.meta.internal.metals.debug.EndpointLogger.Direction.Sent
 import scala.meta.internal.metals.debug.EndpointLogger.time
 
 import com.google.gson.GsonBuilder
@@ -59,9 +59,9 @@ final class EndpointLogger(endpoint: RemoteEndpoint, logger: PrintWriter)
 }
 
 object EndpointLogger {
-  sealed trait Direction
-  final case object Received extends Direction
-  final case object Sent extends Direction
+  enum Direction {
+    case Received, Sent
+  }
 
   private def serializer: MessageJsonHandler = {
     val configure: Consumer[GsonBuilder] = { gson => gson.setPrettyPrinting() }

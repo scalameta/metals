@@ -2,6 +2,7 @@ package scala.meta.internal.builds
 
 import java.security.MessageDigest
 
+import scala.meta.internal.bsp.BspConfigGenerationStatus
 import scala.meta.internal.bsp.BspConfigGenerationStatus.*
 import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.CancelableFuture

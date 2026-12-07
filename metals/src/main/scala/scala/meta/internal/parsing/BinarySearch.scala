@@ -2,11 +2,12 @@ package scala.meta.internal.parsing
 
 import scala.annotation.tailrec
 
+import scala.meta.internal.parsing.BinarySearch.ComparisonResult.*
+
 object BinarySearch {
-  sealed trait ComparisonResult
-  case object Greater extends ComparisonResult
-  case object Equal extends ComparisonResult
-  case object Smaller extends ComparisonResult
+  enum ComparisonResult {
+    case Greater, Equal, Smaller
+  }
 
   /**
    * Binary search using a custom compare function.

@@ -12,16 +12,16 @@ import scala.meta.internal.metals.mbt.MbtNamespace
 import scala.meta.internal.metals.mbt.MbtTestClass
 import scala.meta.internal.metals.mbt.MbtWorkspaceSymbolProvider
 
-sealed abstract class BazelMbtNamespaceMode(val name: String)
+enum BazelMbtNamespaceMode(val name: String) {
+  case Workspace extends BazelMbtNamespaceMode("workspace")
+  case BuildFile extends BazelMbtNamespaceMode("build-file")
+}
 
 object BazelMbtNamespaceMode {
   def fromName(
       name: String
   ): Option[BazelMbtNamespaceMode] =
     List(Workspace, BuildFile).find(_.name == name)
-
-  case object Workspace extends BazelMbtNamespaceMode("workspace")
-  case object BuildFile extends BazelMbtNamespaceMode("build-file")
 }
 
 /**

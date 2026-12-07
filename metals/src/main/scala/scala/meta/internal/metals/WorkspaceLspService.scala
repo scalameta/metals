@@ -130,12 +130,13 @@ class WorkspaceLspService(
   private val cancelables = new MutableCancelable()
   val fallbackIsInitialized: ju.concurrent.atomic.AtomicBoolean =
     new ju.concurrent.atomic.AtomicBoolean(false)
-  @volatile var httpServer: HttpServerStatus = HttpServerOff
+  @volatile var httpServer: HttpServerStatus = HttpServerStatus.HttpServerOff
 
-  sealed trait HttpServerStatus
-  case object HttpServerOff extends HttpServerStatus
-  case object HttpServerIgnored extends HttpServerStatus
-  case class HttpServerOn(server: MetalsHttpServer) extends HttpServerStatus
+  enum HttpServerStatus {
+    case HttpServerOff, HttpServerIgnored
+    case HttpServerOn(server: MetalsHttpServer)
+  }
+  import HttpServerStatus.*
 
   private val clientConfig =
     ClientConfiguration(

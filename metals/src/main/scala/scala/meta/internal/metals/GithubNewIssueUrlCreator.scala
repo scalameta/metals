@@ -6,12 +6,12 @@ import java.nio.charset.Charset
 import scala.util.Properties
 
 import scala.meta.internal.bsp.BspResolvedResult
+import scala.meta.internal.bsp.BspResolvedResult.RegenerateBspConfig
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedBloop
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedBspOne
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedMultiple
+import scala.meta.internal.bsp.BspResolvedResult.ResolvedNone
 import scala.meta.internal.bsp.BspSession
-import scala.meta.internal.bsp.RegenerateBspConfig
-import scala.meta.internal.bsp.ResolvedBloop
-import scala.meta.internal.bsp.ResolvedBspOne
-import scala.meta.internal.bsp.ResolvedMultiple
-import scala.meta.internal.bsp.ResolvedNone
 import scala.meta.internal.builds.BuildTools
 
 import org.eclipse.lsp4j.ClientInfo
