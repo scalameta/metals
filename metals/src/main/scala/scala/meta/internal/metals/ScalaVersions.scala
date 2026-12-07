@@ -211,7 +211,7 @@ class ScalaVersions(
 
     def fromTastyExistance = {
       val fromTasty = buildTargetAndScalaVersion
-        .flatMap { case (_, id) => buildTargets.findJarFor(id, jar) }
+        .flatMap { (_, id) => buildTargets.findJarFor(id, jar) }
         .flatMap(
           FileIO.withJarFileSystem(_, create = false) { root =>
             try {

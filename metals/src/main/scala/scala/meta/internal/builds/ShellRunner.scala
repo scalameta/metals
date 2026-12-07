@@ -57,7 +57,7 @@ class ShellRunner(
     val classpathSeparator = if (Properties.isWin) ";" else ":"
     val classpath =
       Embedded.downloadDependency(dependency).mkString(classpathSeparator)
-    val javaOpts = javaOptsMap.map { case (key, value) =>
+    val javaOpts = javaOptsMap.map { (key, value) =>
       s"-D$key=$value"
     }.toList
 

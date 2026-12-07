@@ -34,7 +34,7 @@ class ScalaRulesetFinderHeuristicTest extends BaseSuite {
   )(mappings: (String, String)*): Unit = {
     val testResources =
       AbsolutePath(BuildInfo.testResourceDirectory).resolve("bazel")
-    mappings.foreach { case (from, to) =>
+    mappings.foreach { (from, to) =>
       Files.copy(testResources.resolve(from).toNIO, workDir.resolve(to).toNIO)
     }
   }

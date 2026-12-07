@@ -98,11 +98,11 @@ object McpPrinter {
         }
         .mkString("\n")
 
-    def hasErrors: Boolean = diagnostics.exists { case (_, diag) =>
+    def hasErrors: Boolean = diagnostics.exists { (_, diag) =>
       diag.getSeverity() == DiagnosticSeverity.Error
     }
 
-    def hasWarnings: Boolean = diagnostics.exists { case (_, diag) =>
+    def hasWarnings: Boolean = diagnostics.exists { (_, diag) =>
       diag.getSeverity() == DiagnosticSeverity.Warning
     }
   }

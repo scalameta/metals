@@ -276,7 +276,7 @@ final class MbtProtobufReferenceProvider(
     }
 
     val protoFilteredMapping = protoJavaResult.map { result =>
-      result.symbolMapping.filter { case (javaSymbol, protoSymbol) =>
+      result.symbolMapping.filter { (javaSymbol, protoSymbol) =>
         val isStubClassSymbol =
           ProtoJavaSymbolMapper.isGrpcStubClassSymbol(
             javaSymbol
@@ -302,7 +302,7 @@ final class MbtProtobufReferenceProvider(
 
     val overrideToProtoSymbol: Map[String, String] = protoJavaResult match {
       case Some(result) =>
-        result.symbolMapping.filter { case (javaSymbol, _) =>
+        result.symbolMapping.filter { (javaSymbol, _) =>
           ProtoJavaSymbolMapper.isGrpcStubMethodSymbol(javaSymbol)
         }
       case None => Map.empty
@@ -445,10 +445,9 @@ final class MbtProtobufReferenceProvider(
             result <- protoJavaResult.iterator
             methodName <- result.javaAccessorMethods.iterator
             if occ.symbol.contains(s"#$methodName#")
-            (_, protoSymbol) <- result.symbolMapping.find {
-              case (javaSymbol, _) =>
-                javaSymbol.contains(s"#$methodName().") ||
-                javaSymbol.contains(s"#$methodName#")
+            (_, protoSymbol) <- result.symbolMapping.find { (javaSymbol, _) =>
+              javaSymbol.contains(s"#$methodName().") ||
+              javaSymbol.contains(s"#$methodName#")
             }
           } yield protoSymbol).nextOption()
         } else {
@@ -525,7 +524,7 @@ final class MbtProtobufReferenceProvider(
     scribe.info(
       s"references: found $resultCount reference results in $timer"
     )
-    val results = referenceResults.iterator.map { case (symbol, locations) =>
+    val results = referenceResults.iterator.map { (symbol, locations) =>
       ReferencesResult(
         symbol,
         locations.toSeq,

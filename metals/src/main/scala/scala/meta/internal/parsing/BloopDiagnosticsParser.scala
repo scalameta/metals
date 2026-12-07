@@ -19,7 +19,7 @@ object BloopDiagnosticsParser {
   ): Iterable[PublishDiagnosticsParams] = {
     // create List of diagnostic-related lines, each element for 1 diagnostic
     errorLines
-      .foldLeft(List.empty[Vector[String]]) { case (accumulator, element) =>
+      .foldLeft(List.empty[Vector[String]]) { (accumulator, element) =>
         if (element.startsWith("/")) {
           // if a line starts with "/", we interpret it as a path to source
           // and as a start of a new group of lines for diagnostic
@@ -76,7 +76,7 @@ object BloopDiagnosticsParser {
         } yield FileDiagnostic(uriFilepath.toString, diagnostic)
       })
       .groupBy(_.filepath)
-      .map { case (uriFilepath, diagnostics) =>
+      .map { (uriFilepath, diagnostics) =>
         new PublishDiagnosticsParams(
           uriFilepath,
           diagnostics.map(_.diagnostic).asJava,

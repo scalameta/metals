@@ -103,7 +103,7 @@ private[testProvider] final class TestSuitesIndex {
     cachedTestCaseNames.getOrElse((buildTarget.getId, fullyQualifiedName), Nil)
 
   def allSuites: Vector[(BuildTarget, Iterable[TestEntry])] =
-    cachedTestSuites.toVector.flatMap { case (_, suites) =>
+    cachedTestSuites.toVector.flatMap { (_, suites) =>
       suites.values.headOption.map(entry => (entry.buildTarget, suites.values))
     }
 

@@ -100,9 +100,8 @@ final class MetalsHttpClient(
     showMessageRequests.removeIf(_.promise.isDone)
     html.unorderedList(showMessageRequests.asScala) { params =>
       html.append(params.value)
-      params.value.getActions.asScala.zipWithIndex.foreach {
-        case (action, index) =>
-          html.submitButton(s"id=${params.id}&item=$index", action.getTitle)
+      params.value.getActions.asScala.zipWithIndex.foreach { (action, index) =>
+        html.submitButton(s"id=${params.id}&item=$index", action.getTitle)
       }
       html.submitButton(s"id=${params.id}&dismiss='true'", "Dismiss")
     }
@@ -213,7 +212,7 @@ final class MetalsHttpClient(
               globalTracePath("BSP", "BSP global trace"),
             ).flatten
 
-            traces.foreach { case (description, path) =>
+            traces.foreach { (description, path) =>
               builder
                 .element("p")(
                   _.text(s"$description (enabled=${path.isFile}):")

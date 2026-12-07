@@ -116,7 +116,7 @@ class GotoTestProvider(
   private def showQuickPick(
       results: List[(String, Location, String)]
   ): Unit = {
-    val items = results.map { case (name, loc, container) =>
+    val items = results.map { (name, loc, container) =>
       scribe.info(s"quick pick item: $name, $container")
       MetalsQuickPickItem(loc.getUri(), name, container)
     }
@@ -132,7 +132,7 @@ class GotoTestProvider(
         case Some(result) =>
           results
             .find(_._2.getUri() == result.itemId)
-            .foreach { case (_, loc, _) => gotoLocation(loc) }
+            .foreach { (_, loc, _) => gotoLocation(loc) }
         case None => // cancelled
       }
   }

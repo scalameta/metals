@@ -93,7 +93,7 @@ final class ImplementationProvider(
 
   def addTypeHierarchyElements(
       elements: List[(AbsolutePath, String, OverriddenSymbol)]
-  ): Unit = elements.foreach { case (path, overridesSymbol, overridden) =>
+  ): Unit = elements.foreach { (path, overridesSymbol, overridden) =>
     addTypeHierarchyElement(path, overridesSymbol, overridden)
   }
 
@@ -148,7 +148,7 @@ final class ImplementationProvider(
         )
       }
     }
-    parentImplLocationPairs.groupBy(_._1).map { case (symbol, locations) =>
+    parentImplLocationPairs.groupBy(_._1).map { (symbol, locations) =>
       symbol -> locations.map(_._2).toSet
     }
   }

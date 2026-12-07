@@ -89,7 +89,7 @@ class ExtractValueCodeAction(
         )
       }
 
-    textEdits.map { case (edits, title) =>
+    textEdits.map { (edits, title) =>
       CodeActionBuilder.build(
         title = ExtractValueCodeAction.title(title),
         kind = this.kind,

@@ -55,7 +55,7 @@ sealed abstract class RemoveInvalidImport(
             if isScala3 && relevantDiagRange(diag) =>
           diag.getRange() -> name
       }
-      .sortBy { case (diagRange, _) =>
+      .sortBy { (diagRange, _) =>
         diagRange.getStart().getLine() -> diagRange.getStart().getCharacter()
       }
 
@@ -68,16 +68,16 @@ sealed abstract class RemoveInvalidImport(
       val importsAndDiags =
         groupDiagnosticsByTree(sortedActions.toList, imports)
       val (caseByCaseRemovals, fullRemovals) = importsAndDiags.map {
-        case (imprt, diags) =>
+        (imprt, diags) =>
           val (caseByCase, aggregate) = removeInvalidFromImport(imprt, diags)
-          caseByCase.map { case (title, edits) =>
+          caseByCase.map { (title, edits) =>
             title -> edits.toLspRanges(imprt, true)
           } -> aggregate.toLspRanges(imprt, true)
       }.unzip
 
       // Actions for removing each bad import individually
       val removeSingleImportActions = caseByCaseRemovals.flatten.map {
-        case (title, removalRanges) =>
+        (title, removalRanges) =>
           CodeActionBuilder.build(
             title = title,
             kind = this.kind,
@@ -253,7 +253,7 @@ sealed abstract class RemoveInvalidImport(
   ): (Seq[(String, RemovalEdit)], RemovalEdit) = {
 
     // Found error in the `ref` (ex: `bar` being invalid in `import foo.bar.baz.Quz`)
-    val diagInRef = diags.headOption.filter { case (r, _) =>
+    val diagInRef = diags.headOption.filter { (r, _) =>
       importer.ref.pos.encloses(r)
     }
 
@@ -265,7 +265,7 @@ sealed abstract class RemoveInvalidImport(
       case None =>
         val importees = importer.importees
         val importeeEdits = groupDiagnosticsByTree(diags, importees)
-          .map { case (importee, diags) =>
+          .map { (importee, diags) =>
             removeInvalidFromImportee(importee, diags)
           }
 
@@ -273,16 +273,15 @@ sealed abstract class RemoveInvalidImport(
           .collect { case ((Some(removal), idx)) => removal -> idx }
           .map { case ((title, removal), index) =>
             title -> RemovalEdit.fromSeqEdits(
-              importees.iterator.zipWithIndex.map { case (tree, treeIndex) =>
+              importees.iterator.zipWithIndex.map { (tree, treeIndex) =>
                 tree -> (if (treeIndex == index) removal
                          else RemovalEdit.Empty)
               }
             )
           }
         val aggregate = RemovalEdit.fromSeqEdits(
-          importees.zip(importeeEdits).iterator.map {
-            case (importee, editOpt) =>
-              importee -> editOpt.fold[RemovalEdit](RemovalEdit.Empty)(_._2)
+          importees.zip(importeeEdits).iterator.map { (importee, editOpt) =>
+            importee -> editOpt.fold[RemovalEdit](RemovalEdit.Empty)(_._2)
           }
         )
         caseByCase -> aggregate
@@ -298,15 +297,15 @@ sealed abstract class RemoveInvalidImport(
 
     val importers = imprt.importers
     val (caseByCaseImporterEdits, allEdits) =
-      groupDiagnosticsByTree(diags, importers).map { case (importer, diags) =>
+      groupDiagnosticsByTree(diags, importers).map { (importer, diags) =>
         removeInvalidFromImporter(importer, diags)
       }.unzip
 
     val caseByCase = caseByCaseImporterEdits.zipWithIndex
-      .flatMap { case (removals, index) =>
-        removals.map { case (title, removal) =>
+      .flatMap { (removals, index) =>
+        removals.map { (title, removal) =>
           title -> RemovalEdit.fromSeqEdits(
-            importers.iterator.zipWithIndex.map { case (tree, treeIndex) =>
+            importers.iterator.zipWithIndex.map { (tree, treeIndex) =>
               tree -> (if (treeIndex == index) removal else RemovalEdit.Empty)
             }
           )
@@ -336,10 +335,10 @@ sealed abstract class RemoveInvalidImport(
     for (tree <- trees) {
       val treeRange = tree.pos.toLsp
       val (thisTree, newRemainingDiags) = remainingDiags.span {
-        case (diagRange, _) =>
+        (diagRange, _) =>
           diagRange.getStart() <= treeRange.getEnd
       }
-      val diagsForTree = thisTree.filter { case (diagRange, _) =>
+      val diagsForTree = thisTree.filter { (diagRange, _) =>
         treeRange.encloses(diagRange)
       }
       diagnosticsByTree += tree -> diagsForTree

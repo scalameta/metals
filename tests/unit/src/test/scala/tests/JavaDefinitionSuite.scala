@@ -185,7 +185,7 @@ class JavaDefinitionSuite extends BaseLspSuite("java-definition") {
         .slurp(path, StandardCharsets.UTF_8)
         .linesIterator
         .zipWithIndex
-        .find { case (line, _) =>
+        .find { (line, _) =>
           line.contains(raw)
         }
       result match {

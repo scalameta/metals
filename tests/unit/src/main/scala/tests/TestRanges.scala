@@ -58,8 +58,8 @@ object TestRanges extends RangeReplace {
       Option(workspaceEdit.getChanges())
         .map(_.asScala)
         .getOrElse(Map.empty[String, util.List[TextEdit]])
-        .find { case (editFile, _) => editFile.contains(file) }
-        .map { case (_, edits) =>
+        .find { (editFile, _) => editFile.contains(file) }
+        .map { (_, edits) =>
           TextEdits.applyEdits(code, edits.asScala.toList)
         }
 

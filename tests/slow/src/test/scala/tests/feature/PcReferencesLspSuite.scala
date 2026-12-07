@@ -182,7 +182,7 @@ class PcReferencesLspSuite
         val actualContent = content.replaceAll("<<|>>", "")
         val context = new ReferenceContext(includeDefinition)
         server.offsetParams(focusFile, actualContent, workspace).map {
-          case (_, params) =>
+          (_, params) =>
             new ReferenceParams(
               params.getTextDocument(),
               params.getPosition(),
@@ -199,7 +199,7 @@ class PcReferencesLspSuite
             ref.getUri().toAbsolutePath.toRelative(workspace).toString
           )(_.getRange())
         files
-          .map { case (pathStr, content) =>
+          .map { (pathStr, content) =>
             val actualContent = content.replaceAll("<<|>>", "")
             val withMarkings =
               if (pathStr == focusFile) {

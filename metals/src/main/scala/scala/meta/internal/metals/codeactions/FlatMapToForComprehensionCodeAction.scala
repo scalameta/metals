@@ -433,7 +433,7 @@ class FlatMapToForComprehensionCodeAction(
   ): (List[Enumerator], Option[Term]) = {
 
     perhapsPatAndNextQual
-      .map { case (pat, nextCondition) =>
+      .map { (pat, nextCondition) =>
         val term = turnPatToTerm(pat)
         val (elems, maybeYieldTerm): (List[Enumerator], Option[Term]) =
           perhapsLastPat match {
@@ -612,7 +612,7 @@ class FlatMapToForComprehensionCodeAction(
         val shouldFlat = termSelect.name.value == "flatMap"
 
         perhapsValueNameAndNextQual
-          .map { case (valueName, nextQual) =>
+          .map { (valueName, nextQual) =>
             val (elems, maybeYieldTerm) =
               obtainNextYieldAndElemsForMap(
                 nameGenerator,

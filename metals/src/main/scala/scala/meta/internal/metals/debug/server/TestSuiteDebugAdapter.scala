@@ -57,10 +57,10 @@ class TestSuiteDebugAdapter(
     val tasks = mutable.ArrayBuffer.empty[(Framework, TaskDef)]
     val seen = mutable.Set.empty[String]
     discoveredTests
-      .flatMap { case (testFramework, discovered) =>
+      .flatMap { (testFramework, discovered) =>
         discovered.map((testFramework, _))
       }
-      .foreach { case (_, discovered) =>
+      .foreach { (_, discovered) =>
         TestInternals
           .matchingFingerprints(subclassPrints, annotatedPrints, discovered)
           .foreach { case FingerprintInfo(_, _, framework, fingerprint) =>
@@ -80,13 +80,13 @@ class TestSuiteDebugAdapter(
       .map(entry => (entry.getClassName(), entry.getTests().asScala.toList))
       .toMap
     tasks.toSeq
-      .filter { case (_, taskDef) =>
+      .filter { (_, taskDef) =>
         val fqn = taskDef.fullyQualifiedName()
         testFilter(fqn)
       }
       .groupBy(_._1)
       .view
-      .mapValues(_.map { case (_, taskDef) =>
+      .mapValues(_.map { (_, taskDef) =>
         selectedTests.get(taskDef.fullyQualifiedName()).getOrElse(Nil) match {
           case Nil => taskDef
           case selectedTests =>
@@ -103,7 +103,7 @@ class TestSuiteDebugAdapter(
 
   override def run(listener: DebuggeeListener): CancelableFuture[Unit] = {
     val loader = newClassLoader(Some(TestInternals.filteredLoader))
-    val frameworks = discoveredTests.flatMap { case (framework, _) =>
+    val frameworks = discoveredTests.flatMap { (framework, _) =>
       TestInternals.loadFramework(loader, framework.names)
     }
     val handler = new LoggingEventHandler(listener)

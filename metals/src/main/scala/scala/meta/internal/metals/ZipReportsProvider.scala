@@ -29,9 +29,9 @@ case class FolderReportsZippper(
     val text = targetsInfoProvider
       .getTargetsInfoForReports()
       .zipWithIndex
-      .map { case (info, ind) =>
+      .map { (info, ind) =>
         s"""|#### $ind
-            |${info.toList.map { case (key, value) => s"$key: $value" }.mkString("\n")}
+            |${info.toList.map { (key, value) => s"$key: $value" }.mkString("\n")}
             |""".stripMargin
       }
       .mkString("\n")
@@ -47,7 +47,7 @@ object ZipReportsProvider {
       folders: List[FolderReportsZippper]
   ): FileToZip = {
     val text = folders.zipWithIndex
-      .map { case (folder, ind) =>
+      .map { (folder, ind) =>
         folder.buildTargetInfo(ind.toString())
       }
       .mkString("\n")

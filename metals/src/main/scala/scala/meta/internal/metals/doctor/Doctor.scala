@@ -376,7 +376,7 @@ final class Doctor(
       }
     }
 
-    selectedBuildToolMessage().foreach { case (msg, explicitChoice) =>
+    selectedBuildToolMessage().foreach { (msg, explicitChoice) =>
       html.element("p")(
         _.text(msg)
           .optionally(!clientConfig.isHttpEnabled() && explicitChoice)(
@@ -486,7 +486,7 @@ final class Doctor(
         case (BuildTarget(v1) -> _, BuildTarget(v2) -> _) => v1 < v2
         case (v1 -> _, v2 -> _) => v1.orderingNumber < v2.orderingNumber
       }
-      .foreach { case (group, reports) =>
+      .foreach { (group, reports) =>
         val shouldOpen = focusOnBuildTarget.exists(group.id == _)
         html.element("details", if (shouldOpen) "open" else "")(details =>
           details

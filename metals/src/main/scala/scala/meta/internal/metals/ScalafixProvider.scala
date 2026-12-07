@@ -180,7 +180,7 @@ case class ScalafixProvider(
     val fromDisk = file.toInput
     val inBuffers = file.toInputFromBuffers(buffers)
 
-    additionalDeps.foreach { case (ruleName, dep) =>
+    additionalDeps.foreach { (ruleName, dep) =>
       scribe.debug(
         s"Running rule $ruleName with dep $dep on $file, the rule is republished: $isRepublished"
       )
@@ -723,12 +723,12 @@ case class ScalafixProvider(
         (for {
           text <- scalaconfFileText
           config = ConfigFactory.parseString(text)
-          newSettings = amendSettings.filterNot { case (name, _) =>
+          newSettings = amendSettings.filterNot { (name, _) =>
             config.hasPath(name)
           }
           if !newSettings.isEmpty
         } yield {
-          val settingLines = newSettings.map { case (name, value) =>
+          val settingLines = newSettings.map { (name, value) =>
             s"$name = $value"
           }
           languageClient
@@ -880,7 +880,7 @@ case class ScalafixProvider(
     // zipAll will extend the shorter collection, which is needed for accurate comparison
     fromBuffers.linesIterator
       .zipAll(fromFile.linesIterator, null, null)
-      .exists { case (line1, line2) =>
+      .exists { (line1, line2) =>
         line1 != line2
       }
   }

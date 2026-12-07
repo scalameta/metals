@@ -132,7 +132,7 @@ object ExtendedScalaMainClass {
       env
         .getEnvironmentVariables()
         .asScala
-        .map { case (key, value) =>
+        .map { (key, value) =>
           s"$key=$value"
         }
         .toList

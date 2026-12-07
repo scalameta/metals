@@ -246,7 +246,7 @@ trait MetalsMcpTools extends Cancelable {
                   diagnosticsOutput <- this.inModuleErrors(bt)
                 } yield {
                   val moduleDiagnostics =
-                    diagnostics.allDiagnostics.filter { case (path, _) =>
+                    diagnostics.allDiagnostics.filter { (path, _) =>
                       buildTargets.inverseSources(path).contains(bt)
                     }
                   val issuesType = if (moduleDiagnostics.hasErrors) {
@@ -331,7 +331,7 @@ trait MetalsMcpTools extends Cancelable {
                 val diagnosticsContent = inModuleErrors(target.id)
                   .map { diagnosticsOutput =>
                     val moduleDiagnostics =
-                      diagnostics.allDiagnostics.filter { case (path, _) =>
+                      diagnostics.allDiagnostics.filter { (path, _) =>
                         buildTargets.inverseSources(path).contains(target.id)
                       }
                     val prefix = if (moduleDiagnostics.hasErrors) {
@@ -383,7 +383,7 @@ trait MetalsMcpTools extends Cancelable {
       buildTarget: BuildTargetIdentifier
   ): Option[String] = {
     val moduleDiagnostics =
-      diagnostics.allDiagnostics.filter { case (path, _) =>
+      diagnostics.allDiagnostics.filter { (path, _) =>
         buildTargets.inverseSources(path).contains(buildTarget)
       }
 
@@ -1210,7 +1210,7 @@ trait MetalsMcpTools extends Cancelable {
         Future {
           val allRules = ScalafixLlmRuleProvider.allRules(projectPath)
           val content =
-            allRules.toList.sortBy(_._1).map { case (ruleName, description) =>
+            allRules.toList.sortBy(_._1).map { (ruleName, description) =>
               s"- $ruleName: $description"
             }
           CallToolResult

@@ -477,7 +477,7 @@ final class FormattingProvider(
 
       val maxDialect = itemsRequiresUpgrade.map(_._2).max
 
-      val allDirs = itemsRequiresUpgrade.map { case (item, _) =>
+      val allDirs = itemsRequiresUpgrade.map { (item, _) =>
         item.toRelative(workspace)
       }
 

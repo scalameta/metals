@@ -361,7 +361,7 @@ class TestingClient(workspace: AbsolutePath, val buffers: Buffers)
     diagnosticsCount
       .getOrElseUpdate(path, new AtomicInteger())
       .incrementAndGet()
-    diagnosticsPromises.get(path).foreach { case (promise, condition) =>
+    diagnosticsPromises.get(path).foreach { (promise, condition) =>
       if (condition(diags)) {
         diagnosticsPromises.remove(path)
         promise.trySuccess(())
@@ -375,7 +375,7 @@ class TestingClient(workspace: AbsolutePath, val buffers: Buffers)
   ): Future[Unit] = {
     val promise = Promise[Unit]()
     diagnosticsPromises.put(path, (promise, condition)).foreach {
-      case (oldPromise, _) =>
+      (oldPromise, _) =>
         oldPromise.tryFailure(
           new Exception("Replaced by a newer nextDiagnosticsFor call")
         )

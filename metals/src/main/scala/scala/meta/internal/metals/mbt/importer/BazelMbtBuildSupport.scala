@@ -116,7 +116,7 @@ object BazelMbtBuildSupport {
           classDirectoriesByTarget,
           keys,
         )
-      val srcFilesByTarget = srcsByTarget.map { case (k, v) =>
+      val srcFilesByTarget = srcsByTarget.map { (k, v) =>
         k -> v.flatMap(BazelLabels.fileLabelToWorkspaceRelativePath)
       }
       val namespaces = new ju.LinkedHashMap[String, MbtNamespace]()
@@ -274,7 +274,7 @@ object BazelMbtBuildSupport {
           outgoing.getOrElseUpdate(fromK, mutable.Set.empty) += toK
         }
       }
-      outgoing.map { case (k, v) => k -> v.toSet }.toMap
+      outgoing.map { (k, v) => k -> v.toSet }.toMap
     }
   }
 
@@ -295,7 +295,7 @@ object BazelMbtBuildSupport {
         val nsKey = keys(t)
         outgoing.getOrElseUpdate(nsKey, mutable.Set.empty) += moduleId
       }
-      outgoing.map { case (k, v) => k -> v.toSet }.toMap
+      outgoing.map { (k, v) => k -> v.toSet }.toMap
     }
   }
 
@@ -316,7 +316,7 @@ object BazelMbtBuildSupport {
         else keys(target)
       outgoing.getOrElseUpdate(nsKey, mutable.Set.empty) += target
     }
-    outgoing.map { case (k, v) => k -> v.toSet }.toMap
+    outgoing.map { (k, v) => k -> v.toSet }.toMap
   }
 
   private def computeClassDirectories(
@@ -416,7 +416,7 @@ object BazelMbtBuildSupport {
         else keys(target)
       outgoing.getOrElseUpdate(nsKey, mutable.Buffer.empty) += testClass
     }
-    outgoing.map { case (k, v) => k -> v.toSeq }.toMap
+    outgoing.map { (k, v) => k -> v.toSeq }.toMap
   }
 
   private def computeMainClasses(
@@ -459,7 +459,7 @@ object BazelMbtBuildSupport {
         else keys(target)
       outgoing.getOrElseUpdate(nsKey, mutable.Buffer.empty) += mainClass
     }
-    outgoing.map { case (k, v) => k -> v.toSeq }.toMap
+    outgoing.map { (k, v) => k -> v.toSeq }.toMap
   }
 
   // sourcePath seem to be set to null TODO

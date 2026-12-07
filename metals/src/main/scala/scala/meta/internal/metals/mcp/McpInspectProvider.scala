@@ -103,7 +103,7 @@ private class McpInspectProvider(
     if (partsForSyntheticDefs.isEmpty) ""
     else {
       val printedValues = partsForSyntheticDefs.zipWithIndex
-        .map { case (tpe, index) =>
+        .map { (tpe, index) =>
           s"${mcpDef(index)}: ${buildPathDependentType(index, tpe)}"
         }
         .map(" - " + _)
@@ -213,9 +213,8 @@ private class McpInspectProvider(
       else if (isType) s"???.asInstanceOf[$completionTpe]."
       else s"$completionTpe."
 
-    val definitions = partsForSyntheticDefs.zipWithIndex.map {
-      case (tpe, index) =>
-        s"val ${mcpDef(index)} = ???.asInstanceOf[${buildPathDependentType(index, tpe)}]"
+    val definitions = partsForSyntheticDefs.zipWithIndex.map { (tpe, index) =>
+      s"val ${mcpDef(index)} = ???.asInstanceOf[${buildPathDependentType(index, tpe)}]"
     }
     val code = (definitions :+ completionOrSignature)
       .map("  " + _)

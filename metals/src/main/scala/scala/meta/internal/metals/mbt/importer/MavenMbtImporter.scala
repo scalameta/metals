@@ -76,7 +76,7 @@ abstract class MavenMbtImporter(
   override def extract(workspace: AbsolutePath): Future[Unit] = {
     val out = outputPath(workspace)
     Future.fromTry(Try(prepareExportCommand(out))).flatMap {
-      case (args, snapshotSettings) =>
+      (args, snapshotSettings) =>
         Future
           .fromTry(Try {
             shellRunner

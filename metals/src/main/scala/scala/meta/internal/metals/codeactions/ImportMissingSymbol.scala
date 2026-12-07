@@ -186,7 +186,7 @@ sealed abstract class ImportMissingSymbol(
                */
               val minimalImportsSet =
                 actions.tail.foldLeft(actions.head.map(_.getTitle()).toSet) {
-                  case (actions, action) =>
+                  (actions, action) =>
                     actions.intersect(action.map(_.getTitle()).toSet)
                 }
 

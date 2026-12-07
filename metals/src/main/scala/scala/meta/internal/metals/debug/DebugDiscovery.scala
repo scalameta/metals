@@ -131,7 +131,7 @@ class DebugDiscovery(
                 Future
                   .fromTry(classes)
                   .map(found =>
-                    ValidRunType.Run(found.map { case (mainClass, target) =>
+                    ValidRunType.Run(found.map { (mainClass, target) =>
                       target.getId() -> mainClass
                     })
                   )
@@ -357,7 +357,7 @@ class DebugDiscovery(
       allTestCases: List[(String, List[TestCaseEntry])],
       position: Position,
   ): Seq[Distance] = {
-    allTestCases.flatMap { case (suiteFqn, cases) =>
+    allTestCases.flatMap { (suiteFqn, cases) =>
       cases.map { entry =>
         val range = entry.location.getRange()
         val start = range.getStart()
@@ -584,10 +584,10 @@ class DebugDiscovery(
           buildTarget,
         )
       case multiple =>
-        val targetMainClasses = multiple.flatMap { case (target, mains) =>
+        val targetMainClasses = multiple.flatMap { (target, mains) =>
           mains.map(m => (target, m))
         }
-        requestMain(targetMainClasses).flatMap { case (target, main) =>
+        requestMain(targetMainClasses).flatMap { (target, main) =>
           createMainParams(
             params,
             main,
@@ -675,7 +675,7 @@ class DebugDiscovery(
     languageClient
       .metalsQuickPick(
         new MetalsQuickPickParams(
-          mainClasses.map { case (_, m) =>
+          mainClasses.map { (_, m) =>
             val cls = m.getClassName()
             new MetalsQuickPickItem(cls, cls)
           }.asJava,
@@ -686,7 +686,7 @@ class DebugDiscovery(
       .map {
         case Some(choice) =>
           mainClasses
-            .find { case (_, clazz) =>
+            .find { (_, clazz) =>
               clazz.getClassName() == choice.itemId
             }
             .getOrElse(invalidThrow)

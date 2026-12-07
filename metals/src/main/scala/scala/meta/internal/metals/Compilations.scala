@@ -215,10 +215,10 @@ final class Compilations(
       .flatMap(target =>
         buildTargets.buildServerOf(target).map(_ -> target).toSeq
       )
-      .groupBy { case (buildServer, _) =>
+      .groupBy { (buildServer, _) =>
         buildServer
       }
-      .map { case (buildServer, targets) =>
+      .map { (buildServer, targets) =>
         val targets0 = targets.collect {
           case (_, target)
               if buildTargets.canCompile(target) &&
@@ -227,7 +227,7 @@ final class Compilations(
         }
         (buildServer, targets0)
       }
-      .filterNot { case (_, targets0) => targets0.isEmpty }
+      .filterNot { (_, targets0) => targets0.isEmpty }
 
     targetsByBuildServer.toList match {
       case Nil =>
@@ -241,7 +241,7 @@ final class Compilations(
         compile(buildServer, targets, timeout)
           .map(res => targets.map(target => target -> res).toMap)
       case targetList =>
-        val futures = targetList.map { case (buildServer, targets) =>
+        val futures = targetList.map { (buildServer, targets) =>
           compile(buildServer, targets, timeout).map(res =>
             targets.map(target => target -> res)
           )

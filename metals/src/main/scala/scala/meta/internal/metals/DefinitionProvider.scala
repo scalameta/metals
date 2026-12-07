@@ -183,7 +183,7 @@ final class DefinitionProvider(
 
     for {
       result <- strategies.foldLeft(Future.successful(DefinitionResult.empty)) {
-        case (acc, next) =>
+        (acc, next) =>
           acc.flatMap {
             case res if res.isEmpty && !res.symbol.endsWith("/") =>
               next().map(_.getOrElse(res))

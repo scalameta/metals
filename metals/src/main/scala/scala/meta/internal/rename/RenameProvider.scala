@@ -330,7 +330,7 @@ final class RenameProvider(
                   fileThreshold(fileChanges.keySet.size)
                 )
               }
-              fileChanges.partition { case (path, _) =>
+              fileChanges.partition { (path, _) =>
                 buffers.contains(path)
               }
             } else {
@@ -419,7 +419,7 @@ final class RenameProvider(
   private def documentEdits(
       openedEdits: Map[AbsolutePath, List[TextEdit]]
   ): List[LSPEither[TextDocumentEdit, ResourceOperation]] = {
-    openedEdits.map { case (file, edits) =>
+    openedEdits.map { (file, edits) =>
       val textId = buffers.version(file) match {
         case Some(version) =>
           new VersionedTextDocumentIdentifier(file.toURI.toString(), version)
@@ -542,7 +542,7 @@ final class RenameProvider(
       fileEdits: Map[AbsolutePath, List[TextEdit]]
   ): Future[Unit] = {
     Future
-      .sequence(fileEdits.toList.map { case (file, changes) =>
+      .sequence(fileEdits.toList.map { (file, changes) =>
         Future {
           val text = file.readText
           val newText = TextEdits.applyEdits(text, changes)

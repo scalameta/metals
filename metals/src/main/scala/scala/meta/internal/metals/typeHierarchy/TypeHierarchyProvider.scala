@@ -67,9 +67,9 @@ final class TypeHierarchyProvider(
             .map(loc => (symbol, loc))
         }
         val externalItems = externalLocations
-          .groupBy { case (_, loc) => loc.getUri.toAbsolutePath }
+          .groupBy { (_, loc) => loc.getUri.toAbsolutePath }
           .toList
-          .flatMap { case (locPath, symbolsWithLocs) =>
+          .flatMap { (locPath, symbolsWithLocs) =>
             for {
               locDoc <- semanticdbs()
                 .textDocument(locPath, requestInteractive = true)
@@ -139,15 +139,15 @@ final class TypeHierarchyProvider(
                 .map(loc => (parentSymbol, loc))
             }
             val externalItems = externalLocations
-              .groupBy { case (_, loc) => loc.getUri.toAbsolutePath }
+              .groupBy { (_, loc) => loc.getUri.toAbsolutePath }
               .toList
-              .flatMap { case (locPath, symbolsWithLocs) =>
+              .flatMap { (locPath, symbolsWithLocs) =>
                 semanticdbs()
                   .textDocument(locPath, requestInteractive = true)
                   .documentIncludingStale
                   .toList
                   .flatMap { locDoc =>
-                    symbolsWithLocs.map { case (parentSymbol, location) =>
+                    symbolsWithLocs.map { (parentSymbol, location) =>
                       itemBuilder.build(
                         symbol = parentSymbol,
                         info = locDoc.symbols.find(_.symbol == parentSymbol),
@@ -179,7 +179,7 @@ final class TypeHierarchyProvider(
             val items = classLocations
               .groupBy(_.file)
               .toList
-              .flatMap { case (filePathOpt, locs) =>
+              .flatMap { (filePathOpt, locs) =>
                 for {
                   filePath <- filePathOpt.toList
                   absPath = AbsolutePath(filePath)

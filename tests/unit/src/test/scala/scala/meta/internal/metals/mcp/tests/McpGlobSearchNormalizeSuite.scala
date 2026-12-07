@@ -52,7 +52,7 @@ class McpGlobSearchNormalizeSuite extends BaseSuite {
       expectedShow: String,
       expectedTruncated: Boolean,
   ): Unit =
-    orderings.foreach { case (ordering, input) =>
+    orderings.foreach { (ordering, input) =>
       val (shown, truncated) = McpQueryEngine.normalize("Thing", input, limit)
       assertNoDiff(shown.show, expectedShow, s"input order: $ordering")
       assertEquals(truncated, expectedTruncated, s"input order: $ordering")

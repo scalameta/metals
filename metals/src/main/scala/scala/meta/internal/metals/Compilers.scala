@@ -2296,8 +2296,7 @@ class Compilers(
         .groupBy(_._1)
     } yield {
       val params: Seq[(VirtualFileParams, AdjustLspData, AbsolutePath)] =
-        paths.map { case (_, path) =>
-
+        paths.map { (_, path) =>
           val (input, _, adjust) =
             sourceMapper.pcMapping(path, pc.scalaVersion())
           val params = CompilerVirtualFileParams(
@@ -2330,7 +2329,7 @@ class Compilers(
             s.TextDocuments.parseFrom(bytes).documents.map { case doc =>
               mapping
                 .get(doc.uri.toString())
-                .map { case (adjust, originalText) =>
+                .map { (adjust, originalText) =>
                   adjust.adjustTextDocument(doc, originalText)
                 }
                 .getOrElse(doc)

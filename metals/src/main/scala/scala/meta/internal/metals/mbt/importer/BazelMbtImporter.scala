@@ -73,7 +73,7 @@ abstract class BazelMbtImporter(
           Future.successful(
             (Map.empty[String, List[String]], Set.empty[String])
           )
-      filteredSrcs = srcs.map { case (t, labels) =>
+      filteredSrcs = srcs.map { (t, labels) =>
         t -> labels.filterNot(genSrcLabels)
       }
       scalacOptions = targetsXmlDump.getStrings("scalacopts")
@@ -286,37 +286,36 @@ abstract class BazelMbtImporter(
       bazelBin: Option[AbsolutePath],
   ): Seq[MbtDependencyModule] = {
     val seen = scala.collection.mutable.Set.empty[String]
-    importTargetJarLabels.toSeq.sortBy(_._1).flatMap {
-      case (target, jarLabels) =>
-        // unlike "jars", "srcjar" argument is not a list — attach it to the first jar only
-        val sourcesUri =
-          if (jarLabels.nonEmpty)
-            sourcesJarByTarget
-              .get(target)
-              .flatten
-              .flatMap(
-                resolveJarUri(_, bazelBin)
+    importTargetJarLabels.toSeq.sortBy(_._1).flatMap { (target, jarLabels) =>
+      // unlike "jars", "srcjar" argument is not a list — attach it to the first jar only
+      val sourcesUri =
+        if (jarLabels.nonEmpty)
+          sourcesJarByTarget
+            .get(target)
+            .flatten
+            .flatMap(
+              resolveJarUri(_, bazelBin)
+            )
+        else None
+      jarLabels.zipWithIndex.flatMap { (jarLabel, i) =>
+        moduleIdFromJarLabel(jarLabel) match {
+          case None =>
+            scribe.warn(
+              s"bazel-mbt: could not derive module id for jar label $jarLabel"
+            )
+            None
+          case Some(moduleId) if seen.contains(moduleId) => None
+          case Some(moduleId) =>
+            seen += moduleId
+            resolveJarUri(jarLabel, bazelBin).map { jar =>
+              MbtDependencyModule(
+                id = moduleId,
+                jar = jar,
+                sources = if (i == 0) sourcesUri.orNull else null,
               )
-          else None
-        jarLabels.zipWithIndex.flatMap { case (jarLabel, i) =>
-          moduleIdFromJarLabel(jarLabel) match {
-            case None =>
-              scribe.warn(
-                s"bazel-mbt: could not derive module id for jar label $jarLabel"
-              )
-              None
-            case Some(moduleId) if seen.contains(moduleId) => None
-            case Some(moduleId) =>
-              seen += moduleId
-              resolveJarUri(jarLabel, bazelBin).map { jar =>
-                MbtDependencyModule(
-                  id = moduleId,
-                  jar = jar,
-                  sources = if (i == 0) sourcesUri.orNull else null,
-                )
-              }
-          }
+            }
         }
+      }
     }
   }
 
@@ -325,7 +324,7 @@ abstract class BazelMbtImporter(
       importTargetJarLabels: Map[String, List[String]],
       reachableLabelsByTarget: Map[String, List[String]],
   ): Map[String, List[String]] = {
-    val ownModuleIds = importTargetJarLabels.map { case (target, jarLabels) =>
+    val ownModuleIds = importTargetJarLabels.map { (target, jarLabels) =>
       target -> jarLabels.flatMap(moduleIdFromJarLabel).distinct
     }
     targets.map { target =>
@@ -448,7 +447,7 @@ abstract class BazelMbtImporter(
       ruleLabels: Set[String],
       outputsByGenLabel: Map[String, List[String]],
   ): Map[String, List[String]] =
-    srcsByTarget.flatMap { case (target, srcs) =>
+    srcsByTarget.flatMap { (target, srcs) =>
       val genPaths = srcs
         .filter(ruleLabels)
         .flatMap(outputsByGenLabel.getOrElse(_, Nil))

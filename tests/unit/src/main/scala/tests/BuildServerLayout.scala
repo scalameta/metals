@@ -229,7 +229,7 @@ object BazelBuildLayout extends BuildToolLayout {
   ): String = {
     val installs =
       mavenHubs
-        .map { case (hubName, deps) =>
+        .map { (hubName, deps) =>
           val artifacts = deps.map(d => s""""$d"""").mkString(",\n        ")
           s"""|maven.install(
               |    name = "$hubName",
@@ -242,7 +242,7 @@ object BazelBuildLayout extends BuildToolLayout {
         }
         .mkString("\n")
     val repos =
-      mavenHubs.map { case (name, _) => s""""$name"""" }.mkString(", ")
+      mavenHubs.map { (name, _) => s""""$name"""" }.mkString(", ")
     s"""|${scalaModulePrefix(scalaVersion)}
         |
         |bazel_dep(name = "rules_jvm_external", version = "6.6")

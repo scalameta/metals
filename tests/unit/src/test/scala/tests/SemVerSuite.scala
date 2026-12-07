@@ -24,7 +24,7 @@ class SemVerSuite extends FunSuite {
 
   test("fromString") {
     val incorrect = expected
-      .map { case (s, e) => (SemVer.Version.fromString(s), e) }
+      .map { (s, e) => (SemVer.Version.fromString(s), e) }
       .filter({ case (parsed, expected) => parsed != expected })
 
     assert(

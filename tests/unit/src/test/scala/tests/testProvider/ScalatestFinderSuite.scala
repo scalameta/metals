@@ -468,7 +468,7 @@ class ScalatestFinderSuite extends FunSuite {
         )
         .getOrElse(Set.empty)
 
-      val expected0 = expected.map { case (name, range) => (name, range.toLsp) }
+      val expected0 = expected.map { (name, range) => (name, range.toLsp) }
       val obtained =
         result.map(t => (t.name, t.location.getRange))
 

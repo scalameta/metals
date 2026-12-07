@@ -99,10 +99,9 @@ class FallbackMetalsLspService(
 
   def buildData(): Seq[BuildTool] =
     if (userConfig.scalaCliEnabled)
-      scalaCli.lastImportedBuilds.map {
-        case (lastImportedBuild, buildTargetsData) =>
-          Indexer
-            .BuildTool("scala-cli", buildTargetsData, lastImportedBuild)
+      scalaCli.lastImportedBuilds.map { (lastImportedBuild, buildTargetsData) =>
+        Indexer
+          .BuildTool("scala-cli", buildTargetsData, lastImportedBuild)
       }
     else
       Nil

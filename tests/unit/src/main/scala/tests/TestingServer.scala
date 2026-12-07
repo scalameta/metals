@@ -313,10 +313,10 @@ final case class TestingServer(
           path.map(_.toString).getOrElse(longPath).replace("\\", "/")
         }
         val shortenedObtained = gotoExecutedCommandPositions.map {
-          case (position, location) => (position, shortenJarPath(location))
+          (position, location) => (position, shortenJarPath(location))
         }
         val shortenedExpected = expectedGotoPositions.map {
-          case (position, location) => (position, shortenReadOnlyPath(location))
+          (position, location) => (position, shortenReadOnlyPath(location))
         }
         Assertions.assertEquals(
           shortenedObtained,
@@ -466,7 +466,7 @@ final case class TestingServer(
       Assertions.assertSimpleLocationOrdering(referenceLocations)
       val references =
         TestRanges.renderLocationsAsString(base, referenceLocations)
-      references.foreach { case (file, obtained) =>
+      references.foreach { (file, obtained) =>
         val expectedImpl = expected(file)
         Assertions.assertNoDiff(
           obtained,
@@ -581,7 +581,7 @@ final case class TestingServer(
       getFromRanges: C => List[l.Range],
   )(implicit loc: munit.Location): (List[C], CallHierarchyItem) = {
     val pattern = """(<|>)(\?)(<|>)""".r
-    val itemExpected = expected.map { case (filename, code) =>
+    val itemExpected = expected.map { (filename, code) =>
       filename -> pattern.replaceAllIn(code, "")
     }
 
@@ -592,7 +592,7 @@ final case class TestingServer(
           base,
           List(new Location(item.getUri(), item.getSelectionRange())),
         )
-        .forall { case (file, obtained) =>
+        .forall { (file, obtained) =>
           itemExpected(file) == obtained
         }
     })
@@ -602,7 +602,7 @@ final case class TestingServer(
       s"Expected item \"\"\"$itemExpected\"\"\" was not found.",
     )
 
-    val fromRangesExpected = expected.map { case (filename, code) =>
+    val fromRangesExpected = expected.map { (filename, code) =>
       filename -> """(<|>)(\?)(<|>)""".r.replaceAllIn(
         code.replaceAll("(<<|>>)", ""),
         m => m.group(1) + m.group(3),
@@ -618,7 +618,7 @@ final case class TestingServer(
             base,
             getFromRanges(call).map(range => new Location(uri, range)),
           )
-          .foreach { case (file, obtained) =>
+          .foreach { (file, obtained) =>
             val expectedImpl = fromRangesExpected(file)
             Assertions.assertNoDiff(
               obtained,
@@ -1037,7 +1037,7 @@ final case class TestingServer(
       workspaceFiles: Set[String],
       fileRenames: Map[String, String],
   ): Future[Map[String, String]] = {
-    val lspRenames = fileRenames.toList.map { case (oldFilename, newFilename) =>
+    val lspRenames = fileRenames.toList.map { (oldFilename, newFilename) =>
       val oldUri = workspace.resolve(oldFilename).toURI.toString
       val newUri = workspace.resolve(newFilename).toURI.toString
       new l.FileRename(oldUri, newUri)
@@ -1889,7 +1889,7 @@ final case class TestingServer(
     for {
       renames <- rename(filename, query, files, newName)
     } yield {
-      renames.foreach { case (file, obtained) =>
+      renames.foreach { (file, obtained) =>
         assert(
           expected.contains(file),
           s"Unexpected file obtained from renames: $file",
@@ -1994,7 +1994,7 @@ final case class TestingServer(
     for {
       implementations <- implementation(filename, query, base)
     } yield {
-      implementations.foreach { case (file, obtained) =>
+      implementations.foreach { (file, obtained) =>
         val expectedImpl = expected(file)
         Assertions.assertNoDiff(
           obtained,
@@ -2198,7 +2198,7 @@ final case class TestingServer(
       buffer <- buffers.get(path)
     } yield {
       val input = Input.String(buffer)
-      val newBuffer = textEdits.asScala.foldLeft(buffer) { case (buf, edit) =>
+      val newBuffer = textEdits.asScala.foldLeft(buffer) { (buf, edit) =>
         val startPosition = edit.getRange.getStart
         val endPosition = edit.getRange.getEnd
         val startOffset =

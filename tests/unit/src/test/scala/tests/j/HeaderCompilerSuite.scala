@@ -192,7 +192,7 @@ class HeaderCompilerSuite extends munit.FunSuite {
     ("long", "Long.parseLong(\"1\")", "RUN != 0"),
     ("float", "Float.parseFloat(\"1\")", "RUN != 0"),
     ("double", "Double.parseDouble(\"1\")", "RUN != 0"),
-  ).map { case (kind, initializer, condition) =>
+  ).map { (kind, initializer, condition) =>
     (kind, s"static final $kind RUN = $initializer;", condition)
   }
 

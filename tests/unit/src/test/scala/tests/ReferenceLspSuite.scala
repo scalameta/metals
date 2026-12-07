@@ -172,7 +172,7 @@ class ReferenceLspSuite extends BaseRangesSuite("reference") {
   ): Unit = {
     def input(chunks: Seq[String]): String =
       chunks.zipWithIndex
-        .map { case (chunk, i) =>
+        .map { (chunk, i) =>
           s"""|/a/src/main/scala/a/Chunk$i.scala
               |package a
               |$chunk

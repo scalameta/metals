@@ -48,7 +48,7 @@ object FileBreakpoints {
   ): FileBreakpoints = {
     val text = originalText.replaceAll(">>", "  ")
     val breakpoints =
-      originalText.linesIterator.zipWithIndex.flatMap { case (line, index) =>
+      originalText.linesIterator.zipWithIndex.flatMap { (line, index) =>
         if (line.trim().startsWith(">>")) Some(index)
         else None
       }.toList

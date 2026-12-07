@@ -486,7 +486,7 @@ final class BuildTargets private (
                   pair
               }
             }
-          fromJar.map { case (data0, id) =>
+          fromJar.map { (data0, id) =>
             data0.addSourceItem(source, id)
             id
           }
@@ -595,7 +595,7 @@ final class BuildTargets private (
       null,
     )
     lazy val classpaths: Seq[(BuildTargetIdentifier, Iterator[AbsolutePath])] =
-      allBuildTargetIdsInternal.toVector.map { case (data, id) =>
+      allBuildTargetIdsInternal.toVector.map { (data, id) =>
         id -> data
           .targetJarClasspath(id)
           .map(_.iterator)
