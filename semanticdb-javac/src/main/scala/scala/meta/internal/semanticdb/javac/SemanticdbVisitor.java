@@ -187,9 +187,7 @@ public class SemanticdbVisitor extends TreePathScanner<Void, Void> {
         break;
       case METHOD:
         builder.setKind(Kind.METHOD);
-        builder.addAllOverriddenSymbols(
-            semanticdbOverrides(
-                (ExecutableElement) sym, sym.getEnclosingElement(), new HashSet<>()));
+        builder.addAllOverriddenSymbols(semanticdbOverrides((ExecutableElement) sym));
         break;
       case CONSTRUCTOR:
         builder.setKind(Kind.CONSTRUCTOR);
@@ -621,8 +619,20 @@ public class SemanticdbVisitor extends TreePathScanner<Void, Void> {
     }
   }
 
-  private Set<String> semanticdbOverrides(
-      ExecutableElement sym, Element enclosingElement, HashSet<String> overriddenSymbols) {
+  private List<String> semanticdbOverrides(ExecutableElement method) {
+    Map<String, Integer> overrideDistances = new LinkedHashMap<>();
+    collectOverrides(method, method.getEnclosingElement(), 1, overrideDistances);
+    return overrideDistances.entrySet().stream()
+        .sorted(Map.Entry.comparingByValue())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toList());
+  }
+
+  private void collectOverrides(
+      ExecutableElement sym,
+      Element enclosingElement,
+      int distance,
+      Map<String, Integer> overrideDistances) {
     if (enclosingElement instanceof TypeElement) {
       List<? extends TypeMirror> superTypes = types.directSupertypes(enclosingElement.asType());
       // iterate through all super types
@@ -646,20 +656,20 @@ public class SemanticdbVisitor extends TreePathScanner<Void, Void> {
                 if (elements.overrides(
                     sym, enclosedExecutableElement, (TypeElement) sym.getEnclosingElement())) {
                   String symbol = semanticdbSymbol(enclosedExecutableElement);
-                  overriddenSymbols.add(symbol);
+                  overrideDistances.merge(symbol, distance, Math::min);
                   methodFound = true;
-                  semanticdbOverrides(enclosedExecutableElement, superElement, overriddenSymbols);
+                  collectOverrides(
+                      enclosedExecutableElement, superElement, distance + 1, overrideDistances);
                 }
               }
             }
             if (!methodFound) {
-              semanticdbOverrides(sym, superElement, overriddenSymbols);
+              collectOverrides(sym, superElement, distance + 1, overrideDistances);
             }
           }
         }
       }
     }
-    return overriddenSymbols;
   }
 
   private Semanticdb.Access semanticdbAccess(Element sym) {

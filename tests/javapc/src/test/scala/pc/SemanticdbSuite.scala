@@ -119,11 +119,11 @@ class SemanticdbSuite extends BaseJavaSemanticdbSuite {
       overrides,
       Map(
         "Child#run()." -> Seq(
-          "Contract#run().",
           "Parent#run().",
           "OtherContract#run().",
+          "Contract#run().",
         ),
-        "Descendant#run()." -> Seq("Contract#run().", "Parent#run()."),
+        "Descendant#run()." -> Seq("Parent#run().", "Contract#run()."),
       ),
     )
   }
