@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters._
 import scala.meta.inputs.Input
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.metals.EmptyReportContext
-import scala.meta.internal.mtags.KotlinMtags
+import scala.meta.internal.mtags.kotlin.KotlinMtags
 import scala.meta.io.AbsolutePath
 
 import com.intellij.openapi.util.Disposer
