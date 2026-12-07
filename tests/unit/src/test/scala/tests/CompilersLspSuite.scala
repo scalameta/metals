@@ -2,8 +2,8 @@ package tests
 
 import java.util.concurrent.TimeUnit
 
-import scala.jdk.CollectionConverters.*
 import scala.concurrent.Future
+import scala.jdk.CollectionConverters.*
 
 import scala.meta.internal.metals.MetalsServerConfig
 import scala.meta.internal.metals.Time
