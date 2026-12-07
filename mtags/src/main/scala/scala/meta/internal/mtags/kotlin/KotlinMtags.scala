@@ -1,4 +1,4 @@
-package scala.meta.internal.mtags
+package scala.meta.internal.mtags.kotlin
 
 import java.nio.file.Paths
 import java.util.Locale
@@ -11,7 +11,12 @@ import scala.util.control.NonFatal
 import scala.meta.inputs.Input
 import scala.meta.inputs.Position
 import scala.meta.internal.metals.Report
-import scala.meta.internal.mtags.KotlinLexer.Token
+import scala.meta.internal.mtags.MtagsIndexer
+import scala.meta.internal.mtags.OverloadDisambiguator
+import scala.meta.internal.mtags.OverriddenSymbol
+import scala.meta.internal.mtags.ToplevelMember
+import scala.meta.internal.mtags.UnresolvedOverriddenSymbol
+import scala.meta.internal.mtags.kotlin.KotlinLexer.Token
 import scala.meta.internal.semanticdb.Implicits._
 import scala.meta.internal.semanticdb.Language
 import scala.meta.internal.semanticdb.Scala._

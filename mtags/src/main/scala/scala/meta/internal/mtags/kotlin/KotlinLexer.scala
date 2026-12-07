@@ -1,4 +1,4 @@
-package scala.meta.internal.mtags
+package scala.meta.internal.mtags.kotlin
 
 /**
  * Splits Kotlin source text into identifiers, keywords and symbols. String
