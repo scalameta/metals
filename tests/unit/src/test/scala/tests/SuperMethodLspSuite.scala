@@ -6,6 +6,7 @@ import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.InitializationOptions
 import scala.meta.internal.metals.MetalsEnrichments.*
+import scala.meta.internal.metals.ServerCommands
 
 import org.eclipse.lsp4j.CodeLens
 import org.eclipse.lsp4j.Position
@@ -293,7 +294,6 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
   }
 
   test("java-interface-and-object-method") {
-    client.showDocumentSupport = true
     val path = "Hashed.java"
     cleanWorkspace()
     for {
@@ -313,15 +313,17 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
       )
       _ = assertNoDiagnostics()
       lenses <- server.codeLenses(path, minExpectedLenses = 0)
-      overrides = lenses.filter(_.getRange.getStart.getLine == 2)
-      _ <- Future.traverse(overrides)(lens =>
-        server.executeCommand(lens.getCommand)
-      )
     } yield {
-      val destinations = client.showDocumentRequests.asScala.map { request =>
-        (request.getUri, request.getSelection.getStart)
-      }.toList
-      assertEquals(destinations, Nil)
+      val commands = lenses.collect {
+        case lens if lens.getRange.getStart.getLine == 2 =>
+          val command = lens.getCommand
+          (command.getCommand, command.getArguments)
+      }
+      val expected = ServerCommands.GotoSymbol.toLsp("HasHash#hashCode().")
+      assertEquals(
+        commands,
+        List((expected.getCommand, expected.getArguments)),
+      )
     }
   }
 
