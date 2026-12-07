@@ -119,9 +119,9 @@ jobs:
             name: Scala cross tests
             os: ubuntu-latest
             java: "17"
-          - type: mtags-shared-scala3
-            command: sbt ++3.3 mtagsShared/compile
-            name: mtags-shared on Scala 3
+          - type: mtags-scala3
+            command: sbt ++3.3 mtags/compile
+            name: mtags on Scala 3
             os: ubuntu-latest
             java: "17"
           - type: mtags-java

@@ -106,9 +106,9 @@ class ProtoMtagsV2(
       case msg: MessageDecl =>
         currentOwner = packageOwner
         indexMessage(msg)
-      case enum: EnumDecl =>
+      case enumDecl: EnumDecl =>
         currentOwner = packageOwner
-        indexEnum(enum)
+        indexEnum(enumDecl)
       case svc: ServiceDecl =>
         currentOwner = packageOwner
         indexService(svc)
@@ -277,14 +277,14 @@ class ProtoMtagsV2(
     }
   }
 
-  private def indexEnum(enum: EnumDecl): Unit = {
-    val enumPos = identToPosition(enum.name())
-    val enumOwner = tpe(enum.name().value(), enumPos, Kind.CLASS, 0)
+  private def indexEnum(enumDecl: EnumDecl): Unit = {
+    val enumPos = identToPosition(enumDecl.name())
+    val enumOwner = tpe(enumDecl.name().value(), enumPos, Kind.CLASS, 0)
 
     if (includeMembers) {
       withOwner(enumOwner) {
         val owner = currentOwner
-        enum.values().asScala.foreach { value =>
+        enumDecl.values().asScala.foreach { value =>
           val valuePos = identToPosition(value.name())
           emitMethod(
             value.name().value(),
@@ -475,7 +475,7 @@ class ProtoMtagsV2(
     val candidate = snakeToCamel(filename)
     val collidesWithTopLevel = file.declarations().asScala.exists {
       case msg: MessageDecl => msg.name().value() == candidate
-      case enum: EnumDecl => enum.name().value() == candidate
+      case enumDecl: EnumDecl => enumDecl.name().value() == candidate
       case svc: ServiceDecl => svc.name().value() == candidate
       case _ => false
     }

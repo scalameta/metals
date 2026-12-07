@@ -248,8 +248,8 @@ class JavacMtags(
         return
       }
       if (
-        CharSequence.compare(name, "this") == 0 ||
-        CharSequence.compare(name, "super") == 0
+        "this".contentEquals(name) ||
+        "super".contentEquals(name)
       ) {
         return
       }
