@@ -94,7 +94,7 @@ class SemanticTokensBench extends PcBenchmark {
       AbsolutePath(Paths.get(vFile.uri)),
       isScala3,
       MetalsTestEnrichments.emptyTrees,
-    )(EmptyReportContext)
+    )(using EmptyReportContext)
   }
 
   def currentHighlight: String = highlightRequests(currentHighlightRequest)
