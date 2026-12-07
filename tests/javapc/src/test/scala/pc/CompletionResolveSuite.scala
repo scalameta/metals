@@ -69,4 +69,24 @@ class CompletionResolveSuite extends BaseJavaPCSuite {
     assertEquals(item.data, None)
     assertEquals(documentation(item), "")
   }
+
+  // Integer declares the static `toString(int, int)` and `toString(int)` before
+  // the instance `toString()`, so the source order differs from the SemanticDB
+  // order, where instance overloads come first.
+  test("static-and-instance-overloads") {
+    val code =
+      """|class A {
+         |    void run() {
+         |        Integer.toString@@
+         |    }
+         |}
+         |""".stripMargin
+    val radix = documentation(resolve(code, "toString(int i, int radix)"))
+    assert(
+      radix.contains("radix specified by the second argument"),
+      clue(radix),
+    )
+    val single = documentation(resolve(code, "toString(int i)"))
+    assert(single.contains("specified integer"), clue(single))
+  }
 }

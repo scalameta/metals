@@ -573,7 +573,8 @@ class JavaCompletionProvider(
     if (!SemanticdbSymbol.isLocalVariable(element))
       item.setData(
         CompletionItemData(
-          SemanticdbSymbol.fromElement(element),
+          SemanticdbSymbol
+            .fromElement(element, filterPrivateConstructors = true),
           compiler.buildTargetId,
           kind = CompletionItemData.JavaKind
         ).toJson
