@@ -406,6 +406,19 @@ class KotlinMtagsSuite extends munit.FunSuite {
     )
   }
 
+  test("accessor-names-change-only-ascii-letters") {
+    // Expected names from `JvmAbi` of the Kotlin compiler.
+    val names = List("x", "url", "isOn", "isx", "ärger", "isärger")
+    assertEquals(
+      names.map(n =>
+        s"$n ${KotlinMtags.getterName(n)} ${KotlinMtags.setterName(n)}"
+      ),
+      List("x getX setX", "url getUrl setUrl", "isOn isOn setOn",
+        "isx getIsx setIsx", "ärger getärger setärger",
+        "isärger isärger setärger"),
+    )
+  }
+
   test("modifiers-of-next-declaration") {
     assertEquals(
       definitions(

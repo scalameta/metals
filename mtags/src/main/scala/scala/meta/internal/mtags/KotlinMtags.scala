@@ -1000,13 +1000,21 @@ object KotlinMtags {
     (info.properties & Property.STATIC.value) != 0
 
   def getterName(name: String): String =
-    if (isBooleanPrefix(name)) name else "get" + name.capitalize
+    if (isBooleanPrefix(name)) name else "get" + capitalizeAscii(name)
 
   def setterName(name: String): String =
     if (isBooleanPrefix(name)) "set" + name.substring(2)
-    else "set" + name.capitalize
+    else "set" + capitalizeAscii(name)
 
   // Kotlin keeps `isOn` as the getter of a property named `isOn`.
   private def isBooleanPrefix(name: String): Boolean =
-    name.length > 2 && name.startsWith("is") && !name.charAt(2).isLower
+    name.length > 2 && name.startsWith("is") && !isAsciiLower(name.charAt(2))
+
+  // Kotlin upper-cases only `a` to `z`: `ärger` has the getter `getärger`.
+  private def capitalizeAscii(name: String): String =
+    if (name.nonEmpty && isAsciiLower(name.charAt(0)))
+      s"${name.charAt(0).toUpper}${name.substring(1)}"
+    else name
+
+  private def isAsciiLower(c: Char): Boolean = c >= 'a' && c <= 'z'
 }
