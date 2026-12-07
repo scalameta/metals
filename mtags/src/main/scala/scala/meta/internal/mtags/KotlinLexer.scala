@@ -274,6 +274,13 @@ object KotlinLexer {
         val start: Int,
         val end: Int
     ) extends Token
+
+    /**
+     * A one-character symbol: punctuation or an operator, such as `(` or `=`.
+     * A number literal also becomes one token, `Sym('0')`. The indexer needs
+     * no value, but it needs a token there: in `val x = 1`, the `1` ends the
+     * line, so the next line starts a new declaration.
+     */
     final case class Sym(char: Char, newlineBefore: Boolean)(val start: Int)
         extends Token
   }
