@@ -891,7 +891,7 @@ final case class TestingServer(
       }
   }
 
-  def didFocus(filename: String): Future[DidFocusResult.Value] = {
+  def didFocus(filename: String): Future[DidFocusResult] = {
     fullServer.didFocus(toPath(filename).toURI.toString).asScala
   }
 

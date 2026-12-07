@@ -898,7 +898,7 @@ class WorkspaceLspService(
 
   override def didFocus(
       params: AnyRef
-  ): CompletableFuture[DidFocusResult.Value] = {
+  ): CompletableFuture[DidFocusResult] = {
     val uriOpt: Option[String] = params match {
       case string: String =>
         Option(string)

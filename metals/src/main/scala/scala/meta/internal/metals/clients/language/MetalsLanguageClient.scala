@@ -220,16 +220,15 @@ case class MetalsStatusParams(
     else decodedText
   }
 
-  def getStatusType: StatusType.Value =
-    Try(StatusType.withName(statusType)).toOption.getOrElse(StatusType.metals)
+  def getStatusType: StatusType =
+    Try(StatusType.valueOf(statusType)).toOption.getOrElse(StatusType.metals)
 
-  def withStatusType(statusType: StatusType.StatusType): MetalsStatusParams =
+  def withStatusType(statusType: StatusType): MetalsStatusParams =
     this.copy(statusType = statusType.toString())
 }
 
-object StatusType extends Enumeration {
-  type StatusType = Value
-  val metals, bsp, module = Value
+enum StatusType {
+  case metals, bsp, module
 }
 
 case class MetalsInputBoxParams(

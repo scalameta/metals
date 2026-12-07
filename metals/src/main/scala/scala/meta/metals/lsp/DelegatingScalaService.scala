@@ -40,7 +40,7 @@ class DelegatingScalaService(
 
   override def didFocus(
       params: AnyRef
-  ): CompletableFuture[DidFocusResult.Value] = underlying.didFocus(params)
+  ): CompletableFuture[DidFocusResult] = underlying.didFocus(params)
 
   override def sync(
       params: AnyRef
