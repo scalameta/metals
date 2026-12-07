@@ -71,7 +71,7 @@ object SemanticdbSymbol {
     }).mkString("")
   }
 
-  private def isLocalVariable(sym: Element): Boolean = {
+  def isLocalVariable(sym: Element): Boolean = {
     import javax.lang.model.element.ElementKind._
     sym.getKind() match {
       case PARAMETER | EXCEPTION_PARAMETER | LOCAL_VARIABLE =>
