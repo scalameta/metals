@@ -101,6 +101,9 @@ class SemanticdbSuite extends BaseJavaSemanticdbSuite {
          |class Child extends Parent implements OtherContract {
          |    @Override public void run() {}
          |}
+         |class Diamond extends Parent implements Contract, OtherContract {
+         |    @Override public void run() {}
+         |}
          |class Middle extends Parent {}
          |class Descendant extends Middle {
          |    @Override public void run() {}
@@ -110,7 +113,8 @@ class SemanticdbSuite extends BaseJavaSemanticdbSuite {
     val symbols = s.TextDocument.parseFrom(document.toByteArray).symbols
     val overrides = symbols
       .filter(info =>
-        Set("Child#run().", "Descendant#run().").contains(info.symbol)
+        Set("Child#run().", "Diamond#run().", "Descendant#run().")
+          .contains(info.symbol)
       )
       .map(info => info.symbol -> info.overriddenSymbols)
       .toMap
@@ -122,6 +126,11 @@ class SemanticdbSuite extends BaseJavaSemanticdbSuite {
           "Parent#run().",
           "OtherContract#run().",
           "Contract#run().",
+        ),
+        "Diamond#run()." -> Seq(
+          "Parent#run().",
+          "Contract#run().",
+          "OtherContract#run().",
         ),
         "Descendant#run()." -> Seq("Parent#run().", "Contract#run()."),
       ),

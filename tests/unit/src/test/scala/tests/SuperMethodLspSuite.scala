@@ -292,6 +292,39 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
     }
   }
 
+  test("java-interface-and-object-method") {
+    client.showDocumentSupport = true
+    val path = "Hashed.java"
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{ "a": {} }
+            |/$path
+            |interface HasHash { int hashCode(); }
+            |class Hashed implements HasHash {
+            |  @Override public int hashCode() { return 1; }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(path)
+      _ <- server.didChangeConfiguration(
+        userConfig.copy(superMethodLensesEnabled = true).toString()
+      )
+      _ = assertNoDiagnostics()
+      lenses <- server.codeLenses(path, minExpectedLenses = 0)
+      overrides = lenses.filter(_.getRange.getStart.getLine == 2)
+      _ <- Future.traverse(overrides)(lens =>
+        server.executeCommand(lens.getCommand)
+      )
+    } yield {
+      val destinations = client.showDocumentRequests.asScala.map { request =>
+        (request.getUri, request.getSelection.getStart)
+      }.toList
+      assertEquals(destinations, Nil)
+    }
+  }
+
   test("library member") {
     checkLibraryMember(V.scala213)
   }
