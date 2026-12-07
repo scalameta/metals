@@ -10,7 +10,11 @@ final class KotlinLexer(text: String, startOffset: Int = 0) {
 
   private var offset = startOffset
   private var newline = true
-  // One entry per open string; a code entry counts braces inside `${ }`.
+  // The strings and `${ }` templates that are open at the current position,
+  // with the last one on top. In `"a ${f("b ${x}")}"`, at `x` the stack is:
+  // string, template, string, template.
+  // A template opens only inside a string, so the element under a string is
+  // always a template, and the element under a template is always a string.
   private val modes = new java.util.ArrayDeque[Mode]()
 
   private sealed abstract class Mode
@@ -40,9 +44,11 @@ final class KotlinLexer(text: String, startOffset: Int = 0) {
    * templates in constant stack space.
    */
   private def scanOne(): Token =
-    if (!modes.isEmpty && modes.peek().isInstanceOf[InString])
-      scanString(modes.peek().asInstanceOf[InString])
-    else scanCode()
+    modes.peek() match {
+      case string: InString => scanString(string)
+      case template: InTemplate => scanCode(Some(template))
+      case _ => scanCode(None)
+    }
 
   /**
    * True when `<` at `start` opens type arguments such as
@@ -74,9 +80,13 @@ final class KotlinLexer(text: String, startOffset: Int = 0) {
   private def ch(i: Int): Char =
     if (i < text.length) text.charAt(i) else EOFChar
 
-  private def scanCode(): Token = {
+  /**
+   * Reads a token of code at the top level or inside `template`, or returns
+   * null when it opens a string or closes `template`.
+   */
+  private def scanCode(template: Option[InTemplate]): Token = {
     skipWhitespaceAndComments()
-    fromTemplate = !modes.isEmpty
+    fromTemplate = template.isDefined
     if (offset >= text.length) return Token.EOF
     val nl = newline
     newline = false
@@ -116,18 +126,17 @@ final class KotlinLexer(text: String, startOffset: Int = 0) {
       Token.Sym('0', nl)(start)
     } else {
       offset += 1
-      if (!modes.isEmpty) {
-        val template = modes.peek().asInstanceOf[InTemplate]
-        if (c == '{') template.depth += 1
-        else if (c == '}') {
-          if (template.depth == 0) {
-            modes.pop() // back inside the string
-            return null
+      template match {
+        case Some(t) if c == '}' && t.depth == 0 =>
+          modes.pop() // back inside the string
+          null
+        case _ =>
+          template.foreach { t =>
+            if (c == '{') t.depth += 1
+            else if (c == '}') t.depth -= 1
           }
-          template.depth -= 1
-        }
+          Token.Sym(c, nl)(offset - 1)
       }
-      Token.Sym(c, nl)(offset - 1)
     }
   }
 
