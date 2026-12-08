@@ -616,7 +616,7 @@ class MbtBuildServerLspSuite
       _ = assertEquals(targetIds, Set("mbt://namespace/core"))
       _ = Files.writeString(mbtJsonPath.toNIO, emptyMbtJson)
       _ <- server.didChangeWatchedFiles(".metals/mbt.json")
-      _ = assertEquals(targetIds, Set("mbt://namespace/core"))
+      _ = assertEquals(targetIds, Set.empty[String])
     } yield ()
   }
 

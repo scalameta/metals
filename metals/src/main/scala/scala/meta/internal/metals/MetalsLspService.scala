@@ -375,7 +375,9 @@ abstract class MetalsLspService(
         val updated = MbtBuild.load(mbtJsonPath.toNIO, Some(mbtSnapshot))
         val updatedSourceJarTimes = sourceJarTimes(updated.build)
         if (
-          (updated eq mbtSnapshot) && updatedSourceJarTimes == mbtSourceJarTimes
+          !updated.build.isEmpty &&
+          (updated eq mbtSnapshot) &&
+          updatedSourceJarTimes == mbtSourceJarTimes
         )
           false
         else {
