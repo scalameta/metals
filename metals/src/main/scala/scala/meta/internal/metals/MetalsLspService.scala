@@ -142,7 +142,9 @@ abstract class MetalsLspService(
   def refreshTestSuites(): Unit = testProvider.refreshTestSuites.apply(())
   @volatile
   var userConfig: UserConfiguration = initialUserConfig
-  @volatile protected var mbtBuild: MbtBuild = MbtBuild.fromWorkspace(folder)
+  private val mbtJsonPath = folder.resolve(".metals/mbt.json")
+  @volatile private var mbtSnapshot = MbtBuild.load(mbtJsonPath.toNIO)
+  protected def mbtBuild: MbtBuild = mbtSnapshot.build
   def currentMbtBuild: MbtBuild = mbtBuild
   protected val userConfigPromise: Promise[Unit] = Promise()
 
@@ -355,6 +357,25 @@ abstract class MetalsLspService(
    */
   protected def reconnectAfterMbtJsonChange(): Future[Unit] =
     Future.successful(())
+
+  private val reloadMbtJson = BatchedFunction.fromFuture[Unit, Unit](
+    _ =>
+      Future {
+        val updated = MbtBuild.load(mbtJsonPath.toNIO, Some(mbtSnapshot))
+        if (updated eq mbtSnapshot) false
+        else {
+          mbtSnapshot = updated
+          compilers.clearFallbackCompilerCache()
+          true
+        }
+      }.flatMap { changed =>
+        if (changed) reconnectAfterMbtJsonChange()
+        else Future.unit
+      }.andThen { case Failure(_) =>
+        mbtSnapshot = mbtSnapshot.copy(digest = None)
+      },
+    "reloadMbtJson",
+  )
 
   private val sleeper: Sleeper =
     new Sleeper.ScheduledExecutorServiceSleeper(sh)
@@ -1250,15 +1271,7 @@ abstract class MetalsLspService(
         }
     }
     val paths = changeAndCreateEvents.map(_.getUri().toAbsolutePath)
-    futures += (paths.find(_.filename == "mbt.json") match {
-      case Some(mbtJsonPath) =>
-        Future {
-          mbtBuild = MbtBuild.fromFile(mbtJsonPath.toNIO)
-          compilers.clearFallbackCompilerCache()
-        }.flatMap(_ => reconnectAfterMbtJsonChange())
-      case None =>
-        Future.successful(())
-    })
+    if (paths.contains(mbtJsonPath)) futures += reloadMbtJson(())
     // A proto file can change on disk without ever going through didSave,
     // for example when a rename's workspace edit is applied to a file that
     // isn't open in an editor. Without this, the synthesized outline and

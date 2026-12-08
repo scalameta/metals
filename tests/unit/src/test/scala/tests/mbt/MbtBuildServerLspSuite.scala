@@ -587,7 +587,7 @@ class MbtBuildServerLspSuite
       initialReloads = reloadRequests
       _ <- server.didChangeWatchedFiles(".metals/mbt.json")
       _ <- server.didChangeWatchedFiles(".metals/mbt.json")
-      _ = assertEquals(reloadRequests - initialReloads, 2)
+      _ = assertEquals(reloadRequests - initialReloads, 0)
       _ = assertEquals(targetIds, Set("mbt://namespace/core"))
     } yield ()
   }
