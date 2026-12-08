@@ -594,6 +594,32 @@ class MbtBuildServerLspSuite
     } yield ()
   }
 
+  test("mbt-json-restored-to-empty-startup-config") {
+    cleanWorkspace()
+    val mbtJsonPath = workspace.resolve(".metals/mbt.json")
+    val emptyMbtJson = new MbtJsonBuilder(BuildInfo.scalaVersion).build()
+    val nonEmptyMbtJson = new MbtJsonBuilder(BuildInfo.scalaVersion)
+      .addNamespace("core", List("src/**"))
+      .build()
+    writeLayout("""|/src/Model.scala
+                   |object Model
+                   |""".stripMargin)
+    Files.createDirectories(mbtJsonPath.toNIO.getParent)
+    Files.writeString(mbtJsonPath.toNIO, emptyMbtJson)
+
+    for {
+      _ <- server.initialize()
+      _ = Files.writeString(mbtJsonPath.toNIO, nonEmptyMbtJson)
+      _ <- server.initialized()
+      _ <- server.didChangeConfiguration(userConfig.toString)
+      _ = assertConnectedToBuildServer("MBT")
+      _ = assertEquals(targetIds, Set("mbt://namespace/core"))
+      _ = Files.writeString(mbtJsonPath.toNIO, emptyMbtJson)
+      _ <- server.didChangeWatchedFiles(".metals/mbt.json")
+      _ = assertEquals(targetIds, Set("mbt://namespace/core"))
+    } yield ()
+  }
+
   test("unchanged-mbt-json-with-rebuilt-srcjar") {
     cleanWorkspace()
     val jarName = "generated.srcjar"
