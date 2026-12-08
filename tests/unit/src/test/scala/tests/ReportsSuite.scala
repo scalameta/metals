@@ -228,6 +228,60 @@ class ReportsSuite extends BaseSuite {
     assertEquals(dialectLookups, 0)
   }
 
+  for (
+    (strategy, recordDefinition) <- List[
+      (
+          String,
+          (
+              DefinitionProviderReportBuilder,
+              DefinitionResult,
+          ) => DefinitionResult,
+      )
+    ](
+      "semanticdb" -> ((builder, result) =>
+        builder.setSemanticDBResult(result)
+      ),
+      "fallback" -> ((builder, result) => builder.setFallbackResult(result)),
+    )
+  ) {
+    test(s"definition-report-with-$strategy-location") {
+      val buffers = new Buffers()
+      val path = workspace.resolve("Test.scala")
+      val text = "object Test { val result = Target }"
+      buffers.put(path, text)
+      val uri = path.toURI.toString()
+      val start = new Position(0, text.indexOf("Target"))
+      val range = new Range(start, new Position(0, start.getCharacter + 6))
+      val params =
+        new TextDocumentPositionParams(new TextDocumentIdentifier(uri), start)
+      val builder = new DefinitionProviderReportBuilder(path, params, buffers)
+      val unresolved = DefinitionResult.empty("test/Target#")
+      val resolved =
+        unresolved.copy(locations =
+          Collections.singletonList(new Location(uri, range))
+        )
+      builder.setCompilerResult(unresolved)
+      recordDefinition(builder, resolved)
+      var dialectLookups = 0
+      val selector =
+        new ScalaVersionSelector(
+          () => UserConfiguration(),
+          BuildTargets.empty,
+        ) {
+          override def getDialect(path: AbsolutePath): Dialect = {
+            dialectLookups += 1
+            super.getDialect(path)
+          }
+        }
+
+      assertEquals(
+        builder.build(selector).map(_.name),
+        Some("empty-definition"),
+      )
+      assertEquals(dialectLookups, 1)
+    }
+  }
+
   test("definition-report-non-keyword") {
     val buffers = new Buffers()
     val path = workspace.resolve("Test.scala")
