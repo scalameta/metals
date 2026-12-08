@@ -670,6 +670,53 @@ class MbtBuildServerLspSuite
     } yield ()
   }
 
+  test("unchanged-mbt-json-after-unreadable-srcjar") {
+    cleanWorkspace()
+    val mbtJsonPath = ".metals/mbt.json"
+    val jarPath = workspace.resolve("generated.srcjar")
+    val sourceName = "Generated.scala"
+    val extractedSource = workspace
+      .resolve(Directories.dependencies)
+      .resolveZipPath(workspace.toNIO.relativize(jarPath.toNIO))
+      .resolve(sourceName)
+    val source = "object Generated"
+
+    def writeJar(): Unit =
+      scala.util.Using.resource(
+        new ZipOutputStream(Files.newOutputStream(jarPath.toNIO))
+      ) { output =>
+        output.putNextEntry(new ZipEntry(sourceName))
+        output.write(source.getBytes(StandardCharsets.UTF_8))
+        output.closeEntry()
+      }
+
+    for {
+      _ <- initialize(
+        s"""|/$mbtJsonPath
+            |{
+            |  "namespaces": {
+            |    "core": {
+            |      "sources": ["src/**"],
+            |      "uncheckedSources": ["${jarPath.filename}"],
+            |      "scalaVersion": "${BuildInfo.scalaVersion}"
+            |    }
+            |  }
+            |}
+            |/src/Main.scala
+            |object Main
+            |""".stripMargin
+      )
+      _ = Files.writeString(jarPath.toNIO, "not a ZIP archive")
+      unreadableTime = Files.getLastModifiedTime(jarPath.toNIO)
+      _ <- server.didChangeWatchedFiles(mbtJsonPath)
+      _ = assert(!extractedSource.exists)
+      _ = writeJar()
+      _ = Files.setLastModifiedTime(jarPath.toNIO, unreadableTime)
+      _ <- server.didChangeWatchedFiles(mbtJsonPath)
+      _ = assert(!extractedSource.exists)
+    } yield ()
+  }
+
   test("mbt-json-change-triggers-workspace-reload") {
     cleanWorkspace()
     val initialMbtJson =
