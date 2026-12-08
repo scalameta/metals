@@ -274,8 +274,10 @@ class ReportsSuite extends BaseSuite {
           }
         }
 
-      assertEquals(builder.build(selector), None)
-      assertEquals(dialectLookups, 0)
+      val report = builder.build(selector).get
+      assertEquals(report.name, "empty-definition")
+      assert(report.text.contains(s"found definition using $strategy"))
+      assertEquals(dialectLookups, 1)
     }
   }
 

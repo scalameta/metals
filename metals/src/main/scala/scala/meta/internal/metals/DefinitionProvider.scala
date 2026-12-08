@@ -718,23 +718,29 @@ class DefinitionProviderReportBuilder(
       case Some(compilerDefn)
           if !foundScalaDocDef &&
             compilerDefn.isEmpty &&
-            semanticDBDefn.forall(_.isEmpty) &&
-            fallbackDefn.forall(_.isEmpty) &&
             !symbolDefinitelyHasNoDefinition(compilerDefn.querySymbol) &&
             shouldProduceReport(scalaVersionSelector) =>
-
-        val semanticDbSummary =
-          if (semanticDBDefn.isEmpty) "semanticdb not found"
-          else "empty definition using semanticdb"
 
         Some(
           Report(
             "empty-definition",
             s"""|empty definition using pc, found symbol in pc: ${compilerDefn.querySymbol}
-                |$semanticDbSummary
-                |empty definition using fallback
+                |${semanticDBDefn match {
+                 case None =>
+                   s"semanticdb not found"
+                 case Some(defn) if defn.isEmpty =>
+                   s"empty definition using semanticdb"
+                 case Some(defn) =>
+                   s"found definition using semanticdb; symbol ${defn.symbol}"
+               }}
+                |${fallbackDefn.filterNot(_.isEmpty) match {
+                 case None =>
+                   s"""empty definition using fallback
                 |non-local guesses:
-                |${if (nonLocalGuesses.isEmpty) "" else nonLocalGuesses.mkString("\t -", "\n\t -", "")}
+                |${if (nonLocalGuesses.isEmpty) "" else nonLocalGuesses.mkString("\t -", "\n\t -", "")}"""
+                 case Some(defn) =>
+                   s"\nfound definition using fallback; symbol ${defn.symbol}"
+               }}
                 |${params.printed(buffers)}
                 |""".stripMargin,
             s"empty definition using pc, found symbol in pc: ${compilerDefn.querySymbol}",
