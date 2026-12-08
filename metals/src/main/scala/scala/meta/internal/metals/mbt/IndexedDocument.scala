@@ -76,7 +76,7 @@ case class IndexedDocument(
 
   def toSemanticdbCompilationUnit(
       input: Input.VirtualFile
-  ): SemanticdbCompilationUnit with JavaFileObject = {
+  ): SemanticdbCompilationUnit & JavaFileObject = {
     val toplevelSymbols = symbols.collect {
       case info if Symbol(info.getSymbol()).isToplevel => info.getSymbol()
     }
