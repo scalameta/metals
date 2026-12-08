@@ -7,6 +7,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util
+import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -23,7 +24,9 @@ import scala.meta.internal.pc.EmptySymbolSearch
 import scala.meta.pc.CancelToken
 import scala.meta.pc.ParentSymbols
 import scala.meta.pc.PresentationCompiler
+import scala.meta.pc.SymbolDocumentation
 import scala.meta.pc.SymbolSearch
+import scala.meta.pc.SymbolSearch.Result
 import scala.meta.pc.SymbolSearchVisitor
 
 import org.eclipse.lsp4j.Location
@@ -598,17 +601,27 @@ class KotlinPresentationCompilerSuite extends munit.FunSuite {
         queried += symbol
         util.Collections.emptyList()
       }
-      def documentation(symbol: String, parents: ParentSymbols) =
+      def documentation(
+          symbol: String,
+          parents: ParentSymbols,
+      ): Optional[SymbolDocumentation] =
         EmptySymbolSearch.documentation(symbol, parents)
-      def definitionSourceToplevels(symbol: String, source: URI) =
+      def definitionSourceToplevels(
+          symbol: String,
+          source: URI,
+      ): util.List[String] =
         EmptySymbolSearch.definitionSourceToplevels(symbol, source)
-      def search(query: String, target: String, visitor: SymbolSearchVisitor) =
+      def search(
+          query: String,
+          target: String,
+          visitor: SymbolSearchVisitor,
+      ): Result =
         EmptySymbolSearch.search(query, target, visitor)
       def searchMethods(
           query: String,
           target: String,
           visitor: SymbolSearchVisitor,
-      ) = EmptySymbolSearch.searchMethods(query, target, visitor)
+      ): Result = EmptySymbolSearch.searchMethods(query, target, visitor)
     }
     val withSearch = pc.withSearch(search)
     try
