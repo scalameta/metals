@@ -505,8 +505,8 @@ object TokenEditDistance {
     } else {
       val path = revisedInput.path.toAbsolutePath
       val dialect = scalaVersionSelector.getDialect(path)
-      val tokenizedRevised = revisedInput.value.safeTokenize(dialect)
-      val tokenizedOriginal = originalInput.value.safeTokenize(dialect)
+      val tokenizedRevised = revisedInput.value.safeTokenize(using dialect)
+      val tokenizedOriginal = originalInput.value.safeTokenize(using dialect)
       val result = (tokenizedRevised, tokenizedOriginal) match {
         case (Tokenized.Success(revised), Tokenized.Success(original)) =>
           Right(

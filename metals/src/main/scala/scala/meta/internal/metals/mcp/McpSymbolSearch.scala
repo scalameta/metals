@@ -273,7 +273,7 @@ private[mcp] class McpSearchVisitor(
             definitionPath = Some(defn.path),
           )
           f(searchResult)
-        }(EmptyReportContext)
+        }(using EmptyReportContext)
       case _ =>
     }
   }

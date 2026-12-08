@@ -221,7 +221,7 @@ class ProjectMetalsLspService(
         testProvider = testProvider,
         debugServerStartTimeoutSeconds =
           clientConfig.initialConfig.debugServerStartTimeout,
-      )(ec)
+      )(using ec)
     }
 
   val connectionProvider: ConnectionProvider = {
@@ -655,7 +655,7 @@ class ProjectMetalsLspService(
             semanticDBIndexer.onOverflow(semanticdbPath)
         }
       }
-      Future(changeSemanticdb)(SemanticdbExecutionContext).asJava
+      Future(changeSemanticdb)(using SemanticdbExecutionContext).asJava
     } else {
       CompletableFuture.completedFuture(())
     }

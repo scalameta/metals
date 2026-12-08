@@ -72,11 +72,11 @@ abstract class BaseSuite extends munit.FunSuite with Assertions {
     val rerunCount =
       options.tags.collectFirst { case Rerun(n) => n }.getOrElse(1)
     if (rerunCount == 1) {
-      super.test(options)(body)(loc)
+      super.test(options)(body)(using loc)
     } else {
       1.to(rerunCount)
         .foreach(i =>
-          super.test(options.withName(s"${options.name}-$i"))(body)(loc)
+          super.test(options.withName(s"${options.name}-$i"))(body)(using loc)
         )
     }
   }

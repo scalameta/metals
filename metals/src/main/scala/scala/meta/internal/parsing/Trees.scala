@@ -206,7 +206,7 @@ final class Trees(
     for {
       sourceText <- buffers.get(path)
       dialect = scalaVersionSelector.getDialect(path)
-      tokens <- sourceText.safeTokenize(dialect).toOption
+      tokens <- sourceText.safeTokenize(using dialect).toOption
     } yield tokens
   }
 
@@ -283,6 +283,6 @@ object Trees {
   val defaultTokenizerDialect: Dialect = scala.meta.dialects.Scala213
 
   def defaultTokenized(input: inputs.Input.VirtualFile): Tokenized = {
-    input.value.safeTokenize(defaultTokenizerDialect)
+    input.value.safeTokenize(using defaultTokenizerDialect)
   }
 }

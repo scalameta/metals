@@ -52,7 +52,7 @@ class McpSymbolProvider(
                   symbol = semanticdbDefn.info.symbol,
                 )
                 foundMatching += searchResult
-              }(EmptyReportContext)
+              }(using EmptyReportContext)
             case None =>
           }
         }

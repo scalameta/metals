@@ -120,7 +120,7 @@ abstract class BaseLspSuite(
                   logDapTraces()
                   exception
                 case Success(value) => value
-              }(munitExecutionContext)
+              }(using munitExecutionContext)
           )
         },
       )
@@ -284,7 +284,7 @@ abstract class BaseLspSuite(
       mtagsResolver = mtagsResolver,
       clientName = clientName,
       onStartCompilation = onStartCompilation,
-    )(
+    )(using
       ex
     )
   }

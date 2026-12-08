@@ -27,7 +27,7 @@ object TestScala3Compiler {
       case Some(mtags: MtagsBinaries.Artifacts) =>
         val time = new FakeTime
         val client = new TestingClient(PathIO.workingDirectory, Buffers())
-        val status = new WorkDoneProgress(client, time)(ec)
+        val status = new WorkDoneProgress(client, time)(using ec)
         val tmp = Files.createTempDirectory("metals")
         tmp.toFile.deleteOnExit()
         val workspace = AbsolutePath(tmp.toFile)
