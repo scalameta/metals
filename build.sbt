@@ -1080,8 +1080,11 @@ lazy val mtest = project
         "io.get-coursier" % "interface" % V.coursierInterfaces,
       ),
     dependencyOverrides += "org.scala-lang" % "scala-library" % {
-      if (isScala3(CrossVersion.partialVersion(scalaVersion.value))) V.scala213
-      else scalaVersion.value
+      CrossVersion.partialVersion(scalaVersion.value) match {
+        // since Scala 3.8 the standard library is published as scala-library 3.x
+        case Some((3, minor)) if minor < 8 => V.scala213
+        case _ => scalaVersion.value
+      }
     },
     buildInfoPackage := "tests",
     buildInfoObject := "BuildInfoVersions",
