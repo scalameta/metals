@@ -139,7 +139,7 @@ object McpPrinter {
       case DiagnosticSeverity.Warning => "Warning"
       case DiagnosticSeverity.Information => "Info"
       case DiagnosticSeverity.Hint => "Hint"
-      case _ => "Unknown"
+      case null => "Unknown"
     }
     s"L$startLine:C$startColumn-L$endLine:C$endColumn: [$severityText]\n${diagnostic.getMessageAsString}"
   }
