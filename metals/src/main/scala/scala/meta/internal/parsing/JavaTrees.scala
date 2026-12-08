@@ -815,8 +815,7 @@ case class JavaRange(
     startOffset: Int,
     endOffset: Int,
 ) {
-  def getStart(): l.Position = range.getStart()
-  def getEnd(): l.Position = range.getEnd()
+  export range.{getEnd, getStart}
 }
 
 sealed trait JavaMember {

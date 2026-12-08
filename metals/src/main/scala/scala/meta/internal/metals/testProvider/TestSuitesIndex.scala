@@ -149,7 +149,7 @@ private[testProvider] final class TestSuitesIndex {
       fileToMetadata.update(path, updated)
     }
 
-  def contains(path: AbsolutePath): Boolean = fileToMetadata.contains(path)
+  export fileToMetadata.contains
 
   /**
    * Determine if test cases should be updated for a given file after compilation
