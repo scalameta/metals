@@ -3,6 +3,7 @@ package tests.mbt
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.attribute.FileTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -11,6 +12,7 @@ import scala.concurrent.Future
 import scala.util.Properties
 
 import scala.meta.internal.metals.BuildInfo as V
+import scala.meta.internal.metals.Directories
 import scala.meta.internal.metals.EmptyWorkDoneProgress
 import scala.meta.internal.metals.InitializationOptions
 import scala.meta.internal.metals.MetalsEnrichments.*
@@ -589,6 +591,48 @@ class MbtBuildServerLspSuite
       _ <- server.didChangeWatchedFiles(".metals/mbt.json")
       _ = assertEquals(reloadRequests - initialReloads, 0)
       _ = assertEquals(targetIds, Set("mbt://namespace/core"))
+    } yield ()
+  }
+
+  test("unchanged-mbt-json-with-rebuilt-srcjar") {
+    cleanWorkspace()
+    val jarName = "generated.srcjar"
+    val jarPath = workspace.resolve(jarName)
+    val sourceName = "Generated.scala"
+    val extractedSource = workspace
+      .resolve(Directories.dependencies)
+      .resolveZipPath(workspace.toNIO.relativize(jarPath.toNIO))
+      .resolve(sourceName)
+    val original = "object Generated { val value = 1 }"
+    val updated = "object Generated { val value = 2 }"
+
+    def writeJar(source: String): Unit =
+      scala.util.Using.resource(
+        new ZipOutputStream(Files.newOutputStream(jarPath.toNIO))
+      ) { output =>
+        output.putNextEntry(new ZipEntry(sourceName))
+        output.write(source.getBytes(StandardCharsets.UTF_8))
+        output.closeEntry()
+      }
+
+    writeJar(original)
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{"uncheckedSources": ["$jarName"]}
+            |/src/Main.scala
+            |object Main
+            |""".stripMargin
+      )
+      _ = assertNoDiff(extractedSource.readText, original)
+      originalTime = Files.getLastModifiedTime(jarPath.toNIO)
+      _ = writeJar(updated)
+      _ = Files.setLastModifiedTime(
+        jarPath.toNIO,
+        FileTime.fromMillis(originalTime.toMillis + 2000),
+      )
+      _ <- server.didChangeWatchedFiles(".metals/mbt.json")
+      _ = assertNoDiff(extractedSource.readText, original)
     } yield ()
   }
 
