@@ -189,9 +189,9 @@ object GitVCS {
    * resulting paths are real on-disk paths. Intended for `.srcjar` entries in
    * `uncheckedSources` in `mbt.json`.
    *
-   * Extraction is skipped when `extractDir/.jar.meta` matches the srcjar's
-   * current modification time and path, in which case already-extracted files
-   * are listed directly from disk.
+   * Extraction is skipped when `extractDir/.jar.meta` matches the extraction
+   * version and the srcjar's current modification time and path, in which case
+   * already-extracted files are listed directly from disk.
    *
    * `extractOnly` skips the reading and listing of the files, and returns
    * an empty ParArray, only ensuring the files are extracted from the `.srcjars`.
