@@ -17,7 +17,7 @@ class FingerprintSnapshotsSuite extends BaseTablesSuite {
 
     assertEquals(
       snapshots.getAllFingerprints()(path),
-      List(first, first, second, first),
+      List(first, second),
     )
     assertEquals(snapshots.lookupText(path, first.md5), Some(original))
     assertEquals(snapshots.getAllFingerprints()(path), List(first))
@@ -36,7 +36,7 @@ class FingerprintSnapshotsSuite extends BaseTablesSuite {
 
     assertEquals(
       restored.getAllFingerprints()(path).groupMapReduce(_.md5)(_ => 1)(_ + _),
-      Map(first.md5 -> 2, second.md5 -> 1),
+      Map(first.md5 -> 1, second.md5 -> 1),
     )
     assertEquals(restored.lookupText(path, second.md5), Some(updated))
   }
