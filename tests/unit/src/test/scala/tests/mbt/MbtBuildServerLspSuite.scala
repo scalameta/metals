@@ -619,7 +619,15 @@ class MbtBuildServerLspSuite
     for {
       _ <- initialize(
         s"""|/.metals/mbt.json
-            |{"uncheckedSources": ["$jarName"]}
+            |{
+            |  "namespaces": {
+            |    "core": {
+            |      "sources": ["src/**"],
+            |      "uncheckedSources": ["$jarName"],
+            |      "scalaVersion": "${BuildInfo.scalaVersion}"
+            |    }
+            |  }
+            |}
             |/src/Main.scala
             |object Main
             |""".stripMargin
@@ -632,7 +640,7 @@ class MbtBuildServerLspSuite
         FileTime.fromMillis(originalTime.toMillis + 2000),
       )
       _ <- server.didChangeWatchedFiles(".metals/mbt.json")
-      _ = assertNoDiff(extractedSource.readText, original)
+      _ = assertNoDiff(extractedSource.readText, updated)
     } yield ()
   }
 

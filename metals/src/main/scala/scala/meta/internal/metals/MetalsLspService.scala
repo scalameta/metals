@@ -144,6 +144,7 @@ abstract class MetalsLspService(
   var userConfig: UserConfiguration = initialUserConfig
   private val mbtJsonPath = folder.resolve(".metals/mbt.json")
   @volatile private var mbtSnapshot = MbtBuild.load(mbtJsonPath.toNIO)
+  private var mbtSourceJarTimes = sourceJarTimes(mbtSnapshot.build)
   protected def mbtBuild: MbtBuild = mbtSnapshot.build
   def currentMbtBuild: MbtBuild = mbtBuild
   protected val userConfigPromise: Promise[Unit] = Promise()
@@ -358,13 +359,28 @@ abstract class MetalsLspService(
   protected def reconnectAfterMbtJsonChange(): Future[Unit] =
     Future.successful(())
 
+  private def sourceJarTimes(build: MbtBuild): Map[String, Option[Long]] =
+    build.getUncheckedSources.asScala
+      .filter(_.endsWith(".srcjar"))
+      .map { source =>
+        val modified =
+          Try(Files.getLastModifiedTime(folder.resolve(source).toNIO).toMillis)
+        source -> modified.toOption
+      }
+      .toMap
+
   private val reloadMbtJson = BatchedFunction.fromFuture[Unit, Unit](
     _ =>
       Future {
         val updated = MbtBuild.load(mbtJsonPath.toNIO, Some(mbtSnapshot))
-        if (updated eq mbtSnapshot) false
+        val updatedSourceJarTimes = sourceJarTimes(updated.build)
+        if (
+          (updated eq mbtSnapshot) && updatedSourceJarTimes == mbtSourceJarTimes
+        )
+          false
         else {
           mbtSnapshot = updated
+          mbtSourceJarTimes = updatedSourceJarTimes
           compilers.clearFallbackCompilerCache()
           true
         }
