@@ -28,7 +28,7 @@ object GitCat {
   def batch(
       stdin: String,
       cwd: AbsolutePath,
-  ): Iterator[GitBlobBytes] with Closeable = {
+  ): Iterator[GitBlobBytes] & Closeable = {
     // NOTE: it's not great to read the full output into memory here. Someone
     // could create a multi-gigabyte Scala/Java file and cause OOM. It's
     // probably worth adding more safe-guards like 1) forwarding into a file and
@@ -76,7 +76,7 @@ object GitCat {
    */
   private def parseOutput(
       bytes: Array[Byte]
-  ): Iterator[GitBlobBytes] with Closeable = {
+  ): Iterator[GitBlobBytes] & Closeable = {
     val inputStream = new DataInputStream(
       new BufferedInputStream(new ByteArrayInputStream(bytes))
     )
