@@ -713,7 +713,7 @@ class MbtBuildServerLspSuite
       _ = writeJar()
       _ = Files.setLastModifiedTime(jarPath.toNIO, unreadableTime)
       _ <- server.didChangeWatchedFiles(mbtJsonPath)
-      _ = assert(!extractedSource.exists)
+      _ = assertNoDiff(extractedSource.readText, source)
     } yield ()
   }
 

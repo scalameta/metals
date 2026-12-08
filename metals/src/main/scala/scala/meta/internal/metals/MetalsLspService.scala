@@ -52,6 +52,7 @@ import scala.meta.internal.metals.doctor.MetalsServiceInfo
 import scala.meta.internal.metals.findfiles.*
 import scala.meta.internal.metals.formatting.OnTypeFormattingProvider
 import scala.meta.internal.metals.formatting.RangeFormattingProvider
+import scala.meta.internal.metals.mbt.GitVCS
 import scala.meta.internal.metals.mbt.MbtBuild
 import scala.meta.internal.metals.mbt.MbtBuildServer
 import scala.meta.internal.metals.mbt.MbtIndexFilter
@@ -377,7 +378,12 @@ abstract class MetalsLspService(
         if (
           !updated.build.isEmpty &&
           (updated eq mbtSnapshot) &&
-          updatedSourceJarTimes == mbtSourceJarTimes
+          updatedSourceJarTimes == mbtSourceJarTimes &&
+          updatedSourceJarTimes.forall { case (source, modifiedTime) =>
+            modifiedTime.forall { time =>
+              GitVCS.isSrcJarExtracted(folder.resolve(source), folder, time)
+            }
+          }
         )
           false
         else {
