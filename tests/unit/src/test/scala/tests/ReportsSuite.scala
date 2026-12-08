@@ -225,7 +225,7 @@ class ReportsSuite extends BaseSuite {
       }
 
     assertEquals(reportBuilder.build(selector), None)
-    assertEquals(dialectLookups, 1)
+    assertEquals(dialectLookups, 0)
   }
 
   test("definition-report-non-keyword") {
