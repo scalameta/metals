@@ -442,7 +442,7 @@ class FlatMapToForComprehensionCodeAction(
     perhapsPatAndNextQual
       .map { (pat, nextCondition) =>
         val term = turnPatToTerm(pat)
-        val (elems, maybeYieldTerm): (List[Enumerator], Option[Term]) =
+        val yieldAndElems: (List[Enumerator], Option[Term]) =
           perhapsLastPat match {
             case Some(lastPat) => // there was an iteration before it.
               term match {
@@ -465,6 +465,7 @@ class FlatMapToForComprehensionCodeAction(
             // List(1, 2, 3).filter( s => s > 1) we would finally have
             // s as the ultimate yield
           }
+        val (elems, maybeYieldTerm) = yieldAndElems
 
         termSelectQual match { // move to preparing the next iteration
           case qualTermApply: Term.Apply => // we can potentially encounter
