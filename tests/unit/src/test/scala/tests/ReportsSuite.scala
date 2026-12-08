@@ -274,11 +274,8 @@ class ReportsSuite extends BaseSuite {
           }
         }
 
-      assertEquals(
-        builder.build(selector).map(_.name),
-        Some("empty-definition"),
-      )
-      assertEquals(dialectLookups, 1)
+      assertEquals(builder.build(selector), None)
+      assertEquals(dialectLookups, 0)
     }
   }
 
