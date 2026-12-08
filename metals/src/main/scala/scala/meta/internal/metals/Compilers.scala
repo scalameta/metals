@@ -8,7 +8,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-import scala.annotation.nowarn
 import scala.annotation.unused
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContextExecutorService
@@ -1770,7 +1769,7 @@ class Compilers(
       }
     }
 
-    if (path.isProtoFilename) loadProtoCompiler(path)
+    if (path.isProtoFilename) loadProtoCompiler()
     else if (!path.isScalaFilename && !path.isJavaFilename) None
     else if (path.isWorksheet)
       loadWorksheetCompiler(path).orElse(fromBuildTarget)
@@ -1917,10 +1916,7 @@ class Compilers(
     )
   }
 
-  private def loadProtoCompiler(
-      @nowarn("cat=unused-params")
-      path: AbsolutePath
-  ): Option[PresentationCompiler] = {
+  private def loadProtoCompiler(): Option[PresentationCompiler] = {
     Some(protoCompiler)
   }
 

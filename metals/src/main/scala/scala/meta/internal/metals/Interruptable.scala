@@ -80,4 +80,10 @@ object Interruptable {
   }
 }
 
-case class CancelSwitch(promise: Promise[Unit]) extends AnyVal
+opaque type CancelSwitch = Promise[Unit]
+
+object CancelSwitch {
+  def apply(promise: Promise[Unit]): CancelSwitch = promise
+
+  extension (switch: CancelSwitch) def promise: Promise[Unit] = switch
+}

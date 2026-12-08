@@ -966,7 +966,7 @@ object MetalsEnrichments
             l.DiagnosticSeverity.Warning
           case mdoc.interfaces.DiagnosticSeverity.Error =>
             l.DiagnosticSeverity.Error
-          case _ => l.DiagnosticSeverity.Error
+          case null => l.DiagnosticSeverity.Error
         },
         "mdoc",
       )

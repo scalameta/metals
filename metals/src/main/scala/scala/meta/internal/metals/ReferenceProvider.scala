@@ -730,8 +730,8 @@ object AdjustRange {
 }
 
 class Lock {
-  private val cancelPromise = Promise[Unit]
-  private val completedPromise = Promise[Unit]
+  private val cancelPromise = Promise[Unit]()
+  private val completedPromise = Promise[Unit]()
 
   def isCancelled = cancelPromise.isCompleted
   def complete(): Unit = completedPromise.trySuccess(())
