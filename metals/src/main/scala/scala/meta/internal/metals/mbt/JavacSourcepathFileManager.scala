@@ -74,11 +74,11 @@ class JavacSourcepathFileManager(
         val pkgSymbol = packageName.replace('.', '/') + '/'
         val result =
           packageListing.listPackage(pkgSymbol).asScala.map {
-            case j: JavaFileObject => j: JavaFileObject
             case null =>
               throw new IllegalArgumentException(
                 "Expected JavaFileObject, got null"
               )
+            case j => j: JavaFileObject
           }
         result.asJava
       case _ =>

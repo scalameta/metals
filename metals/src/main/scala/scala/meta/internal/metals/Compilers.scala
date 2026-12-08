@@ -1769,7 +1769,7 @@ class Compilers(
       }
     }
 
-    if (path.isProtoFilename) loadProtoCompiler(path)
+    if (path.isProtoFilename) loadProtoCompiler()
     else if (!path.isScalaFilename && !path.isJavaFilename) None
     else if (path.isWorksheet)
       loadWorksheetCompiler(path).orElse(fromBuildTarget)
@@ -1916,9 +1916,7 @@ class Compilers(
     )
   }
 
-  private def loadProtoCompiler(
-      @unused path: AbsolutePath
-  ): Option[PresentationCompiler] = {
+  private def loadProtoCompiler(): Option[PresentationCompiler] = {
     Some(protoCompiler)
   }
 
