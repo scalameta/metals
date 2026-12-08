@@ -4,8 +4,10 @@ import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.Collections
 import java.util.Optional
 
+import scala.meta.Dialect
 import scala.meta.internal.metals.Buffers
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.DefinitionProviderReportBuilder
@@ -24,7 +26,9 @@ import scala.meta.internal.metals.doctor.Doctor
 import scala.meta.internal.metals.doctor.TargetsInfoProvider
 import scala.meta.io.AbsolutePath
 
+import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.TextDocumentPositionParams
 
@@ -191,6 +195,37 @@ class ReportsSuite extends BaseSuite {
     assert(Files.exists(zipPath))
     assert(Files.exists(pathToReadMe.toNIO))
     Files.delete(pathToReadMe.toNIO)
+  }
+
+  test("definition-report-with-compiler-location") {
+    val buffers = new Buffers()
+    val path = workspace.resolve("Test.java")
+    buffers.put(path, "class Test { int value; }")
+    val uri = path.toURI.toString()
+    val start = new Position(0, 17)
+    val range = new Range(start, new Position(0, 22))
+    val params =
+      new TextDocumentPositionParams(new TextDocumentIdentifier(uri), start)
+    val reportBuilder =
+      new DefinitionProviderReportBuilder(path, params, buffers)
+    reportBuilder.setCompilerResult(
+      DefinitionResult
+        .empty("Test#value.")
+        .copy(
+          locations = Collections.singletonList(new Location(uri, range))
+        )
+    )
+    var dialectLookups = 0
+    val selector =
+      new ScalaVersionSelector(() => UserConfiguration(), BuildTargets.empty) {
+        override def getDialect(path: AbsolutePath): Dialect = {
+          dialectLookups += 1
+          super.getDialect(path)
+        }
+      }
+
+    assertEquals(reportBuilder.build(selector), None)
+    assertEquals(dialectLookups, 1)
   }
 
   test("definition-report-non-keyword") {
