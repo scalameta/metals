@@ -8,12 +8,12 @@ import java.util.zip.ZipOutputStream
 
 import scala.collection.parallel.mutable.ParArray
 import scala.concurrent.Future
-import scala.jdk.CollectionConverters.*
 import scala.util.Properties
 
 import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.EmptyWorkDoneProgress
 import scala.meta.internal.metals.InitializationOptions
+import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.config.AutoImportBuildKind
 import scala.meta.internal.metals.config.FallbackClasspathConfig
 import scala.meta.internal.metals.config.FallbackSourcepathConfig
@@ -24,7 +24,6 @@ import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.mbt.MbtBuildServer
 import scala.meta.internal.metals.mbt.MbtDependencyModule
 import scala.meta.internal.metals.mbt.TurbineCompiler
-import scala.meta.internal.mtags.ScalametaCommonEnrichments.*
 
 import com.google.turbine.diag.SourceFile
 import coursierapi.Dependency
@@ -561,6 +560,35 @@ class MbtBuildServerLspSuite
         "answer: String",
         filename = Some(extraApp),
       )
+    } yield ()
+  }
+
+  test("unchanged-mbt-json-notification") {
+    cleanWorkspace()
+    val mbtJson = new MbtJsonBuilder(BuildInfo.scalaVersion)
+      .addNamespace("core", List("src/**"))
+      .build()
+    bspTrace.touch()
+
+    def reloadRequests: Int =
+      bspTrace.readText.linesIterator.count(
+        _.contains("Sending request 'workspace/reload")
+      )
+
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |$mbtJson
+            |/src/Model.scala
+            |object Model
+            |""".stripMargin
+      )
+      _ = assertConnectedToBuildServer("MBT")
+      initialReloads = reloadRequests
+      _ <- server.didChangeWatchedFiles(".metals/mbt.json")
+      _ <- server.didChangeWatchedFiles(".metals/mbt.json")
+      _ = assertEquals(reloadRequests - initialReloads, 2)
+      _ = assertEquals(targetIds, Set("mbt://namespace/core"))
     } yield ()
   }
 
