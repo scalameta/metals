@@ -3,6 +3,7 @@ package tests
 import java.util.concurrent.TimeUnit
 
 import scala.collection.JavaConverters.*
+import scala.compiletime.uninitialized
 import scala.concurrent.Future
 
 import scala.meta.internal.metals.MetalsServerConfig
@@ -12,7 +13,7 @@ class CompilersLspSuite
     extends BaseCompletionLspSuite("compilers")
     with BaseSourcePathSuite {
 
-  var fakeTime: FakeTime = _
+  var fakeTime: FakeTime = uninitialized
   override def time: Time = fakeTime
   override def beforeEach(context: BeforeEach): Unit = {
     fakeTime = new FakeTime()

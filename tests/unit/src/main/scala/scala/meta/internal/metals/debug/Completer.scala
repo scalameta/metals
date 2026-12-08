@@ -1,5 +1,6 @@
 package scala.meta.internal.metals.debug
 
+import scala.compiletime.uninitialized
 import scala.concurrent.Future
 
 import scala.meta.internal.metals.debug.DebugStep.Complete
@@ -8,7 +9,7 @@ import org.eclipse.lsp4j.debug.CompletionsResponse
 
 final class Completer(expression: String, isLineNullable: Boolean = false)
     extends Stoppage.Handler {
-  var response: CompletionsResponse = _
+  var response: CompletionsResponse = uninitialized
 
   override def apply(stoppage: Stoppage): DebugStep = {
     val frameId = stoppage.frame.info.getId

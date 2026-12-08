@@ -5,6 +5,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
+import scala.compiletime.uninitialized
 import scala.util.control.NonFatal
 
 import scala.meta.internal.metals.MetalsEnrichments.*
@@ -37,7 +38,7 @@ final class StatusBar(
     addMessage(MetalsStatusParams(message))
   }
 
-  private var scheduledFuture: ScheduledFuture[?] = _
+  private var scheduledFuture: ScheduledFuture[?] = uninitialized
 
   def start(
       sh: ScheduledExecutorService,
