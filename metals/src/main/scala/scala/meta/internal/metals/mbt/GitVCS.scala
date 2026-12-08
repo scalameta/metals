@@ -12,6 +12,7 @@ import scala.collection.mutable
 import scala.collection.parallel.mutable.ParArray
 import scala.sys.process.Process
 import scala.sys.process.ProcessLogger
+import scala.util.Try
 import scala.util.control.NonFatal
 
 import scala.meta.internal.io.FileIO
@@ -149,6 +150,36 @@ object GitVCS {
     result.result()
   }
 
+  private def srcJarMetadataFile(
+      srcJar: AbsolutePath,
+      workspace: AbsolutePath,
+  ): AbsolutePath =
+    workspace
+      .resolve(Directories.dependencies)
+      .resolveZipPath(workspace.toNIO.relativize(srcJar.toNIO))
+      .resolve(".jar.meta")
+
+  private def srcJarMetadata(srcJar: AbsolutePath, modifiedTime: Long): String =
+    s"$modifiedTime\n${srcJar.toNIO}"
+
+  private def hasSrcJarMetadata(
+      metadataFile: AbsolutePath,
+      expected: String,
+  ): Boolean =
+    metadataFile.exists &&
+      FileIO.slurp(metadataFile, StandardCharsets.UTF_8) == expected
+
+  private[metals] def isSrcJarExtracted(
+      srcJar: AbsolutePath,
+      workspace: AbsolutePath,
+      modifiedTime: Long,
+  ): Boolean = Try {
+    hasSrcJarMetadata(
+      srcJarMetadataFile(srcJar, workspace),
+      srcJarMetadata(srcJar, modifiedTime),
+    )
+  }.getOrElse(false)
+
   /**
    * Opens the given srcjar archives and lists source files inside them so the
    * resulting paths are real on-disk paths. Intended for `.srcjar` entries in
@@ -172,18 +203,13 @@ object GitVCS {
     val result = ParArray.newBuilder[GitBlob]
     srcJars.foreach { srcJar =>
       try {
-        val relPath = workspace.toNIO.relativize(srcJar.toNIO)
-        val extractDir = workspace
-          .resolve(Directories.dependencies)
-          .resolveZipPath(relPath)
-        val jarMetaFile = extractDir.resolve(".jar.meta")
-        val currentMeta =
-          s"${Files.getLastModifiedTime(srcJar.toNIO).toMillis}\n${srcJar.toNIO}"
-        val cachedMeta =
-          if (jarMetaFile.exists)
-            Some(FileIO.slurp(jarMetaFile, StandardCharsets.UTF_8))
-          else None
-        if (cachedMeta.contains(currentMeta) && extractDir.exists) {
+        val jarMetaFile = srcJarMetadataFile(srcJar, workspace)
+        val extractDir = jarMetaFile.parent
+        val currentMeta = srcJarMetadata(
+          srcJar,
+          Files.getLastModifiedTime(srcJar.toNIO).toMillis,
+        )
+        if (hasSrcJarMetadata(jarMetaFile, currentMeta)) {
           if (!extractOnly)
             lsFilesFromDirs(Seq(extractDir), isRelevantPath).foreach(
               result += _
@@ -191,6 +217,7 @@ object GitVCS {
         } else {
           extractDir.deleteRecursively()
           if (!extractDir.exists) extractDir.createDirectories()
+          var allEntriesExtracted = true
           FileIO.withJarFileSystem(srcJar, create = false) { root =>
             root.listRecursive.foreach { path =>
               val blob = new GitBlob(path.toNIO.toString, Array.emptyByteArray)
@@ -212,6 +239,7 @@ object GitVCS {
                   }
                 } catch {
                   case NonFatal(e) =>
+                    allEntriesExtracted = false
                     scribe.warn(
                       s"mbt-v2: failed to extract ${path.toNIO} from srcjar $srcJar",
                       e,
@@ -220,10 +248,12 @@ object GitVCS {
               }
             }
           }
-          Files.write(
-            jarMetaFile.toNIO,
-            currentMeta.getBytes(StandardCharsets.UTF_8),
-          )
+          if (allEntriesExtracted) {
+            Files.write(
+              jarMetaFile.toNIO,
+              currentMeta.getBytes(StandardCharsets.UTF_8),
+            )
+          }
         }
       } catch {
         case NonFatal(e) =>

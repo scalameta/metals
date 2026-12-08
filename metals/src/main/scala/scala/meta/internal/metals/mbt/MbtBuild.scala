@@ -11,6 +11,8 @@ import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.io.AbsolutePath
 
 import ch.epfl.scala.bsp4j
+import com.google.common.hash.HashCode
+import com.google.common.hash.Hashing
 
 case class MbtBuild(
     @Nullable dependencyModules: ju.List[MbtDependencyModule],
@@ -182,24 +184,38 @@ object MbtBuild {
   def fromWorkspace(workspace: AbsolutePath): MbtBuild =
     fromFile(workspace.resolve(".metals/mbt.json").toNIO)
 
-  def fromFile(file: Path): MbtBuild = try {
+  def fromFile(file: Path): MbtBuild = load(file).build
+
+  private[metals] case class Snapshot(build: MbtBuild, digest: Option[HashCode])
+
+  private[metals] def load(
+      file: Path,
+      previous: Option[Snapshot] = None,
+  ): Snapshot = try {
     if (!Files.isRegularFile(file)) {
-      return MbtBuild.empty
+      Snapshot(empty, None)
+    } else {
+      val text = Files.readString(file)
+      val digest = Hashing.sha256().hashUnencodedChars(text)
+      previous.filter(_.digest.contains(digest)).getOrElse {
+        val build = gson.fromJson(text, classOf[MbtBuild])
+        val (validModules, invalidModules) =
+          build.getDependencyModules().asScala.partition(_.isValid)
+        invalidModules.foreach { module =>
+          scribe.warn(
+            s"mbt-build: ignoring invalid dependency module ID '${module.id}'. Expected format: 'organization:name:version'."
+          )
+        }
+        Snapshot(
+          build.copy(dependencyModules = validModules.asJava),
+          Some(digest),
+        )
+      }
     }
-    val text = Files.readString(file)
-    val build = gson.fromJson(text, classOf[MbtBuild])
-    val (validModules, invalidModules) =
-      build.getDependencyModules().asScala.partition(_.isValid)
-    invalidModules.foreach { module =>
-      scribe.warn(
-        s"mbt-build: ignoring invalid dependency module ID '${module.id}'. Expected format: 'organization:name:version'."
-      )
-    }
-    build.copy(dependencyModules = validModules.asJava)
   } catch {
     case e: Exception =>
       scribe.warn(s"Failed to parse MBT build from JSON file '$file'", e)
-      MbtBuild.empty
+      Snapshot(empty, None)
   }
 
   def namespaceTargetId(name: String): String = {

@@ -52,6 +52,7 @@ import scala.meta.internal.metals.doctor.MetalsServiceInfo
 import scala.meta.internal.metals.findfiles.*
 import scala.meta.internal.metals.formatting.OnTypeFormattingProvider
 import scala.meta.internal.metals.formatting.RangeFormattingProvider
+import scala.meta.internal.metals.mbt.GitVCS
 import scala.meta.internal.metals.mbt.MbtBuild
 import scala.meta.internal.metals.mbt.MbtBuildServer
 import scala.meta.internal.metals.mbt.MbtIndexFilter
@@ -142,7 +143,10 @@ abstract class MetalsLspService(
   def refreshTestSuites(): Unit = testProvider.refreshTestSuites.apply(())
   @volatile
   var userConfig: UserConfiguration = initialUserConfig
-  @volatile protected var mbtBuild: MbtBuild = MbtBuild.fromWorkspace(folder)
+  private val mbtJsonPath = folder.resolve(".metals/mbt.json")
+  @volatile private var mbtSnapshot = MbtBuild.load(mbtJsonPath.toNIO)
+  private var mbtSourceJarTimes = sourceJarTimes(mbtSnapshot.build)
+  protected def mbtBuild: MbtBuild = mbtSnapshot.build
   def currentMbtBuild: MbtBuild = mbtBuild
   protected val userConfigPromise: Promise[Unit] = Promise()
 
@@ -355,6 +359,47 @@ abstract class MetalsLspService(
    */
   protected def reconnectAfterMbtJsonChange(): Future[Unit] =
     Future.successful(())
+
+  private def sourceJarTimes(build: MbtBuild): Map[String, Option[Long]] =
+    build.getUncheckedSources.asScala
+      .filter(_.endsWith(".srcjar"))
+      .map { source =>
+        val modified =
+          Try(Files.getLastModifiedTime(folder.resolve(source).toNIO).toMillis)
+        source -> modified.toOption
+      }
+      .toMap
+
+  private val reloadMbtJson = BatchedFunction.fromFuture[Unit, Unit](
+    _ =>
+      Future {
+        val updated = MbtBuild.load(mbtJsonPath.toNIO, Some(mbtSnapshot))
+        val updatedSourceJarTimes = sourceJarTimes(updated.build)
+        if (
+          !updated.build.isEmpty &&
+          (updated eq mbtSnapshot) &&
+          updatedSourceJarTimes == mbtSourceJarTimes &&
+          updatedSourceJarTimes.forall { case (source, modifiedTime) =>
+            modifiedTime.forall { time =>
+              GitVCS.isSrcJarExtracted(folder.resolve(source), folder, time)
+            }
+          }
+        )
+          false
+        else {
+          mbtSnapshot = updated
+          mbtSourceJarTimes = updatedSourceJarTimes
+          compilers.clearFallbackCompilerCache()
+          true
+        }
+      }.flatMap { changed =>
+        if (changed) reconnectAfterMbtJsonChange()
+        else Future.unit
+      }.andThen { case Failure(_) =>
+        mbtSnapshot = mbtSnapshot.copy(digest = None)
+      },
+    "reloadMbtJson",
+  )
 
   private val sleeper: Sleeper =
     new Sleeper.ScheduledExecutorServiceSleeper(sh)
@@ -1250,15 +1295,7 @@ abstract class MetalsLspService(
         }
     }
     val paths = changeAndCreateEvents.map(_.getUri().toAbsolutePath)
-    futures += (paths.find(_.filename == "mbt.json") match {
-      case Some(mbtJsonPath) =>
-        Future {
-          mbtBuild = MbtBuild.fromFile(mbtJsonPath.toNIO)
-          compilers.clearFallbackCompilerCache()
-        }.flatMap(_ => reconnectAfterMbtJsonChange())
-      case None =>
-        Future.successful(())
-    })
+    if (paths.contains(mbtJsonPath)) futures += reloadMbtJson(())
     // A proto file can change on disk without ever going through didSave,
     // for example when a rename's workspace edit is applied to a file that
     // isn't open in an editor. Without this, the synthesized outline and
