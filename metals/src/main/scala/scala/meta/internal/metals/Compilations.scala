@@ -39,32 +39,29 @@ final class Compilations(
 )(implicit ec: ExecutionContext) {
   private val compileTimeout: Timeout =
     Timeout("compile", Duration(10, TimeUnit.MINUTES))
-  private val cascadeTimeout: Timeout =
-    Timeout("cascade compile", Duration(15, TimeUnit.MINUTES))
-  // we are maintaining a separate queue for cascade compilation since those must happen ASAP
-  private val compileBatch =
+
+  private val compileQueue =
     new BatchedFunction[
-      b.BuildTargetIdentifier,
+      BuildTargetIdentifier,
       Map[BuildTargetIdentifier, b.CompileResult],
     ](
-      buildTargets =>
-        compile(timeout = Some(compileTimeout))(
-          downstreamTargets.transitiveTargetsOf(buildTargets)
-        ),
-      "compileBatch",
+      targets => {
+        compile(timeout = Some(compileTimeout))(targets)
+      },
+      "compileQueue",
       shouldLogQueue = true,
       Some(Map.empty),
     )
-  private val cascadeBatch =
-    new BatchedFunction[
-      b.BuildTargetIdentifier,
-      Map[BuildTargetIdentifier, b.CompileResult],
-    ](
-      compile(timeout = Some(cascadeTimeout)),
-      "cascadeBatch",
-      shouldLogQueue = true,
-      Some(Map.empty),
-    )
+
+  private def compileBatch(
+      targets: Seq[b.BuildTargetIdentifier],
+      isCascade: Boolean = false,
+  ): Future[Map[BuildTargetIdentifier, b.CompileResult]] = {
+    // for non cascade we want to compile anything previously compiled to get rid of old errors
+    val fullTargets =
+      if (isCascade) targets else downstreamTargets.transitiveTargetsOf(targets)
+    compileQueue(fullTargets)
+  }
 
   private val isCompiling = TrieMap.empty[b.BuildTargetIdentifier, Boolean]
   private var lastCompile: collection.Set[b.BuildTargetIdentifier] = Set.empty
@@ -101,7 +98,7 @@ final class Compilations(
       target: b.BuildTargetIdentifier
   ): Future[b.CompileResult] = {
     fileChanges.willCompile(List(target))
-    compileBatch(target).map { results =>
+    compileBatch(List(target)).map { results =>
       results.getOrElse(target, new b.CompileResult(b.StatusCode.CANCELLED))
     }
   }
@@ -128,7 +125,7 @@ final class Compilations(
       result <- targetOpt match {
         case None => Future.successful(empty)
         case Some(target) =>
-          compileBatch(target)
+          compileBatch(List(target))
             .map(res => res.getOrElse(target, empty))
       }
       _ <- compileWorksheets(Seq(path))
@@ -147,7 +144,7 @@ final class Compilations(
     val inverseDependencyLeaves =
       targets.flatMap(buildTargets.inverseDependencyLeaves).distinct
     fileChanges.willCompile(inverseDependencyLeaves.toList)
-    cascadeBatch(inverseDependencyLeaves).map(_ => ())
+    compileBatch(inverseDependencyLeaves, isCascade = true).map(_ => ())
   }
 
   def cascadeCompileFiles(paths: Seq[AbsolutePath]): Future[Unit] =
@@ -160,8 +157,7 @@ final class Compilations(
   def cancel(): Unit = {
     isCompiling.clear()
     lastCompile = Set.empty
-    cascadeBatch.cancelAll()
-    compileBatch.cancelAll()
+    compileQueue.cancelAll()
   }
 
   def clean(recompile: Boolean): Future[Unit] = {
