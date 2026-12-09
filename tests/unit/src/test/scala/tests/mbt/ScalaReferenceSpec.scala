@@ -60,6 +60,46 @@ trait ScalaReferenceSpec { this: BaseMbtReferenceSuite =>
        |""".stripMargin
   }
 
+  testLSP("implicit-argument") {
+    cleanWorkspace()
+    val a = "a/src/main/scala/a/A.scala"
+    val b = "a/src/main/scala/a/B.scala"
+    for {
+      _ <- initialize(
+        s"""
+           |$baseInit
+           |/$a
+           |package a
+           |object A {
+           |  implicit def evidence: String = "value"
+           |  def apply(i: Int)(implicit s: String): Int = i
+           |}
+           |/$b
+           |package a
+           |import A.evidence
+           |object B {
+           |  val value = A(1)
+           |}
+           |""".stripMargin
+      )
+      _ <- server.didOpenAndFocus(a)
+      _ <- server.assertReferencesSubquery(
+        a,
+        "def evid@@ence",
+        """|a/src/main/scala/a/A.scala:3:16: reference
+           |  implicit def evidence: String = "value"
+           |               ^^^^^^^^
+           |a/src/main/scala/a/B.scala:2:10: reference
+           |import A.evidence
+           |         ^^^^^^^^
+           |a/src/main/scala/a/B.scala:4:15: reference
+           |  val value = A(1)
+           |              ^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
   testLSP("field") {
     cleanWorkspace()
     val a = "a/src/main/scala/a/Upstream.scala"
