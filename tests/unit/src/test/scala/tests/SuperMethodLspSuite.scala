@@ -6,6 +6,7 @@ import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.InitializationOptions
 import scala.meta.internal.metals.MetalsEnrichments.*
+import scala.meta.internal.metals.ServerCommands
 
 import org.eclipse.lsp4j.CodeLens
 import org.eclipse.lsp4j.Position
@@ -288,6 +289,176 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
             |  ]
             |]
             |""".stripMargin,
+      )
+    }
+  }
+
+  test("java-interface-and-object-method") {
+    val path = "Hashed.java"
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{ "a": {} }
+            |/$path
+            |interface HasHash { int hashCode(); }
+            |class Hashed implements HasHash {
+            |  @Override public int hashCode() { return 1; }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(path)
+      _ <- server.didChangeConfiguration(
+        userConfig.copy(superMethodLensesEnabled = true).toString()
+      )
+      _ = assertNoDiagnostics()
+      lenses <- server.codeLenses(path, minExpectedLenses = 0)
+    } yield {
+      val commands = lenses.collect {
+        case lens if lens.getRange.getStart.getLine == 2 =>
+          val command = lens.getCommand
+          (command.getCommand, command.getArguments)
+      }
+      val expected = ServerCommands.GotoSymbol.toLsp("HasHash#hashCode().")
+      assertEquals(
+        commands,
+        List((expected.getCommand, expected.getArguments)),
+      )
+    }
+  }
+
+  test("java-superclass-and-interfaces-on-disk") {
+    val sourceRoot = "a/src/main/java/supermethod"
+    val path = s"$sourceRoot/Child.java"
+    val contractPath = s"$sourceRoot/Contract.java"
+    val parentPath = s"$sourceRoot/Parent.java"
+    val contract =
+      """|package supermethod;
+         |interface Contract { void <<1->?>>run(); }
+         |""".stripMargin
+    val parent =
+      """|package supermethod;
+         |class Parent implements Contract {
+         |  @Override public void <<2->?>>run() {}
+         |}
+         |""".stripMargin
+    val code =
+      """|package supermethod;
+         |class Child extends Parent implements OtherContract {
+         |  @Override public void <<3->2>>run() {}
+         |}
+         |""".stripMargin
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{ "a": {} }
+            |/$path
+            |${strip(code)}
+            |/$contractPath
+            |${strip(contract)}
+            |/$parentPath
+            |${strip(parent)}
+            |/$sourceRoot/OtherContract.java
+            |package supermethod;
+            |interface OtherContract { void run(); }
+            |""".stripMargin
+      )
+      _ <- server.didOpen(path)
+      source = server.toPath(path)
+      _ <- server.server.compilations.compileFile(source)
+      diskDocument = server.server
+        .optFileSystemSemanticdbs()
+        .flatMap(_.textDocument(source, requestInteractive = false).toOption)
+        .getOrElse(fail(s"Missing disk SemanticDB for $path"))
+      _ = assertEquals(
+        diskDocument.symbols
+          .find(_.symbol == "supermethod/Child#run().")
+          .get
+          .overriddenSymbols
+          .toSet,
+        Set(
+          "supermethod/Contract#run().",
+          "supermethod/OtherContract#run().",
+          "supermethod/Parent#run().",
+        ),
+      )
+      _ <- server.didChangeConfiguration(
+        userConfig.copy(superMethodLensesEnabled = true).toString()
+      )
+      (context, assertions) = parseWithUri(code, source.toURI.toString)
+      lenses <- server.codeLenses(path)
+      position = context(3)._1
+      lens = lenses.find(_.getRange.getStart == position).get
+      _ = assertEquals(
+        lens.getCommand.getArguments,
+        ServerCommands.GotoSymbol
+          .toLsp("supermethod/Parent#run().")
+          .getArguments,
+      )
+      (contractContext, _) =
+        parseWithUri(contract, server.toPath(contractPath).toURI.toString)
+      (parentContext, _) =
+        parseWithUri(parent, server.toPath(parentPath).toURI.toString)
+      _ <- server.assertGotoSuperMethod(
+        assertions,
+        context ++ contractContext ++ parentContext,
+      )
+    } yield ()
+  }
+
+  test("java-superclass-in-dependency-jar") {
+    val path = "a/src/main/java/supermethod/Child.java"
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{ "a": { "libraryDependencies": ["org.apache.commons:commons-lang3:3.12.0"] } }
+            |/$path
+            |package supermethod;
+            |import org.apache.commons.lang3.tuple.Pair;
+            |abstract class Child extends Middle {
+            |  @Override public int compareTo(Pair<String, String> other) { return 0; }
+            |}
+            |/a/src/main/java/supermethod/Middle.java
+            |package supermethod;
+            |import org.apache.commons.lang3.builder.Diff;
+            |abstract class Middle extends Diff<String> {
+            |  Middle() { super("field"); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(path)
+      source = server.toPath(path)
+      _ <- server.server.compilations.compileFile(source)
+      diskDocument = server.server
+        .optFileSystemSemanticdbs()
+        .flatMap(_.textDocument(source, requestInteractive = false).toOption)
+        .getOrElse(fail(s"Missing disk SemanticDB for $path"))
+      _ = assertEquals(
+        diskDocument.symbols
+          .find(_.symbol == "supermethod/Child#compareTo().")
+          .get
+          .overriddenSymbols
+          .toSet,
+        Set(
+          "java/lang/Comparable#compareTo().",
+          "org/apache/commons/lang3/tuple/Pair#compareTo().",
+        ),
+      )
+      _ <- server.didChangeConfiguration(
+        userConfig.copy(superMethodLensesEnabled = true).toString()
+      )
+      lenses <- server.codeLenses(path)
+    } yield {
+      val expected = ServerCommands.GotoSymbol.toLsp(
+        "org/apache/commons/lang3/tuple/Pair#compareTo()."
+      )
+      assertEquals(
+        lenses
+          .filter(_.getRange.getStart.getLine == 3)
+          .map(_.getCommand.getArguments),
+        List(expected.getArguments),
       )
     }
   }

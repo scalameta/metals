@@ -493,6 +493,7 @@ abstract class MetalsLspService(
       () => userConfig,
       scalaVersionSelector,
       clientConfig,
+      symbolHierarchyOps,
     )
     val worksheetCodeLens = new WorksheetCodeLens(clientConfig)
     val gotoTestLensProvider = new GotoTestCodeLens(

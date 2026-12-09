@@ -101,17 +101,19 @@ class Supermethods(
       symbolInformation <- findSymbol(symbolOcc.symbol)
       gotoSymbol <- {
         if (symbolOcc.role.isDefinition) {
-          findSuperMethodSymbol(symbolInformation).orElse {
-            superMethodFallbacks.iterator
-              .flatMap(
-                _.findSuperMethodSymbol(
-                  symbolInformation,
-                  textDocument,
-                  findSymbol,
+          new SuperMethodProvider(filePath.isJavaFilename, findSymbol)
+            .findSuperForMethodOrField(symbolInformation)
+            .orElse {
+              superMethodFallbacks.iterator
+                .flatMap(
+                  _.findSuperMethodSymbol(
+                    symbolInformation,
+                    textDocument,
+                    findSymbol,
+                  )
                 )
-              )
-              .nextOption()
-          }
+                .nextOption()
+            }
         } else {
           Some(symbolInformation.symbol)
         }
@@ -178,14 +180,6 @@ class Supermethods(
           )
       case _ => Future.successful(empty)
     }).getOrElse(Future.successful(empty))
-  }
-
-  private def findSuperMethodSymbol(
-      symbolInformation: SymbolInformation
-  ): Option[String] = {
-    SuperMethodProvider.findSuperForMethodOrField(
-      symbolInformation
-    )
   }
 
   private def findDefinitionLocation(
