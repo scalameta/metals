@@ -39,13 +39,22 @@ final class Compilations(
 )(implicit ec: ExecutionContext) {
   private val compileTimeout: Timeout =
     Timeout("compile", Duration(10, TimeUnit.MINUTES))
-
+  /*
+   * A single queue for all compile requests, so that two compilations of the
+   * same targets never overlap. Overlapping requests would be deduplicated by
+   * Bloop and their diagnostics replayed to both, leading to duplicated
+   * diagnostics in the client.
+   */
   private val compileQueue =
     new BatchedFunction[
-      BuildTargetIdentifier,
+      Compilations.Request,
       Map[BuildTargetIdentifier, b.CompileResult],
     ](
-      targets => {
+      requests => {
+        val (cascade, regular) = requests.partition(_.isCascade)
+        val targets = (downstreamTargets.transitiveTargetsOf(
+          regular.map(_.target)
+        ) ++ cascade.map(_.target)).distinct
         compile(timeout = Some(compileTimeout))(targets)
       },
       "compileQueue",
@@ -56,12 +65,8 @@ final class Compilations(
   private def compileBatch(
       targets: Seq[b.BuildTargetIdentifier],
       isCascade: Boolean = false,
-  ): Future[Map[BuildTargetIdentifier, b.CompileResult]] = {
-    // for non cascade we want to compile anything previously compiled to get rid of old errors
-    val fullTargets =
-      if (isCascade) targets else downstreamTargets.transitiveTargetsOf(targets)
-    compileQueue(fullTargets)
-  }
+  ): Future[Map[BuildTargetIdentifier, b.CompileResult]] =
+    compileQueue(targets.map(Compilations.Request(_, isCascade)))
 
   private val isCompiling = TrieMap.empty[b.BuildTargetIdentifier, Boolean]
   private var lastCompile: collection.Set[b.BuildTargetIdentifier] = Set.empty
@@ -298,4 +303,11 @@ final class Compilations(
         lastCompile = isCompiling.keySet
         isCompiling.clear()
     }
+}
+
+object Compilations {
+  private case class Request(
+      target: b.BuildTargetIdentifier,
+      isCascade: Boolean,
+  )
 }
