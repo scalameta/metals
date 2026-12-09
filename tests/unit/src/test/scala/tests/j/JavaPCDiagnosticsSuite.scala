@@ -307,6 +307,94 @@ class JavaPCDiagnosticsSuite extends BaseJavaPCSuite("java-pc-diagnostics") {
     } yield ()
   }
 
+  // Reproduction of Java depending on Scala sources in the same module
+  test("java-depends-on-scala") {
+    cleanWorkspace()
+    val javaGreeter = "a/src/main/java/example/JavaGreeter.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/ScalaFormatter.scala
+            |package example
+            |
+            |class ScalaFormatter {
+            |  def format(s: String): String = ScalaFormatter.Prefix + s + "!"
+            |  def roundTrip(name: String): String = new JavaGreeter().greet(name)
+            |}
+            |
+            |object ScalaFormatter {
+            |  val Prefix: String = ">> "
+            |}
+            |/$javaGreeter
+            |package example;
+            |
+            |public class JavaGreeter {
+            |  public String greet(String name) {
+            |    ScalaFormatter f = new ScalaFormatter();
+            |    return f.format("Hello, " + name);
+            |  }
+            |
+            |  public static String prefix() {
+            |    return ScalaFormatter$$.MODULE$$.Prefix();
+            |  }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(javaGreeter)
+      _ <- server.didFocus(javaGreeter)
+      _ = assertNoDiagnostics()
+    } yield ()
+  }
+
+  // Same as above, but the build was compiled first, so Scala classfiles
+  // exist in the target's class directory (as in a real Bloop/sbt workspace)
+  test("java-depends-on-scala-compiled") {
+    cleanWorkspace()
+    val javaGreeter = "a/src/main/java/example/JavaGreeter.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/ScalaFormatter.scala
+            |package example
+            |
+            |class ScalaFormatter {
+            |  def format(s: String): String = ScalaFormatter.Prefix + s + "!"
+            |  def roundTrip(name: String): String = new JavaGreeter().greet(name)
+            |}
+            |
+            |object ScalaFormatter {
+            |  val Prefix: String = ">> "
+            |}
+            |/$javaGreeter
+            |package example;
+            |
+            |public class JavaGreeter {
+            |  public String greet(String name) {
+            |    ScalaFormatter f = new ScalaFormatter();
+            |    return f.format("Hello, " + name);
+            |  }
+            |
+            |  public static String prefix() {
+            |    return ScalaFormatter$$.MODULE$$.Prefix();
+            |  }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.server.compilations.compileFile(server.toPath(javaGreeter))
+      _ <- server.didOpen(javaGreeter)
+      _ <- server.didFocus(javaGreeter)
+      _ = assertNoDiagnostics()
+    } yield ()
+  }
+
   test("missing-override-class") {
     cleanWorkspace()
     for {
