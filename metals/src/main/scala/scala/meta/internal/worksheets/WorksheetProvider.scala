@@ -457,7 +457,7 @@ class WorksheetProvider(
       EvaluatedWorksheetSnapshot(evaluatedWorksheet, input.value)
     promise.trySuccess(worksheetSnapshot)
 
-    val oldDigest = worksheetPcData.get(path).getOrElse("")
+    val oldDigest = worksheetPcData.get(path).map(_.digest).getOrElse("")
     val classpath = evaluatedWorksheet.classpath().asScala.toList
     val newDigest = calculateDigest(classpath)
     if (oldDigest != newDigest) {

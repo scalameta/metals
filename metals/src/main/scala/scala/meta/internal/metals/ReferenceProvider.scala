@@ -237,6 +237,7 @@ final class ReferenceProvider(
                       path = Optional.of(source.toURI),
                       id = Optional.of(
                         source.toString() + ":" + result.occurrence
+                          .map(_.toString)
                           .getOrElse("")
                       ),
                     )

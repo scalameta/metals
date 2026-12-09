@@ -259,6 +259,8 @@ def lintingOptions(scalaVersion: String) = {
       "-deprecation", "-feature", "-unchecked", "-Wunused:all",
       "-Wenum-comment-discard", "-Winfer-union", "-Wrecurse-with-default",
       "-Wwrong-arrow",
+      // branches that end in a statement of another type are inferred as `Unit | T`
+      "-Wconf:msg=(?s)inferred to be union type (Unit \\||.*\\| Unit( \\||\\n)):silent",
     ),
     if211 = List("-Ywarn-unused-import"),
   )

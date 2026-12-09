@@ -517,7 +517,7 @@ class DebugProtocolSuite
               singletonList("Foo"),
             ).toJson
           )
-          .recover { case e: ResponseErrorException =>
+          .recover[Any] { case e: ResponseErrorException =>
             (e.getResponseError().getCode(), e.getMessage())
           }
     } yield assertNoDiff(
@@ -596,7 +596,7 @@ class DebugProtocolSuite
               "a.Foo"
             ).toJson
           )
-          .recover { case e: ResponseErrorException =>
+          .recover[Any] { case e: ResponseErrorException =>
             e.getMessage()
           }
     } yield assertNoDiff(

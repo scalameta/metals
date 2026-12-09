@@ -102,14 +102,10 @@ class InlineValueCodeAction(
       path: AbsolutePath,
       position: l.Position,
   ): Boolean = {
+    javaTrees.findEnclosingIdentifier(path, position).isDefined ||
     javaTrees
-      .findEnclosingIdentifier(path, position)
-      .orElse {
-        javaTrees.findEnclosingJavaVariable(path, position).filter { v =>
-          v.tree.getInitializer() != null
-        }
-      }
-      .isDefined
+      .findEnclosingJavaVariable(path, position)
+      .exists(_.tree.getInitializer() != null)
   }
 
   private def isLocal(definition: Tree): Boolean =

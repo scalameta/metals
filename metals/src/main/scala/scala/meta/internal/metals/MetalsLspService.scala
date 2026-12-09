@@ -222,7 +222,10 @@ abstract class MetalsLspService(
 
   def containsJar(path: AbsolutePath): Boolean = {
     buildTargets.inverseSources(path).nonEmpty ||
-    mbtBuild.getDependencyModules().asScala.exists(_.jarPath.contains(path))
+    mbtBuild
+      .getDependencyModules()
+      .asScala
+      .exists(_.jarPath.contains(path.toNIO))
   }
 
   val fileChanges: FileChanges =
