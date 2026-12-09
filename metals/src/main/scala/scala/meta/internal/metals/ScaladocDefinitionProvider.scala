@@ -95,7 +95,9 @@ class ScaladocDefinitionProvider(
       isScala3: Boolean,
   ) =
     for {
-      tokens <- buffer.safeTokenize(Trees.defaultTokenizerDialect).toOption
+      tokens <- buffer
+        .safeTokenize(using Trees.defaultTokenizerDialect)
+        .toOption
       comment <- tokens.collectFirst {
         case token: Comment if token.pos.encloses(position) => token
       }

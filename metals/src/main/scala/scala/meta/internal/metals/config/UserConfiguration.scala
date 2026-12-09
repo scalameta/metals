@@ -146,7 +146,7 @@ case class UserConfiguration(
 
   def usedJavaBinary(): Option[AbsolutePath] = JavaBinary.path(javaHome)
 
-  def areSyntheticsEnabled(): Boolean = inlayHints.areSyntheticsEnabled()
+  export inlayHints.areSyntheticsEnabled
 
   def getCustomProjectRoot(workspace: AbsolutePath): Option[AbsolutePath] =
     customProjectRoot

@@ -7,6 +7,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+import scala.compiletime.uninitialized
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.duration.FiniteDuration
@@ -145,7 +146,7 @@ class WorkDoneProgress(
 
   private val taskMap = new ConcurrentHashMap[Token, Task]()
 
-  private var scheduledFuture: ScheduledFuture[?] = _
+  private var scheduledFuture: ScheduledFuture[?] = uninitialized
 
   private class WorkDoneProgressBar(
       val params: ProgressBars.StartProgressBarParams,

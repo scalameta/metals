@@ -51,9 +51,9 @@ class WorkspaceSearchVisitor(
     }
 
     val sortedFromWorkspace =
-      fromWorkspace.asScala.toBuffer.sorted(byNameLength)
+      fromWorkspace.asScala.toBuffer.sorted(using byNameLength)
     val sortedFromClasspath =
-      fromClasspath.asScala.toBuffer.sorted(byNameLength)
+      fromClasspath.asScala.toBuffer.sorted(using byNameLength)
 
     val result = mutable.Buffer.empty[l.SymbolInformation]
     result ++= sortedFromWorkspace
@@ -98,7 +98,7 @@ class WorkspaceSearchVisitor(
       val term = Symbol(Symbols.Global(pkg, Descriptor.Term(nme)))
       index.definitions(term)
     } else forTpe
-    defs.sortBy(_.path)(resultOrdering).headOption
+    defs.sortBy(_.path)(using resultOrdering).headOption
   }
   override def shouldVisitPackage(pkg: String): Boolean = true
   override def visitWorkspaceSymbol(

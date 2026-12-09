@@ -1337,7 +1337,7 @@ final case class TestingServer(
       if (saveCompletionOrder) (_: String, _: String) => 1 else Ordering.String
 
     val items = completion.getItems.asScala
-      .sortBy(_.getLabel())(ordering)
+      .sortBy(_.getLabel())(using ordering)
       .map(item => fullServer.completionItemResolve(item).get())
 
     items.iterator

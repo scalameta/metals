@@ -173,7 +173,7 @@ class CompilerConfiguration(
           List.empty[String].asJava,
         )
     protected def awaitCompiler: PresentationCompiler = pc
-    def shutdown(): Unit = pc.shutdown()
+    export pc.shutdown
   }
   case class StandaloneCompiler(
       scalaVersion: String,
@@ -215,7 +215,7 @@ class CompilerConfiguration(
       )
     }
 
-    def shutdown(): Unit = standalone.shutdown()
+    export standalone.shutdown
     protected def awaitCompiler: PresentationCompiler = standalone
   }
 

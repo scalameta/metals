@@ -693,7 +693,7 @@ class DefinitionProviderReportBuilder(
 
     val text = buffers.get(path).getOrElse("")
     val dialect = scalaVersionSelector.getDialect(path)
-    val tokens = text.safeTokenize(dialect)
+    val tokens = text.safeTokenize(using dialect)
     def shouldOfferDefinition(token: Token) = token match {
       case token: Token.Ident if !Scala3SoftKeywords.contains(token.text) =>
         true

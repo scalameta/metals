@@ -383,7 +383,7 @@ class MbtDebugSessionStarter(
                     s"MBT test debug session via $toolName$suffix: ${redactedCommand(testCommand.arguments)}"
                   )
                   testCommand.arguments
-                }(ExecutionContext.parasitic)
+                }(using ExecutionContext.parasitic)
               val innerDebuggee =
                 if (launcher.supportsForkedTestDebug) {
                   val testCommandWithPort =

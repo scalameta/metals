@@ -16,6 +16,7 @@ import java.util.concurrent.Executors
 import java.util.stream.Collectors
 
 import scala.collection.mutable
+import scala.compiletime.uninitialized
 import scala.concurrent.Await
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
@@ -77,7 +78,7 @@ object Bill {
 
     private var sleepBeforePingResponse: Option[Duration] = None
     val languages: util.List[String] = Collections.singletonList("scala")
-    var client: BuildClient = _
+    var client: BuildClient = uninitialized
     def onConnectWithClient(server: BuildClient): Unit =
       client = server
     var workspace: Path = Paths.get(".").toAbsolutePath.normalize()

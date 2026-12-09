@@ -3,6 +3,7 @@ package tests
 import java.nio.file.Files
 import java.util.concurrent.Executors
 
+import scala.compiletime.uninitialized
 import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContextExecutorService
 import scala.concurrent.Future
@@ -74,9 +75,9 @@ abstract class BaseLspSuite(
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   private val sh = Executors.newSingleThreadScheduledExecutor()
   def bspGlobalDirectories: List[AbsolutePath] = Nil
-  var server: TestingServer = _
-  var client: TestingClient = _
-  var workspace: AbsolutePath = _
+  var server: TestingServer = uninitialized
+  var client: TestingClient = uninitialized
+  var workspace: AbsolutePath = uninitialized
   var onStartCompilation: () => Unit = () => ()
   def clientName: String = "Visual Studio Code"
 
@@ -119,7 +120,7 @@ abstract class BaseLspSuite(
                   logDapTraces()
                   exception
                 case Success(value) => value
-              }(munitExecutionContext)
+              }(using munitExecutionContext)
           )
         },
       )
@@ -283,7 +284,7 @@ abstract class BaseLspSuite(
       mtagsResolver = mtagsResolver,
       clientName = clientName,
       onStartCompilation = onStartCompilation,
-    )(
+    )(using
       ex
     )
   }
