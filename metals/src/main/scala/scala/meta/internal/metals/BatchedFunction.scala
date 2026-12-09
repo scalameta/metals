@@ -26,7 +26,7 @@ final class BatchedFunction[A, B](
     functionId: String,
     shouldLogQueue: Boolean = false,
     default: Option[B] = None,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends (Seq[A] => Future[B])
     with Function2[Seq[A], () => Unit, Future[B]] {
 
@@ -175,8 +175,8 @@ object BatchedFunction {
       functionId: String,
       shouldLogQueue: Boolean = false,
       default: Option[B] = None,
-  )(implicit
-      ec: ExecutionContext
+  )(using
+      ExecutionContext
   ): BatchedFunction[A, B] =
     new BatchedFunction(
       fn.andThen(CancelableFuture(_, Cancelable.empty)),

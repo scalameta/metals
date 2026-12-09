@@ -356,7 +356,7 @@ final class BuildTools(
       userConfig: () => UserConfiguration,
       languageClient: Option[MetalsLanguageClient],
       tables: Option[Tables],
-  )(implicit ec: ExecutionContext): List[MbtImportProvider] = {
+  )(using ExecutionContext): List[MbtImportProvider] = {
     val buf = List.newBuilder[MbtImportProvider]
     buf ++= loadSupported(languageClient, tables).collect {
       case p: MbtImportProvider => p

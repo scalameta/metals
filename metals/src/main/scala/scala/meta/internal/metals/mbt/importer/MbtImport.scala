@@ -29,7 +29,7 @@ final class MbtImport(
     languageClient: MetalsLanguageClient,
     tables: Tables,
     userConfig: () => UserConfiguration,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   private lazy val notification = tables.dismissedNotifications.MbtImportChanges
 

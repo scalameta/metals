@@ -55,7 +55,7 @@ final class FormattingProvider(
     icons: Icons,
     tables: Tables,
     buildTargets: BuildTargets,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends Cancelable {
 
   import FormattingProvider.*

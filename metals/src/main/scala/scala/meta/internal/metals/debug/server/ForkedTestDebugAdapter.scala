@@ -31,7 +31,7 @@ class ForkedTestDebugAdapter(
     env: Map[String, String],
     project: DebugeeProject,
     userJavaHome: Option[String],
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends MetalsDebuggee(project, userJavaHome) {
 
   def name: String =

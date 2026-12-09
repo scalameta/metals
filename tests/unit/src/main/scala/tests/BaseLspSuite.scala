@@ -71,7 +71,7 @@ abstract class BaseLspSuite(
   def telemetryConfig: TelemetryConfig = new TelemetryConfig("disabled")
   def serverConfig: MetalsServerConfig = MetalsServerConfig.default
   def time: Time = Time.system
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   private val sh = Executors.newSingleThreadScheduledExecutor()
   def bspGlobalDirectories: List[AbsolutePath] = Nil
@@ -202,7 +202,7 @@ abstract class BaseLspSuite(
 
   def assertConnectedToBuildServer(
       expectedName: String
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val obtained =
       server.server.bspSession.get.mainConnection.name
     assertNoDiff(obtained, expectedName)
@@ -214,7 +214,7 @@ abstract class BaseLspSuite(
       maxRetry: Int = 0,
   )(
       fn: => Future[Unit]
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     testLSP(testOpts, withoutVirtualDocs, maxRetry)(fn)
   }
 
@@ -230,7 +230,7 @@ abstract class BaseLspSuite(
       maxRetry: Int = 0,
   )(
       fn: => Future[Unit]
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     def functionRetry(retry: Int): Future[Unit] = {
       fn.recoverWith {
         case _ if retry > 0 =>
@@ -320,8 +320,8 @@ abstract class BaseLspSuite(
     path
   }
 
-  def assertNoDiagnostics()(implicit
-      loc: Location
+  def assertNoDiagnostics()(using
+      Location
   ): Unit = {
     assertNoDiff(client.workspaceDiagnostics, "")
   }

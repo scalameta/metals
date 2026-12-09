@@ -667,7 +667,7 @@ class OnTypeFormattingSuite extends BaseLspSuite("onTypeFormatting") {
       triggerCharacter: String = "\n",
       stripMarginEnabled: Boolean = true,
       additionalRequests: TestingServer => Future[Unit] = _ => Future.unit,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val quote = '"'.toString()
     def unmangle(string: String): String =
       string.replaceAll("'", quote)

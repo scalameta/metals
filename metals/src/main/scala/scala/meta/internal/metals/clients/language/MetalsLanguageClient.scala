@@ -9,7 +9,7 @@ import scala.util.Try
 
 import scala.meta.internal.bsp.sync.SyncMode
 import scala.meta.internal.metals.Icons
-import scala.meta.internal.metals.MetalsEnrichments.XtensionJavaCompletionStage
+import scala.meta.internal.metals.MetalsEnrichments.asScala
 import scala.meta.internal.tvp.*
 
 import org.eclipse.lsp4j.ExecuteCommandParams

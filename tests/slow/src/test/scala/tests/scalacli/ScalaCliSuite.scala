@@ -519,8 +519,8 @@ class ScalaCliSuite extends BaseScalaCliSuite("3.3.3") {
     } yield ()
   }
 
-  def checkReconnect(name: String, viaCommand: Boolean)(implicit
-      location: Location
+  def checkReconnect(name: String, viaCommand: Boolean)(using
+      Location
   ): Unit = {
     test(name) {
       cleanWorkspace()

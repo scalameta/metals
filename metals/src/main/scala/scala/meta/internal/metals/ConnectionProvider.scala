@@ -75,7 +75,7 @@ class ConnectionProvider(
     syncStatusReporter: SyncStatusReporter,
     mbtBuild: () => MbtBuild,
     mbtDebugStarter: () => Option[MbtDebugSessionStarter] = () => None,
-)(implicit ec: ExecutionContextExecutorService, rc: ReportContext)
+)(using ExecutionContextExecutorService, ReportContext)
     extends Indexer(indexProviders, mbtBuild)
     with Cancelable {
 
@@ -555,7 +555,7 @@ class ConnectionProvider(
       }
 
       for (request <- optRequest) {
-        implicit val cancelPromise: CancelSwitch =
+        given cancelPromise: CancelSwitch =
           CancelSwitch(request.cancelPromise)
         val result =
           if (request.cancelPromise.isCompleted)
@@ -598,7 +598,7 @@ class ConnectionProvider(
 
     private def disconnect(
         shutdownBuildServer: Boolean
-    )(implicit cancelSwitch: CancelSwitch): Interruptable[BuildChange] = {
+    )(using CancelSwitch): Interruptable[BuildChange] = {
       def shutdownBsp(optMainBsp: Option[String]): Interruptable[Boolean] = {
         optMainBsp match {
           case Some(BloopServers.name) =>
@@ -655,7 +655,7 @@ class ConnectionProvider(
     private def importBuildAndIndex(
         session: BspSession,
         progress: TaskProgress,
-    )(implicit cancelSwitch: CancelSwitch): Interruptable[BuildChange] = {
+    )(using CancelSwitch): Interruptable[BuildChange] = {
       val importedBuilds0 = timerProvider.timed("Imported build") {
         session.importBuilds(progress)
       }
@@ -713,7 +713,7 @@ class ConnectionProvider(
     private def connectToSession(
         session: BspSession,
         progress: TaskProgress,
-    )(implicit cancelSwitch: CancelSwitch): Interruptable[BuildChange] = {
+    )(using CancelSwitch): Interruptable[BuildChange] = {
       scribe.info(
         s"Connected to Build server: ${session.main.name} v${session.version}"
       )
@@ -779,7 +779,7 @@ class ConnectionProvider(
         shutdownServer: Boolean,
         regenerateBspConfig: Boolean,
         progress: TaskProgress,
-    )(implicit cancelSwitch: CancelSwitch): Interruptable[BuildChange] = {
+    )(using CancelSwitch): Interruptable[BuildChange] = {
       def compileAllOpenFiles: BuildChange => Future[BuildChange] = {
         case change if !change.isFailed =>
           Future
@@ -877,7 +877,7 @@ class ConnectionProvider(
         buildTool: BuildServerProvider,
         shutdownServer: Boolean,
         progress: TaskProgress,
-    )(implicit cancelSwitch: CancelSwitch): Interruptable[BuildChange] = {
+    )(using CancelSwitch): Interruptable[BuildChange] = {
       tables.buildTool.chooseBuildTool(buildTool.executableName)
       maybeChooseServer(buildTool.buildServerName, alreadySelected = false)
       for {
@@ -929,7 +929,7 @@ class ConnectionProvider(
     private def bloopInstallAndConnect(
         buildTool: BloopInstallProvider,
         progress: TaskProgress,
-    )(implicit cancelSwitch: CancelSwitch): Interruptable[BuildChange] = {
+    )(using CancelSwitch): Interruptable[BuildChange] = {
       val logsFile = buildToolProvider.folder.resolve(Directories.log)
       val logsPath = logsFile.toURI.toString
       val logsLinesCountBefore =

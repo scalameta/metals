@@ -27,7 +27,7 @@ class TurbineClassInfoSuite extends munit.FunSuite {
         UserConfiguration.default.copy(
           workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT
         ),
-    )(munitExecutionContext)
+    )(using munitExecutionContext)
 
   def reindex(provider: MbtWorkspaceSymbolProvider): IndexingStats = {
     workspace.executeCommand("git init -b main")

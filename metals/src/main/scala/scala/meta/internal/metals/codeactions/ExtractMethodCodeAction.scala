@@ -9,7 +9,7 @@ import scala.meta.Template
 import scala.meta.Term
 import scala.meta.Tree
 import scala.meta.internal.metals.Compilers
-import scala.meta.internal.metals.JsonParser.XtensionSerializableToJson
+import scala.meta.internal.metals.JsonParser.toJsonObject
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.logging
 import scala.meta.internal.parsing.Trees
@@ -32,7 +32,7 @@ class ExtractMethodCodeAction(
   override def kind: String = l.CodeActionKind.RefactorExtract
 
   override def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(
-      implicit ec: ExecutionContext
+      using ExecutionContext
   ): Option[Future[l.CodeAction]] = {
     parseData[ExtractMethodData](codeAction) match {
       case Some(data) =>
@@ -58,8 +58,8 @@ class ExtractMethodCodeAction(
     }
   }
 
-  override def contribute(params: CodeActionParams, token: CancelToken)(implicit
-      ec: ExecutionContext
+  override def contribute(params: CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()

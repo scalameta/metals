@@ -15,7 +15,7 @@ class ScriptMbtImporterSuite extends FunSuite {
   private val noShellRunner: ShellRunner = null
   private val defaultUserConfig: () => UserConfiguration = () =>
     UserConfiguration()
-  private implicit val ec: ExecutionContext = ExecutionContext.global
+  private given ec: ExecutionContext = ExecutionContext.global
 
   private def makeScript(dir: AbsolutePath, filename: String): AbsolutePath = {
     val path = dir.resolve(filename)

@@ -4,8 +4,7 @@ import scala.meta.internal.pc.IdentifierComparator
 
 class IdentifierComparatorSuite extends munit.FunSuite {
 
-  implicit val ord: Ordering[String] = (s1, s2) =>
-    IdentifierComparator.compare(s1, s2)
+  given ord: Ordering[String] = (s1, s2) => IdentifierComparator.compare(s1, s2)
 
   test("functions") {
     val sorted = List("Function0", "Function10", "Function1").sorted

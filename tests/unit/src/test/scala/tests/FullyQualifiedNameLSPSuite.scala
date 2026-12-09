@@ -118,7 +118,7 @@ final class FullyQualifiedNameLSPSuite extends BaseLspSuite("fqn-") {
       name: TestOptions,
       code: String,
       expectedFQN: String,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val fileName = "Main.scala"
     test(name) {
       for {

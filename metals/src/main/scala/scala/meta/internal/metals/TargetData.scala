@@ -251,7 +251,7 @@ final class TargetData() {
   def targetClasspath(
       id: BuildTargetIdentifier,
       cancelPromise: Promise[Unit],
-  )(implicit ec: ExecutionContext): Option[Future[List[String]]] = {
+  )(using ExecutionContext): Option[Future[List[String]]] = {
     targetToConnectionId
       .get(id)
       .zip(jvmTarget(id))

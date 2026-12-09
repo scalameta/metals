@@ -20,7 +20,7 @@ class MetalsPasteProvider(
     buildTargets: BuildTargets,
     definitions: DefinitionProvider,
     trees: Trees,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   def didPaste(
       params: MetalsPasteParams,

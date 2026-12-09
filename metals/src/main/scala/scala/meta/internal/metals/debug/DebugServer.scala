@@ -12,7 +12,7 @@ final class DebugServer(
     val sessionName: String,
     val uri: URI,
     connect: () => Future[DebugProxy],
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends Cancelable {
   @volatile private var isCancelled = false
   @volatile private var proxy: DebugProxy = uninitialized

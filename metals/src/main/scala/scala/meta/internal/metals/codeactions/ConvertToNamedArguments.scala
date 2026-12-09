@@ -8,7 +8,7 @@ import scala.meta.Term
 import scala.meta.Tree
 import scala.meta.XtensionSyntax
 import scala.meta.internal.metals.Compilers
-import scala.meta.internal.metals.JsonParser.XtensionSerializableToJson
+import scala.meta.internal.metals.JsonParser.toJsonObject
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.codeactions.CodeAction
 import scala.meta.internal.metals.codeactions.CodeActionBuilder
@@ -33,7 +33,7 @@ class ConvertToNamedArguments(
   override val kind: String = l.CodeActionKind.RefactorRewrite
 
   override def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(
-      implicit ec: ExecutionContext
+      using ExecutionContext
   ): Option[Future[l.CodeAction]] = {
     parseData[ConvertToNamedArgsData](codeAction) match {
       case Some(data) =>
@@ -118,8 +118,8 @@ class ConvertToNamedArguments(
     }
   }
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
 
     val path = params.getTextDocument().getUri().toAbsolutePath

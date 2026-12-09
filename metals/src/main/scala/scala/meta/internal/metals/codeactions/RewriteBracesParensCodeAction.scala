@@ -35,8 +35,8 @@ class RewriteBracesParensCodeAction(
 ) extends CodeAction {
   override def kind: String = l.CodeActionKind.RefactorRewrite
 
-  override def contribute(params: CodeActionParams, token: CancelToken)(implicit
-      ec: ExecutionContext
+  override def contribute(params: CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()

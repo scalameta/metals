@@ -61,7 +61,7 @@ object BazelScalaVersionResolver {
       dependencyModules: Seq[MbtDependencyModule],
       scalaVersions: Map[String, List[String]],
       userConfiguration: UserConfiguration,
-  )(implicit ec: ExecutionContext): Future[Option[String]] =
+  )(using ExecutionContext): Future[Option[String]] =
     queryScalaConfigRepo(env).map { scalaConfigRepo =>
       val scalaConfigRepoDir = for {
         base <- outputBase
@@ -85,7 +85,7 @@ object BazelScalaVersionResolver {
    */
   private def queryScalaConfigRepo(
       env: BazelQuery.Env
-  )(implicit ec: ExecutionContext): Future[Option[String]] =
+  )(using ExecutionContext): Future[Option[String]] =
     queryRepoMapping(env, "").flatMap {
       case None => Future.successful(Some(workspaceScalaConfigRepo))
       case Some(mainMapping) =>
@@ -107,8 +107,8 @@ object BazelScalaVersionResolver {
   private val workspaceScalaConfigRepo = "io_bazel_rules_scala_config"
 
   /** Apparent → canonical repository names visible from `repo`. */
-  private def queryRepoMapping(env: BazelQuery.Env, repo: String)(implicit
-      ec: ExecutionContext
+  private def queryRepoMapping(env: BazelQuery.Env, repo: String)(using
+      ExecutionContext
   ): Future[Option[Map[String, String]]] = {
     val buf = new StringBuilder()
     env.shellRunner

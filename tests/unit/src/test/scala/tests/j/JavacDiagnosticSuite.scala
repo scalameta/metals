@@ -10,7 +10,7 @@ class JavacDiagnosticSuite extends BaseJavaPruneCompilerSuite {
       layout: String,
       mainPath: String,
       expectedMissingSymbols: String,
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     test(name) {
       val diagnostics = compileFiles(layout, mainPath).diagnostics
       val obtained = diagnostics.collect {

@@ -24,7 +24,7 @@ import ch.epfl.scala.bsp4j.ScalaTestSuites
 class MavenBuildToolSuite extends BaseSuite {
 
   private def mavenBuildTool(workspace: AbsolutePath): MavenBuildTool = {
-    implicit val ec: ExecutionContext = ExecutionContext.global
+    given ec: ExecutionContext = ExecutionContext.global
     val config = UserConfiguration.default.copy(mavenScript = Some("mvn"))
     MavenBuildTool(
       () => config,

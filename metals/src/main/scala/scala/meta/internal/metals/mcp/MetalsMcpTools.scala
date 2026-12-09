@@ -70,7 +70,8 @@ trait MetalsMcpTools extends Cancelable {
   protected def formattingProvider: FormattingProvider
   protected def scalafixLlmRuleProvider: ScalafixLlmRuleProvider
   protected def indexingPromise: Promise[Unit]
-  protected implicit def ec: ExecutionContext
+  protected def ec: ExecutionContext
+  protected given ExecutionContext = ec
 
   // Shared mutable state
   protected val cancelable = new MutableCancelable()
@@ -1378,14 +1379,11 @@ trait MetalsMcpTools extends Cancelable {
     }
   }
 
-  // Implicit classes
-  implicit protected class XtensionFuture[T](val f: Future[T]) {
-    def toMono: Mono[T] = Mono.fromFuture(f.asJava)
+  extension [T](f: Future[T]) {
+    protected def toMono: Mono[T] = Mono.fromFuture(f.asJava)
   }
 
-  implicit protected class XtensionArguments(
-      val arguments: java.util.Map[String, Object]
-  ) {
+  extension (arguments: java.util.Map[String, Object]) {
     def getFqcn: String =
       getAs[String]("fqcn").stripPrefix("_empty_.")
 
@@ -1407,7 +1405,7 @@ trait MetalsMcpTools extends Cancelable {
         case value => Try(value.asInstanceOf[T]).toOption
       }
 
-    def getAsList[T](key: String)(implicit ct: ClassTag[T]): List[T] =
+    def getAsList[T](key: String)(using ct: ClassTag[T]): List[T] =
       try {
         arguments.get(key) match {
           case null => throw new MissingArgumentException(key)

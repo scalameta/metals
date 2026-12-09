@@ -804,7 +804,7 @@ class Scala3CodeActionLspSuite
       expectedCode: String,
       newFile: (String, String),
       selectedActionIndex: Int = 0,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     check(
       name,
       input,

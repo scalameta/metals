@@ -22,8 +22,8 @@ class MillifyScalaCliDependencyCodeAction(buffers: Buffers) extends CodeAction {
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit
-      ec: ExecutionContext
+  )(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
 
     val path = params.getTextDocument().getUri().toAbsolutePath

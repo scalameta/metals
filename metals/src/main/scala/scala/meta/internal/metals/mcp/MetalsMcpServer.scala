@@ -42,7 +42,7 @@ class MetalsMcpServer(
     protected val formattingProvider: FormattingProvider,
     protected val scalafixLlmRuleProvider: ScalafixLlmRuleProvider,
     protected val indexingPromise: Promise[Unit],
-)(implicit
+)(using
     protected val ec: ExecutionContext
 ) extends MetalsMcpTools {
 

@@ -11,7 +11,7 @@ class AlternativeSymbolsSuite extends FunSuite {
   def check(
       sym: TestOptions,
       expected: String,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(sym) {
       val result =
         SymbolAlternatives.expand(Symbol(sym.name), maxConstructors = 2)

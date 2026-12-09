@@ -6,7 +6,7 @@ import scala.concurrent.Future
 import io.modelcontextprotocol.spec.McpSchema.InitializeResult
 import tools.jackson.databind.ObjectMapper
 
-abstract class TestMcpBaseClient(implicit protected val ec: ExecutionContext) {
+abstract class TestMcpBaseClient(using protected val ec: ExecutionContext) {
 
   protected val objectMapper: ObjectMapper = new ObjectMapper()
 

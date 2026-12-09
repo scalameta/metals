@@ -41,7 +41,7 @@ trait CompletionsAssertions {
       filter: String => Boolean = _ => true,
       filename: Option[String] = None,
       saveCompletionOrder: Boolean = false,
-  )(implicit loc: Location): Future[Unit] = {
+  )(using Location): Future[Unit] = {
     withCompletion(query, project, filename) { list =>
       val completion = server.formatCompletion(
         list,
@@ -86,7 +86,7 @@ trait CompletionsAssertions {
       project: Char = 'a',
       filenameOpt: Option[String] = None,
       filter: String => Boolean = _ => true,
-  )(implicit loc: Location): Future[Unit] = {
+  )(using Location): Future[Unit] = {
     Debug.printEnclosing()
     withCompletionEdit(query, project, filter, filenameOpt) { obtained =>
       assertNoDiff(obtained, expected)
@@ -135,7 +135,7 @@ trait CompletionsAssertions {
       filter: String => Boolean = _ => true,
       index: Int = 0,
       filename: Option[String] = None,
-  )(implicit loc: Location): Future[Unit] = {
+  )(using Location): Future[Unit] = {
     withCompletionItemResolve(query, project, filter, index, filename) {
       resolved =>
         assertNoDiff(resolved.getLabel(), expectedLabel)

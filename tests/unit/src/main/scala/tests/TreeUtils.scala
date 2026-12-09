@@ -27,7 +27,7 @@ object TreeUtils {
   def getTrees(scalaVersion: Option[String]): (Buffers, Trees) = {
     val buffers = Buffers()
     val selector = getScalaVersionSelector(scalaVersion)
-    implicit val reports =
+    given reports: StdReportContext =
       new StdReportContext(Paths.get(".").toAbsolutePath, _ => None)
     val trees =
       new Trees(buffers, selector)

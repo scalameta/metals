@@ -93,7 +93,7 @@ class DebugProvider(
     sourceMapper: SourceMapper,
     userConfig: () => UserConfiguration,
     testProvider: TestSuitesProvider,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends Cancelable
     with LogForwarder {
 
@@ -161,7 +161,7 @@ class DebugProvider(
       testSuites: b.ScalaTestSuites,
       cancelPromise: Promise[Unit],
       verbose: Boolean,
-  )(implicit ec: ExecutionContext): Either[String, Future[String]] = {
+  )(using ExecutionContext): Either[String, Future[String]] = {
     buildTargets
       .buildServerOf(id)
       .toRight(s"No build server connection for $id")
@@ -216,7 +216,7 @@ class DebugProvider(
   def start(
       parameters: b.DebugSessionParams,
       noDebug: Boolean,
-  )(implicit ec: ExecutionContext): Future[DebugServer] = {
+  )(using ExecutionContext): Future[DebugServer] = {
     val cancelPromise = Promise[Unit]()
     for {
       sessionName <- Future.fromTry(parseSessionName(parameters))
@@ -272,7 +272,7 @@ class DebugProvider(
       cancelPromise: Promise[Unit],
   )(
       runFuture: () => Future[b.RunResult]
-  )(implicit ec: ExecutionContext): Future[DebugServer] = {
+  )(using ExecutionContext): Future[DebugServer] = {
     if (runningLocal.compareAndSet(false, true)) {
       val proxyServer = new ServerSocket(0, 50, localAddress)
       val host = InetAddresses.toUriString(proxyServer.getInetAddress)
@@ -316,7 +316,7 @@ class DebugProvider(
       parameters: b.DebugSessionParams,
       buildServer: BuildServerConnection,
       cancelPromise: Promise[Unit],
-  )(implicit ec: ExecutionContext): Future[DebugServer] =
+  )(using ExecutionContext): Future[DebugServer] =
     openLocalDebugServer(sessionName, cancelPromise) { () =>
       val runParams =
         new b.RunParams(parameters.getTargets().asScala.head)
@@ -343,7 +343,7 @@ class DebugProvider(
       parameters: b.DebugSessionParams,
       buildServer: BuildServerConnection,
       cancelPromise: Promise[Unit],
-  )(implicit ec: ExecutionContext): Future[DebugServer] = {
+  )(using ExecutionContext): Future[DebugServer] = {
     val testSuites: Seq[b.ScalaTestSuiteSelection] =
       MbtBuildServer
         .decodeTestSuites(parameters.getData)
@@ -390,7 +390,7 @@ class DebugProvider(
       parameters: b.DebugSessionParams,
       buildServer: BuildServerConnection,
       cancelPromise: Promise[Unit],
-  )(implicit ec: ExecutionContext): Future[DebugServer] = {
+  )(using ExecutionContext): Future[DebugServer] = {
     val proxyServer = new ServerSocket(0, 50, localAddress)
     val host = InetAddresses.toUriString(proxyServer.getInetAddress)
     val port = proxyServer.getLocalPort
@@ -486,7 +486,7 @@ class DebugProvider(
       buildServer: BuildServerConnection,
       params: DebugSessionParams,
       cancelPromise: Promise[Unit],
-  )(implicit ec: ExecutionContext) =
+  )(using ExecutionContext) =
     if (buildServer.isDebuggingProvider || buildServer.isSbt) {
       buildServer.startDebugSession(params, cancelPromise)
     } else {
@@ -665,7 +665,7 @@ class DebugProvider(
    */
   def ensureNoWorkspaceErrors(
       buildTargets: Seq[BuildTargetIdentifier]
-  )(implicit ec: ExecutionContext): Future[Unit] = {
+  )(using ExecutionContext): Future[Unit] = {
     val hasErrors = buildTargets.exists { target =>
       buildClient.buildHasErrors(target)
     }
@@ -680,7 +680,7 @@ class DebugProvider(
   def asSession(
       debugParams: DebugSessionParams,
       noDebug: Boolean,
-  )(implicit ec: ExecutionContext): Future[DebugSession] = {
+  )(using ExecutionContext): Future[DebugSession] = {
     if (noDebug) scribe.info("Starting debug session without debugging")
     for {
       server <- start(debugParams, noDebug)
@@ -702,7 +702,7 @@ class DebugProvider(
   def buildMainClassParams(
       foundClasses: List[(ScalaMainClass, b.BuildTarget)],
       params: DebugUnresolvedMainClassParams,
-  )(implicit ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     val result = foundClasses match {
       case (_, target) :: _ if buildClient.buildHasErrors(target.getId()) =>
         Future.failed(WorkspaceErrorsException)
@@ -737,7 +737,7 @@ class DebugProvider(
 
   def findTestClassAndItsBuildTarget(
       params: DebugUnresolvedTestClassParams
-  )(implicit ec: ExecutionContext): Future[Try[List[(String, b.BuildTarget)]]] =
+  )(using ExecutionContext): Future[Try[List[(String, b.BuildTarget)]]] =
     buildTargetClassesFinder
       .findTestClassAndItsBuildTarget(
         params.testClass,
@@ -747,7 +747,7 @@ class DebugProvider(
   def buildTestClassParams(
       targets: List[(String, b.BuildTarget)],
       params: DebugUnresolvedTestClassParams,
-  )(implicit ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     val result = targets match {
       case (_, target) :: _ if buildClient.buildHasErrors(target.getId()) =>
         Future.failed(WorkspaceErrorsException)
@@ -808,7 +808,7 @@ class DebugProvider(
   def startTestSuite(
       buildTarget: b.BuildTarget,
       request: ScalaTestSuitesDebugRequest,
-  )(implicit ec: ExecutionContext): Future[DebugSessionParams] = {
+  )(using ExecutionContext): Future[DebugSessionParams] = {
     def makeDebugSession() = {
       val jvmOpts = JvmOpts.fromWorkspaceOrEnvForTest(workspace).getOrElse(Nil)
       val escapesTestNames =
@@ -948,7 +948,7 @@ class DebugProvider(
   }
 
   def retryAfterRebuild[A](previousResult: Try[A], f: () => Future[Try[A]])(
-      implicit ec: ExecutionContext
+      using ExecutionContext
   ): Future[Try[A]] =
     previousResult match {
       case Failure(ClassNotFoundInBuildTargetException(_, buildTarget)) =>
@@ -1038,7 +1038,7 @@ object DebugProvider {
   def envFromFile(
       workspace: AbsolutePath,
       envFile: Option[String],
-  )(implicit ec: ExecutionContext): Future[List[String]] =
+  )(using ExecutionContext): Future[List[String]] =
     envFile
       .map { file =>
         val path = AbsolutePath(file)(using workspace)
@@ -1056,7 +1056,7 @@ object DebugProvider {
       jvmOptions: Option[ju.List[String]],
       env: List[String],
       envFile: Option[String],
-  )(implicit ec: ExecutionContext): Future[DebugSessionParams] = {
+  )(using ExecutionContext): Future[DebugSessionParams] = {
     main.setArguments(args.getOrElse(ju.Collections.emptyList()))
     main.setJvmOptions(
       jvmOptions.getOrElse(ju.Collections.emptyList())
@@ -1098,8 +1098,8 @@ object DebugProvider {
       case c => s"$c"
     }
 
-  sealed abstract class ClassSearch[A](debugProvider: DebugProvider)(implicit
-      ec: ExecutionContext
+  sealed abstract class ClassSearch[A](debugProvider: DebugProvider)(using
+      ExecutionContext
   ) {
     private val searchPromise = Promise[Try[A]]()
     protected def search(): Future[Try[A]]
@@ -1124,7 +1124,7 @@ object DebugProvider {
   final class MainClassSearch(
       debugProvider: DebugProvider,
       params: DebugUnresolvedMainClassParams,
-  )(implicit ec: ExecutionContext)
+  )(using ExecutionContext)
       extends ClassSearch[List[(ScalaMainClass, b.BuildTarget)]](
         debugProvider
       ) {
@@ -1141,7 +1141,7 @@ object DebugProvider {
   final class TestClassSearch(
       debugProvider: DebugProvider,
       params: DebugUnresolvedTestClassParams,
-  )(implicit ec: ExecutionContext)
+  )(using ExecutionContext)
       extends ClassSearch[List[(String, b.BuildTarget)]](debugProvider) {
     override protected def search()
         : Future[Try[List[(String, b.BuildTarget)]]] =
@@ -1154,7 +1154,7 @@ object DebugProvider {
 
   def getResultFromSearches[A](
       searches: List[ClassSearch[A]]
-  )(implicit ec: ExecutionContext): Future[DebugSession] =
+  )(using ExecutionContext): Future[DebugSession] =
     Future
       .sequence(searches.map(_.searchResult))
       .getFirstOrError
@@ -1162,10 +1162,8 @@ object DebugProvider {
         Future.sequence(searches.map(_.retrySearchResult)).getFirstOrError
       }
 
-  private implicit class FindFirstDebugSession[A](
-      from: Future[List[(Try[A], ClassSearch[A])]]
-  ) {
-    def getFirstOrError(implicit ec: ExecutionContext): Future[DebugSession] =
+  extension [A](from: Future[List[(Try[A], ClassSearch[A])]]) {
+    private def getFirstOrError(using ExecutionContext): Future[DebugSession] =
       from.flatMap { all =>
         def mostRelevantError() = all
           .collect { case (Failure(error), _) =>

@@ -36,8 +36,8 @@ class InlineValueCodeAction(
 
   override def isJava: Boolean = true
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     // `contribute` runs on every cursor movement, so it must stay cheap: it
     // only decides *whether* to offer the action (syntactically). The actual
@@ -161,7 +161,7 @@ class InlineValueCodeAction(
   override def handleCommand(
       params: l.TextDocumentPositionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Unit] =
+  )(using ExecutionContext): Future[Unit] =
     compilers
       .inlineEdits(params, token)
       .map { edits =>

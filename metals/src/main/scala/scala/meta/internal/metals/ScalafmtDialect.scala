@@ -10,7 +10,7 @@ enum ScalafmtDialect(val value: String) {
 }
 
 object ScalafmtDialect {
-  implicit val ord: Ordering[ScalafmtDialect] = new Ordering[ScalafmtDialect] {
+  given ord: Ordering[ScalafmtDialect] = new Ordering[ScalafmtDialect] {
 
     override def compare(x: ScalafmtDialect, y: ScalafmtDialect): Int =
       prio(x) - prio(y)

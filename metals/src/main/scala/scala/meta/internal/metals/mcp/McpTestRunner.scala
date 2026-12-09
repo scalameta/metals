@@ -27,7 +27,7 @@ class McpTestRunner(
     workspace: AbsolutePath,
     userConfig: () => UserConfiguration,
     mcpSearch: McpSymbolSearch,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
   def runTests(
       testClass: String,
       optPath: Option[AbsolutePath],

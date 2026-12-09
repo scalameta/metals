@@ -205,7 +205,7 @@ class JavaInlineValueCodeActionSuite
       input: String,
       expectedAction: String,
       expectedCode: String,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     testLSP(name) {
       cleanWorkspace()
       val path = "a/src/main/java/a/Example.java"
@@ -239,7 +239,7 @@ class JavaInlineValueCodeActionSuite
   def checkNotInlined(
       name: TestOptions,
       input: String,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     check(
       name,
       input,
@@ -254,7 +254,7 @@ class JavaInlineValueCodeActionSuite
   def checkNoAction(
       name: TestOptions,
       input: String,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     testLSP(name) {
       cleanWorkspace()
       val path = "a/src/main/java/a/Example.java"

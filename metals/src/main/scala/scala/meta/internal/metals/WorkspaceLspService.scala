@@ -125,8 +125,8 @@ class WorkspaceLspService(
     featureFlags: FeatureFlagProvider,
 ) extends ScalaLspService {
   import serverInputs.*
-  implicit val ex: ExecutionContextExecutorService = ec
-  implicit val rc: ReportContext = LoggerReportContext
+  given ex: ExecutionContextExecutorService = ec
+  given rc: ReportContext = LoggerReportContext
   private val cancelables = new MutableCancelable()
   val fallbackIsInitialized: ju.concurrent.atomic.AtomicBoolean =
     new ju.concurrent.atomic.AtomicBoolean(false)

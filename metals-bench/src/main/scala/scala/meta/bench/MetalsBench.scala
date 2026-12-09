@@ -8,7 +8,7 @@ import scala.meta.internal.metals.EmptyReportContext
 import scala.meta.internal.metals.IdentifierIndex
 import scala.meta.internal.metals.JdkSources
 import scala.meta.internal.metals.LoggerReportContext
-import scala.meta.internal.metals.MetalsEnrichments.XtensionScanner
+import scala.meta.internal.metals.MetalsEnrichments.foreach
 import scala.meta.internal.metals.ReportContext
 import scala.meta.internal.metals.logging.MetalsLogger
 import scala.meta.internal.mtags.JavaToplevelMtags

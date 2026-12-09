@@ -19,7 +19,7 @@ import tests.TestMtagsResolver
 import tests.TestingClient
 
 object TestScala3Compiler {
-  def compiler(name: String, input: InputProperties)(implicit
+  def compiler(name: String, input: InputProperties)(using
       ec: ExecutionContext
   ): Option[PresentationCompiler] = {
     val resolver = new TestMtagsResolver(checkCoursier = true)

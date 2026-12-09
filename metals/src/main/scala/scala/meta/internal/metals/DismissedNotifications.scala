@@ -55,7 +55,7 @@ final class DismissedNotifications(conn: () => Connection, time: Time) {
     }
   }
 
-  class Notification(val id: Int)(implicit name: sourcecode.Name) {
+  class Notification(val id: Int)(using name: sourcecode.Name) {
     override def toString: String = s"Notification(${name.value}, $id)"
     def notificationName: String = name.value
     def isDismissed: Boolean = {

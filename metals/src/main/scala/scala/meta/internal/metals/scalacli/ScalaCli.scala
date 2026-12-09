@@ -57,7 +57,7 @@ class ScalaCli(
     parseTreesAndPublishDiags: Seq[AbsolutePath] => Future[Unit],
     val path: AbsolutePath,
     val customWorkspace: Option[AbsolutePath],
-)(implicit ec: ExecutionContextExecutorService)
+)(using ExecutionContextExecutorService)
     extends Cancelable {
 
   import ScalaCli.ConnectionState
