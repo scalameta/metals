@@ -507,22 +507,23 @@ object TokenEditDistance {
       val dialect = scalaVersionSelector.getDialect(path)
       val tokenizedRevised = revisedInput.value.safeTokenize(using dialect)
       val tokenizedOriginal = originalInput.value.safeTokenize(using dialect)
-      val result = (tokenizedRevised, tokenizedOriginal) match {
-        case (Tokenized.Success(revised), Tokenized.Success(original)) =>
-          Right(
-            TokenEditDistance.fromTokens(
-              originalInput,
-              original.tokens,
-              revisedInput,
-              revised.tokens,
+      val result: Either[String, TokenEditDistance] =
+        (tokenizedRevised, tokenizedOriginal) match {
+          case (Tokenized.Success(revised), Tokenized.Success(original)) =>
+            Right(
+              TokenEditDistance.fromTokens(
+                originalInput,
+                original.tokens,
+                revisedInput,
+                revised.tokens,
+              )
             )
-          )
-        case (err: Tokenized.Error, _) =>
-          Left(err.message)
-        case (_, err: Tokenized.Error) =>
-          Left(err.message)
-        case _ => Right(NoMatch)
-      }
+          case (err: Tokenized.Error, _) =>
+            Left(err.message)
+          case (_, err: Tokenized.Error) =>
+            Left(err.message)
+          case _ => Right(NoMatch)
+        }
 
       result match {
         case Left(message) =>

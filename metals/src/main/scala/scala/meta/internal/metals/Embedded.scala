@@ -258,10 +258,12 @@ object Embedded {
         MavenRepository(
           "https://central.sonatype.com/repository/maven-snapshots/"
         ),
-      )).distinctBy {
-      case m: MavenRepository => m.root
-      case i: IvyRepository => i.pattern
-    }.toList
+      ))
+      .distinctBy[Any] {
+        case m: MavenRepository => m.root
+        case i: IvyRepository => i.pattern
+      }
+      .toList
 
   lazy val apiRepositories: List[coursierapi.Repository] =
     repositories.collect {

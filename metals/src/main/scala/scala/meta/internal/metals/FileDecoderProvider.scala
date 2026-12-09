@@ -712,9 +712,11 @@ final class FileDecoderProvider(
           .getOrElse(Nil)
         val extraClassPaths0 = classesDirs ::: classpaths
         val extraClassPaths =
-          if (jar.nonEmpty && !extraClassPaths0.contains(jar))
-            jar.get :: extraClassPaths0
-          else extraClassPaths0
+          jar match {
+            case Some(jar) if !extraClassPaths0.contains(jar) =>
+              jar :: extraClassPaths0
+            case _ => extraClassPaths0
+          }
 
         val decompiler = DecompileBytecode.cfr
         val decompiledCode = decompiler.decompilePath(path, extraClassPaths)

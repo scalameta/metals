@@ -22,7 +22,7 @@ object JvmOpts {
       workspace: AbsolutePath
   ): Option[List[String]] = {
     fromWorkspaceOrEnv(workspace, ".test-jvmopts", "TEST_JVM_OPTS").orElse(
-      fromWorkspaceOrEnv(workspace).filterNot(_.startsWith("-X"))
+      fromWorkspaceOrEnv(workspace).map(_.filterNot(_.startsWith("-X")))
     )
   }
 

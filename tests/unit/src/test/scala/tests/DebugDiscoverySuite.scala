@@ -141,7 +141,7 @@ class DebugDiscoverySuite
       )
       result <- server
         .startDebuggingUnresolved(debugParams.toJson)
-        .recover { case e: ResponseErrorException => e.getMessage }
+        .recover[Any] { case e: ResponseErrorException => e.getMessage }
     } yield assertNoDiff(
       result.toString(),
       expectedOutput,
@@ -343,7 +343,7 @@ class DebugDiscoverySuite
             "runOrTestFile",
           ).toJson
         )
-        .recover { case e: ResponseErrorException => e.getMessage }
+        .recover[Any] { case e: ResponseErrorException => e.getMessage }
     } yield assertNoDiff(
       result.toString(),
       NoRunOptionException.getMessage(),
@@ -411,7 +411,7 @@ class DebugDiscoverySuite
             buildTarget = "a",
           ).toJson
         )
-        .recover { case e: ResponseErrorException => e.getMessage }
+        .recover[Any] { case e: ResponseErrorException => e.getMessage }
     } yield assertNoDiff(
       result.toString,
       BuildTargetContainsNoMainException("a").getMessage(),
@@ -441,7 +441,7 @@ class DebugDiscoverySuite
             "run",
           ).toJson
         )
-        .recover { case e: ResponseErrorException => e.getMessage }
+        .recover[Any] { case e: ResponseErrorException => e.getMessage }
     } yield assertNoDiff(
       result.toString,
       WorkspaceErrorsException.getMessage(),
@@ -516,7 +516,7 @@ class DebugDiscoverySuite
             envFile = fakePath,
           ).toJson
         )
-        .recover { case e: ResponseErrorException => e.getMessage }
+        .recover[Any] { case e: ResponseErrorException => e.getMessage }
     } yield assertNoDiff(
       result.toString,
       InvalidEnvFileException(AbsolutePath(fakePath)).getMessage(),
@@ -618,7 +618,7 @@ class DebugDiscoverySuite
             "testTarget",
           ).toJson
         )
-        .recover { case e: ResponseErrorException => e.getMessage }
+        .recover[Any] { case e: ResponseErrorException => e.getMessage }
     } yield assertNoDiff(
       result.toString(),
       NoTestsFoundException("build target", "a").getMessage(),

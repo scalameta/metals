@@ -255,7 +255,12 @@ def lintingOptions(scalaVersion: String) = {
   crossSetting(
     scalaVersion,
     if213 = unused213 :: common,
-    if3 = unused3 :: Nil,
+    if3 = List(
+      unused3,
+      "-Winfer-union",
+      // branches that end in a statement of another type are inferred as `Unit | T`
+      "-Wconf:msg=(?s)inferred to be union type (Unit \\||.*\\| Unit( \\||\\n)):silent",
+    ),
     if211 = List("-Ywarn-unused-import"),
   )
 }

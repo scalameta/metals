@@ -169,14 +169,16 @@ final class Diagnostics(
   }
 
   def onClose(path: AbsolutePath): Unit = {
-    val diags = if (path.isWorksheet) {
-      diagnostics.remove(path).toList.flatMap(_.asScala) ++
-        syntaxError.remove(path)
-    } else syntaxError.remove(path).toList
+    val hadDiags =
+      if (path.isWorksheet) {
+        val hadWorksheetDiags =
+          diagnostics.remove(path).exists(!_.isEmpty)
+        syntaxError.remove(path).isDefined || hadWorksheetDiags
+      } else syntaxError.remove(path).isDefined
 
     val hadScalafixDiags = scalafixDiagnostics.remove(path).isDefined
     val hadPcDiags = pcDiagnostics.remove(path).isDefined
-    if (diags.nonEmpty || hadScalafixDiags || hadPcDiags) {
+    if (hadDiags || hadScalafixDiags || hadPcDiags) {
       publishDiagnostics(path)
     }
   }

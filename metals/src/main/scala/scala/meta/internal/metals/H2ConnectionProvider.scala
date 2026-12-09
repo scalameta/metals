@@ -205,7 +205,7 @@ abstract class H2ConnectionProvider(
           try {
             H2ConnectionProvider.connections.remove(conn)
             scribe.warn(
-              s"H2 database in ${optDirectory.getOrElse(name)} is broken, recreating it",
+              s"H2 database in ${optDirectory.map(_.toString).getOrElse(name)} is broken, recreating it",
               error,
             )
             try conn.close()
