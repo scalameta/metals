@@ -41,27 +41,26 @@ case class IndexedDocument(
     symbols: collection.Seq[Mbt.SymbolInformation],
     bloomFilter: StringBloomFilter,
 ) {
-  // Cached generated Java outlines from proto files.
+  // Cached generated Java outlines from proto and Scala files.
   // This is lazily populated and automatically invalidated when
-  // the proto file changes (new IndexedDocument replaces old one).
-  private val cachedProtobufJavaOutlines
-      : AtomicReference[Seq[VirtualTextDocument]] =
+  // the file changes (new IndexedDocument replaces old one).
+  private val computedJavaOutlines: AtomicReference[Seq[VirtualTextDocument]] =
     new AtomicReference(null)
 
   def getOrComputeJavaOutlines(
       compute: () => Seq[VirtualTextDocument]
   ): Seq[VirtualTextDocument] = {
-    var result = cachedProtobufJavaOutlines.get()
+    var result = computedJavaOutlines.get()
     if (result == null) {
       val computed = compute()
-      cachedProtobufJavaOutlines.compareAndSet(null, computed)
-      result = cachedProtobufJavaOutlines.get()
+      computedJavaOutlines.compareAndSet(null, computed)
+      result = computedJavaOutlines.get()
     }
     result
   }
 
-  def clearProtobufJavaOutlinesCache(): Unit = {
-    cachedProtobufJavaOutlines.set(null)
+  def clearJavaOutlinesCache(): Unit = {
+    computedJavaOutlines.set(null)
   }
 
   /**
@@ -72,7 +71,7 @@ case class IndexedDocument(
    * still describes what earlier consumers (like the turbine classpath) saw.
    */
   def cachedJavaOutlines: Seq[VirtualTextDocument] =
-    Option(cachedProtobufJavaOutlines.get()).getOrElse(Seq.empty)
+    Option(computedJavaOutlines.get()).getOrElse(Seq.empty)
 
   def toSemanticdbCompilationUnit(
       input: Input.VirtualFile

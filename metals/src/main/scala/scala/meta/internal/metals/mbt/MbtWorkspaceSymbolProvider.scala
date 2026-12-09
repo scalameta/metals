@@ -22,6 +22,7 @@ import scala.collection.mutable.HashSet
 import scala.collection.parallel.mutable.ParArray
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
+import scala.reflect.NameTransformer
 import scala.util.Random
 import scala.util.Using
 import scala.util.control.NonFatal
@@ -134,6 +135,104 @@ class MbtWorkspaceSymbolProvider(
   def protoJavaOutlines(file: AbsolutePath): Seq[VirtualTextDocument] =
     documents.get(file).toSeq.flatMap(protobufWorkspace.allJavaOutlines)
 
+  /**
+   * The Java outlines of the Scala classes in the given SemanticDB package. The
+   * index picks the files, so only Scala files in that package are parsed.
+   */
+  private def scalaJavaOutlines(pkg: String): List[VirtualTextDocument] =
+    for {
+      paths <- documentsByPackage.get(pkg).toList
+      path <- paths.asScala.toList
+      doc <- documents.get(AbsolutePath(path)).toList
+      if doc.language.isScala
+      outline <- doc.getOrComputeJavaOutlines(() => generateScalaOutlines(doc))
+      if outline.pkg == pkg
+    } yield outline
+
+  // Kept outside of `IndexedDocument`, which is replaced on every reindex.
+  private val lastGoodScalaOutlines =
+    TrieMap.empty[AbsolutePath, Seq[VirtualTextDocument]]
+
+  /**
+   * If the current text has syntax errors, falls back to the last outlines that
+   * were generated for the file and then to the version saved on disk. Otherwise
+   * all the classes in the file would be missing in Java while it's being edited.
+   */
+  private def generateScalaOutlines(
+      doc: IndexedDocument
+  ): Seq[VirtualTextDocument] = {
+    val file = doc.file
+    def generate(input: Input.VirtualFile): Option[Seq[VirtualTextDocument]] =
+      for {
+        outlines <- ScalaJavaOutlineGenerator.generate(input.path, input.text)
+      } yield {
+        val documents = outlines.map(outline =>
+          VirtualTextDocument(
+            ScalaJavaVirtualFile.makeUri(file, outline.className),
+            pc.Language.JAVA,
+            outline.text,
+            Seq(outline.semanticdbPackage),
+            Seq(outline.semanticdbSymbol),
+          )
+        )
+        lastGoodScalaOutlines.put(file, documents)
+        documents
+      }
+    def fromDisk =
+      for {
+        _ <- buffers.get(file)
+        text <- file.readTextOpt
+        outlines <- generate(Input.VirtualFile(file.toURI.toString(), text))
+      } yield outlines
+
+    toInput(file).toList.flatMap(input =>
+      generate(input)
+        .orElse(lastGoodScalaOutlines.get(file))
+        .orElse(fromDisk)
+        .getOrElse(Nil)
+    )
+  }
+
+  /**
+   * Finds the Scala definition of a symbol that javac loaded from an outline.
+   *
+   * The Java symbol differs from the Scala one, for example `a/Foo$#bar().` is
+   * `a/Foo.bar.` for a `val`, and a static forwarder `a/Foo#bar().` is defined in
+   * `a/Foo.`. Compare the names and pick the most similar symbol.
+   */
+  def scalaDefinition(
+      outlineUri: String,
+      javaSymbol: String,
+  ): Option[l.Location] = {
+    def names(symbol: Symbol): List[String] =
+      if (symbol.isNone || symbol.isPackage) Nil
+      else if (symbol.isConstructor) names(symbol.owner)
+      else
+        NameTransformer
+          .decode(symbol.displayName.stripSuffix("$"))
+          .stripSuffix("_=") :: names(symbol.owner)
+    val javaNames = names(Symbol(javaSymbol))
+    val expected = javaSymbol.replace("$#", ".")
+    for {
+      path <- ScalaJavaVirtualFile.extractScalaPath(outlineUri)
+      doc <- documents.get(path)
+      info <- doc.symbols
+        .filter(info => names(Symbol(info.getSymbol())) == javaNames)
+        .maxByOption(info =>
+          info
+            .getSymbol()
+            .zip(expected)
+            .takeWhile { case (a, b) =>
+              a == b
+            }
+            .length
+        )
+    } yield new l.Location(
+      path.toURI.toString(),
+      info.getDefinitionRange().toLspRange,
+    )
+  }
+
   private val turbineCache = new TurbineCache(
     workspace,
     userConfig,
@@ -224,6 +323,7 @@ class MbtWorkspaceSymbolProvider(
           documentsByPackage,
           documents,
         ),
+      listScalaJavaOutlinesForPackage = scalaJavaOutlines,
       sleeper = sleeper,
       onIndexingDone = onIndexingDone,
       onNewProjectClasspath = classpath =>
@@ -245,15 +345,17 @@ class MbtWorkspaceSymbolProvider(
   def close(): Unit = {}
 
   /**
-   * Clears cached Java outlines for a specific proto file.
-   * Called when a proto file is saved and we need to regenerate outlines from buffers.
+   * Clears cached Java outlines for a specific proto or Scala file.
+   * Called when the file is saved and we need to regenerate outlines from buffers.
    */
   def didSave(path: AbsolutePath): Unit = {
     if (path.isProtoFilename) {
       documents.get(path).foreach { doc =>
         invalidateCompiledProtoJavaOutlines(path, doc)
-        doc.clearProtobufJavaOutlinesCache()
+        doc.clearJavaOutlinesCache()
       }
+    } else if (path.isScalaFilename) {
+      documents.get(path).foreach(_.clearJavaOutlinesCache())
     }
   }
 
@@ -297,7 +399,7 @@ class MbtWorkspaceSymbolProvider(
   private def clearAllProtobufCaches(): Unit = {
     documentsKeys.foreach { path =>
       if (path.isProtoFilename) {
-        documents.get(path).foreach(_.clearProtobufJavaOutlinesCache())
+        documents.get(path).foreach(_.clearJavaOutlinesCache())
       }
     }
   }
@@ -495,6 +597,7 @@ class MbtWorkspaceSymbolProvider(
   }
 
   def onDidDelete(file: AbsolutePath): Future[Unit] = {
+    lastGoodScalaOutlines.remove(file)
     documents.remove(file) match {
       case None => Future.unit
       case Some(doc) =>
@@ -618,7 +721,7 @@ class MbtWorkspaceSymbolProvider(
                   }
                 }
               } yield compilationUnit
-              ArrayBuffer.from(result).asJava
+              (ArrayBuffer.from(result) ++ scalaJavaOutlines(pkg)).asJava
           }
         },
       )
@@ -676,7 +779,7 @@ class MbtWorkspaceSymbolProvider(
    * Finds the proto RPC definition for a gRPC stub method symbol.
    *
    * Maps from Java gRPC method symbol to proto RPC definition.
-   * e.g., "com/example/api/jproto/GreeterGrpc$GreeterImplBase#sayHello()."
+   * e.g., `"com/example/api/jproto/GreeterGrpc$GreeterImplBase#sayHello()."`
    *   -> rpc SayHello in greeter.proto
    *
    * This is used for goto-super functionality when a Java class overrides
@@ -1197,6 +1300,7 @@ class MbtWorkspaceSymbolProvider(
       documents.foreach { (path, doc) =>
         if (!path.exists) {
           this.documents.remove(path)
+          lastGoodScalaOutlines.remove(path)
         } else {
           // Append one document at a time to the output stream to avoid holding
           // a full copy of the binary payload in memory.  This is the main

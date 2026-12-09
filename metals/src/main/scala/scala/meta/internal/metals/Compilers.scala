@@ -35,6 +35,7 @@ import scala.meta.internal.metals.decompile.DecompileBytecode
 import scala.meta.internal.metals.mbt.MbtBuild
 import scala.meta.internal.metals.mbt.MbtWorkspaceSymbolProvider
 import scala.meta.internal.metals.mbt.ProtoGeneratedJavaFiles
+import scala.meta.internal.metals.mbt.ScalaJavaVirtualFile
 import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.parsing.Trees
 import scala.meta.internal.pc.CompletionItemData
@@ -1683,7 +1684,7 @@ class Compilers(
         c <- defResult.asScala
         originalUri = paramsWithOutline.uri
         locations = c.locations()
-        resolvedLocations <-
+        pcLocations <-
           if (c.isResolved()) {
             val adjustable = locations.asScala.filter(loc =>
               originalUri.toString == loc.getUri()
@@ -1693,6 +1694,14 @@ class Compilers(
           } else
             locateInsideDecompiledJar(c.symbol(), c.locations().asScala.toSeq)
       } yield {
+        val resolvedLocations = pcLocations.flatMap { loc =>
+          // if we are using java we get Scala outline locations
+          if (ScalaJavaVirtualFile.isScalaJavaUri(loc.getUri()))
+            mbtWorkspaceSymbolProvider
+              .scalaDefinition(loc.getUri(), c.symbol())
+              .toList
+          else List(loc)
+        }.distinct
         val definitionPaths =
           resolvedLocations.map(_.getUri().toAbsolutePath).toSet
         val definitionPath =

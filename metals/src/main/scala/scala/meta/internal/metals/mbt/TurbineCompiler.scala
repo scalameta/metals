@@ -133,6 +133,7 @@ class TurbineCompiler[T](
     progressBars: ProgressBars,
     turbineRecompileDelay: () => TurbineRecompileDelayConfig,
     listProtoJavaOutlinesForPackage: String => Iterator[JavaFileObject],
+    listScalaJavaOutlinesForPackage: String => List[VirtualTextDocument],
     sleeper: Sleeper,
     onIndexingDone: () => Unit,
     onNewProjectClasspath: ClassPath => Unit,
@@ -353,7 +354,7 @@ class TurbineCompiler[T](
     )
   }
 
-  // Combines normal Scala/Java files with on-the-fly generated Protobuf outlines.
+  // Combines normal Java files with on-the-fly generated Protobuf and Scala outlines.
   private def listCombinedSourcepath(
       packageName: String,
       projectClasspath: ClassPath,
@@ -366,12 +367,20 @@ class TurbineCompiler[T](
         projectClasspath.env().get(symbol) != null
       case _ => false
     }
-    if (protoFiles.isEmpty) {
+    // Classfiles have precise types, so prefer them over the Scala outlines.
+    val scalaFiles =
+      listScalaJavaOutlinesForPackage(protoPackage).filterNot { file =>
+        val symbol = new ClassSymbol(file.binaryName().replace('.', '/'))
+        projectClasspath.env().get(symbol) != null ||
+        result.classpath.env().get(symbol) != null
+      }
+    if (protoFiles.isEmpty && scalaFiles.isEmpty) {
       turbineFiles
     } else {
       val combined = new ju.ArrayList[JavaFileObject]()
       turbineFiles.forEach(combined.add(_))
       protoFiles.foreach(combined.add(_))
+      scalaFiles.foreach(combined.add(_))
       combined
     }
   }

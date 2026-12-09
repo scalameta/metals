@@ -395,6 +395,277 @@ class JavaPCDiagnosticsSuite extends BaseJavaPCSuite("java-pc-diagnostics") {
     } yield ()
   }
 
+  test("java-uses-scala-signatures") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Shape.scala
+            |package example
+            |
+            |trait Shape[T] {
+            |  def area(scale: Double): Double
+            |}
+            |/a/src/main/scala/example/Circle.scala
+            |package example
+            |
+            |import java.util.{List => JList}
+            |
+            |class Circle(val name: String) extends Shape[String] {
+            |  def this(id: Int) = this(id.toString)
+            |  def area(scale: Double): Double = scale
+            |  def tags: JList[String] = ???
+            |  def map(f: java.util.function.Function[String, String]): String = f(name)
+            |  def inferred = tags.get(0)
+            |}
+            |object Circle {
+            |  def unit: Circle = new Circle(1)
+            |}
+            |case class Point(x: Int, var y: Int)
+            |/$main
+            |package example;
+            |
+            |public class Main implements Shape<String> {
+            |  @Override public double area(double scale) { return scale; }
+            |  public int run() {
+            |    Shape<String> shape = new Circle(1);
+            |    var name = Circle.unit().name();
+            |    for (String tag : new Circle("a").tags()) name += tag.length();
+            |    String mapped = Circle.unit().map(x -> x.trim());
+            |    String inferred = Circle.unit().inferred();
+            |    Point point = Point.apply(1, 2);
+            |    point.y_$$eq(3);
+            |    int error = Circle.unit().name();
+            |    return name.length() + point.x();
+            |  }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:13:35: error: incompatible types: java.lang.String cannot be converted to int
+           |    int error = Circle.unit().name();
+           |                                  ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // It's not known if the first parent is a class or an interface.
+  test("java-uses-scala-parents") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Parents.scala
+            |package example
+            |
+            |trait Named { def name: String }
+            |class Base { def base: Int = 1 }
+            |/a/src/main/scala/example/Children.scala
+            |package example
+            |
+            |import java.util.concurrent.Callable
+            |
+            |class FromTrait extends Named { def name: String = "" }
+            |class FromClass extends Base with Named { def name: String = "" }
+            |class FromLibrary extends Callable[String] { def call(): String = "" }
+            |class GrandChild extends FromTrait
+            |class Failure extends Exception("")
+            |object Module extends Named { def name: String = "" }
+            |/$main
+            |package example;
+            |
+            |import java.util.List;
+            |import java.util.concurrent.Callable;
+            |
+            |public class Main {
+            |  static class Sub extends FromTrait {
+            |    @Override public String name() { return super.toString(); }
+            |    @Override public int hashCode() { return 1; }
+            |  }
+            |  static <T> T call(Callable<T> callable) { return null; }
+            |  String run(FromTrait a, FromClass b, GrandChild c) throws InterruptedException {
+            |    List<Named> all = List.of(a, b, c, new Sub(), Module$$.MODULE$$);
+            |    Base base = b;
+            |    int inherited = b.base() + a.hashCode() + b.hashCode();
+            |    boolean same = a.equals(b) && a.getClass() == c.getClass();
+            |    Class<? extends FromTrait> cls = a.getClass();
+            |    synchronized (a) { a.wait(); }
+            |    try { throw new Failure(); } catch (Failure e) { e.getMessage(); }
+            |    int error = call(new FromLibrary());
+            |    int name = c.name();
+            |    return a.toString() + b.toString() + Module$$.MODULE$$.toString();
+            |  }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:20:21: error: incompatible types: inference variable T has incompatible bounds
+           |    equality constraints: java.lang.String
+           |    lower bounds: java.lang.Integer,java.lang.Object
+           |    int error = call(new FromLibrary());
+           |                    ^^^^^^^^^^^^^^^^^^^
+           |a/src/main/java/example/Main.java:21:22: error: incompatible types: java.lang.String cannot be converted to int
+           |    int name = c.name();
+           |                     ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // The outline from before the syntax error is used until the file parses again.
+  test("java-uses-scala-with-syntax-error") {
+    cleanWorkspace()
+    val foo = "a/src/main/scala/example/Foo.scala"
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$foo
+            |package example
+            |
+            |class Foo {
+            |  def bar: String = ""
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  int error = new Foo().bar();
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.pathDiagnostics(main),
+        """|a/src/main/java/example/Main.java:4:28: error: incompatible types: java.lang.String cannot be converted to int
+           |  int error = new Foo().bar();
+           |                           ^^
+           |""".stripMargin,
+      )
+      _ <- server.didOpen(foo)
+      _ <- server.didChange(foo)(_.replace("\"\"", "\"\"\n  def broken("))
+      _ <- server.didSave(foo)
+      _ <- server.didChange(main)(_ + "\n")
+      _ = assertNoDiff(
+        client.pathDiagnostics(main),
+        """|a/src/main/java/example/Main.java:4:28: error: incompatible types: java.lang.String cannot be converted to int
+           |  int error = new Foo().bar();
+           |                           ^^
+           |""".stripMargin,
+      )
+      _ <- server.didChange(foo)(
+        _.replace("\n  def broken(", "").replace("String = \"\"", "Int = 1")
+      )
+      _ <- server.didSave(foo)
+      _ <- server.didChange(main)(_ + "\n")
+      _ = assertNoDiff(client.pathDiagnostics(main), "")
+    } yield ()
+  }
+
+  // There is no earlier outline, so the saved file is used.
+  test("java-uses-scala-with-unsaved-syntax-error") {
+    cleanWorkspace()
+    val foo = "a/src/main/scala/example/Foo.scala"
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$foo
+            |package example
+            |
+            |class Foo {
+            |  def bar: String = ""
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  int error = new Foo().bar();
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(foo)
+      _ <- server.didChange(foo)(_.replace("\"\"", "\"\"\n  def broken("))
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.pathDiagnostics(main),
+        """|a/src/main/java/example/Main.java:4:28: error: incompatible types: java.lang.String cannot be converted to int
+           |  int error = new Foo().bar();
+           |                           ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // The inferred type is only known from the classfile, not from the outline.
+  test("scala-classfile-over-outline".tag(JavacSourcepath)) {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Foo.scala
+            |package example
+            |
+            |class Foo {
+            |  def inferred = List("a").mkString
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  Object ok = new Foo().inferred();
+            |}
+            |""".stripMargin
+      )
+      _ <- server.server.compilations.compileFile(server.toPath(main))
+      _ <- server.didOpen(main)
+      _ <- server.didChange(main)(
+        _.replace("Object ok", "int error")
+      )
+      _ <- server.didSave(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:4:33: error: incompatible types: java.lang.String cannot be converted to int
+           |  int error = new Foo().inferred();
+           |                                ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
   test("missing-override-class") {
     cleanWorkspace()
     for {

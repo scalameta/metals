@@ -102,4 +102,69 @@ class JavaPCDefinitionSuite extends BaseJavaPCSuite("java-pc-definition") {
     } yield ()
   }
 
+  test("scala-outline") {
+    cleanWorkspace()
+    val main = "a/src/main/java/a/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/a/Foo.scala
+            |package a
+            |
+            |class Foo {
+            |  def bar(x: Int): Int = x
+            |}
+            |object Foo {
+            |  val Prefix: String = ""
+            |  def make(): Foo = new Foo
+            |}
+            |/$main
+            |package a;
+            |
+            |public class Main {
+            |  int a = new Foo().bar(1);
+            |  String b = Foo$$.MODULE$$.Prefix();
+            |  Foo c = Foo.make();
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.assertDefinition(
+        main,
+        "new Foo().b@@ar(1)",
+        """|a/src/main/scala/a/Foo.scala:4:7: definition
+           |  def bar(x: Int): Int = x
+           |      ^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        ".Pre@@fix()",
+        """|a/src/main/scala/a/Foo.scala:7:7: definition
+           |  val Prefix: String = ""
+           |      ^^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "Foo.ma@@ke()",
+        """|a/src/main/scala/a/Foo.scala:8:7: definition
+           |  def make(): Foo = new Foo
+           |      ^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "F@@oo c =",
+        """|a/src/main/scala/a/Foo.scala:3:7: definition
+           |class Foo {
+           |      ^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
 }
