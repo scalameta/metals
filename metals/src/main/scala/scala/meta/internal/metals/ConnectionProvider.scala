@@ -990,7 +990,7 @@ class ConnectionProvider(
                         .foreach {
                           case Messages.ImportProjectFailedSuggestBspSwitch.switchBsp =>
                             switchBspServer()
-                          case _ => Interruptable.successful(BuildChange.Failed)
+                          case _ =>
                         }
                       Interruptable.successful(BuildChange.Failed)
                     case _ =>
