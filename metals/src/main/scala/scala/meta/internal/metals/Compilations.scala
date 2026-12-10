@@ -39,32 +39,39 @@ final class Compilations(
 )(implicit ec: ExecutionContext) {
   private val compileTimeout: Timeout =
     Timeout("compile", Duration(10, TimeUnit.MINUTES))
-  private val cascadeTimeout: Timeout =
-    Timeout("cascade compile", Duration(15, TimeUnit.MINUTES))
-  // we are maintaining a separate queue for cascade compilation since those must happen ASAP
-  private val compileBatch =
+  /*
+   * A single queue for all compile requests, so that two compilations of the
+   * same targets never overlap. Overlapping requests would be deduplicated by
+   * Bloop and their diagnostics replayed to both, leading to duplicated
+   * diagnostics in the client.
+   */
+  private val compileQueue =
     new BatchedFunction[
-      b.BuildTargetIdentifier,
+      Compilations.Request,
       Map[BuildTargetIdentifier, b.CompileResult],
     ](
-      buildTargets =>
-        compile(timeout = Some(compileTimeout))(
-          downstreamTargets.transitiveTargetsOf(buildTargets)
-        ),
-      "compileBatch",
+      requests => {
+        val (regular, other) =
+          requests.partition(_.kind == Compilations.Regular)
+        val targets = (downstreamTargets.transitiveTargetsOf(
+          regular.map(_.target)
+        ) ++ other.map(_.target)).distinct
+        // full recompilation after clean can take arbitrarily long
+        val timeout =
+          if (requests.exists(_.kind == Compilations.Clean)) None
+          else Some(compileTimeout)
+        compile(timeout)(targets)
+      },
+      "compileQueue",
       shouldLogQueue = true,
       Some(Map.empty),
     )
-  private val cascadeBatch =
-    new BatchedFunction[
-      b.BuildTargetIdentifier,
-      Map[BuildTargetIdentifier, b.CompileResult],
-    ](
-      compile(timeout = Some(cascadeTimeout)),
-      "cascadeBatch",
-      shouldLogQueue = true,
-      Some(Map.empty),
-    )
+
+  private def compileBatch(
+      targets: Seq[b.BuildTargetIdentifier],
+      kind: Compilations.Kind = Compilations.Regular,
+  ): Future[Map[BuildTargetIdentifier, b.CompileResult]] =
+    compileQueue(targets.map(Compilations.Request(_, kind)))
 
   private val isCompiling = TrieMap.empty[b.BuildTargetIdentifier, Boolean]
   private var lastCompile: collection.Set[b.BuildTargetIdentifier] = Set.empty
@@ -101,7 +108,7 @@ final class Compilations(
       target: b.BuildTargetIdentifier
   ): Future[b.CompileResult] = {
     fileChanges.willCompile(List(target))
-    compileBatch(target).map { results =>
+    compileBatch(List(target)).map { results =>
       results.getOrElse(target, new b.CompileResult(b.StatusCode.CANCELLED))
     }
   }
@@ -128,7 +135,7 @@ final class Compilations(
       result <- targetOpt match {
         case None => Future.successful(empty)
         case Some(target) =>
-          compileBatch(target)
+          compileBatch(List(target))
             .map(res => res.getOrElse(target, empty))
       }
       _ <- compileWorksheets(Seq(path))
@@ -147,7 +154,7 @@ final class Compilations(
     val inverseDependencyLeaves =
       targets.flatMap(buildTargets.inverseDependencyLeaves).distinct
     fileChanges.willCompile(inverseDependencyLeaves.toList)
-    cascadeBatch(inverseDependencyLeaves).map(_ => ())
+    compileBatch(inverseDependencyLeaves, Compilations.Cascade).map(_ => ())
   }
 
   def cascadeCompileFiles(paths: Seq[AbsolutePath]): Future[Unit] =
@@ -160,8 +167,7 @@ final class Compilations(
   def cancel(): Unit = {
     isCompiling.clear()
     lastCompile = Set.empty
-    cascadeBatch.cancelAll()
-    compileBatch.cancelAll()
+    compileQueue.cancelAll()
   }
 
   def clean(recompile: Boolean): Future[Unit] = {
@@ -187,7 +193,8 @@ final class Compilations(
         cleanResult <- cleaned
         if cleanResult.getCleaned() == true
         _ <-
-          if (recompile) compile(timeout = None)(targetIds).future
+          if (recompile)
+            compileBatch(targetIds, Compilations.Clean).ignoreValue
           else Future.successful(())
       } yield ()
     }
@@ -302,4 +309,19 @@ final class Compilations(
         lastCompile = isCompiling.keySet
         isCompiling.clear()
     }
+}
+
+object Compilations {
+  private sealed trait Kind
+  // compiles the target together with previously compiled downstream targets
+  private case object Regular extends Kind
+  // target is already expanded to inverse dependency leaves
+  private case object Cascade extends Kind
+  // recompilation of all targets after clean, runs without timeout
+  private case object Clean extends Kind
+
+  private case class Request(
+      target: b.BuildTargetIdentifier,
+      kind: Kind,
+  )
 }
