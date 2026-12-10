@@ -215,7 +215,8 @@ class McpServerLspSuite extends BaseLspSuite("mcp-server") with McpTestUtils {
         firstEvent.isDefined,
         "Expected a progress ping before the tool result",
       )
-      _ <- server.headServer.connectionProvider.index(() => ())
+      _ <- server.headServer.connectionProvider
+        .index(() => (), TaskProgress.empty)
       _ = firstConnect.success(())
       result <- searchResult
       _ = assertNoDiff(result, "No symbols found.")
