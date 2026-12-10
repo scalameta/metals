@@ -277,7 +277,7 @@ lazy val mtagsShared = project
     Compile / packageSrc / publishArtifact := true,
     libraryDependencies ++= List(
       "org.lz4" % "lz4-java" % "1.8.1",
-      "com.google.protobuf" % "protobuf-java" % "4.36.2",
+      "com.google.protobuf" % "protobuf-java" % "4.37.0",
       V.guava,
       "io.get-coursier" % "interface" % V.coursierInterfaces,
     ),
