@@ -146,6 +146,39 @@ class FindAllClassesSuite extends BaseClassFinderSuite {
     searchGranularity = ClassFinderGranularity.ClassFiles,
   )
 
+  check(
+    "opaque-type-companion",
+    """|package a
+       |opaque type Foo = Int
+       |object Foo {
+       |  class Inner
+       |}
+       |object Bar
+       |""".stripMargin,
+    Vector(
+      "Object Foo a.Main$package$Foo$.class",
+      "Class Inner a.Main$package$Foo$Inner.class",
+      "Object Bar a.Bar$.class",
+    ),
+    scalaVersion = V.scala3,
+    searchGranularity = ClassFinderGranularity.ClassFiles,
+  )
+
+  check(
+    "opaque-type-companion-tasty",
+    """|package a
+       |opaque type Foo = Int
+       |object Foo
+       |object Bar
+       |""".stripMargin,
+    Vector(
+      "Object Foo a.Main$package.tasty",
+      "Object Bar a.Bar.tasty",
+    ),
+    scalaVersion = V.scala3,
+    searchGranularity = ClassFinderGranularity.Tasty,
+  )
+
   def check(
       name: TestOptions,
       sourceText: String,

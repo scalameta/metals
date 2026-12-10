@@ -180,6 +180,16 @@ class ClassFinder(trees: Trees) {
           val name = obj.name.toString()
           (symbol + prefix + name + ".package" + "$", true)
 
+        // companion of a toplevel opaque type is compiled into the
+        // `<filename>$package` object, e.g. `<filename>$package$Name$`
+        case obj: Defn.Object if !isInsideClass && isOpaqueCompanion(obj) =>
+          val name = obj.name.toString()
+          val packageObject = fileName.stripSuffix(".scala") + "$package"
+          if (searchGranularity.isTasty)
+            (symbol + delimeter + packageObject, true)
+          else
+            (symbol + delimeter + packageObject + "$" + name + "$", true)
+
         case obj: Defn.Object =>
           val name = obj.name.toString()
           (symbol + delimeter + name + "$", true)
@@ -229,6 +239,13 @@ class ClassFinder(trees: Trees) {
     if (name.isEmpty) None
     else Some(MangledClassName(name))
   }
+
+  private def isOpaqueCompanion(obj: Defn.Object): Boolean =
+    obj.parent.exists(_.children.exists {
+      case tpe: Defn.Type =>
+        tpe.name.value == obj.name.value && tpe.mods.exists(_.is[Mod.Opaque])
+      case _ => false
+    })
 
   private def addCompanionObject(cls: Defn.Class): Boolean =
     isImplicitAnyValDefinition(cls) || isCaseClassDefinition(cls)
