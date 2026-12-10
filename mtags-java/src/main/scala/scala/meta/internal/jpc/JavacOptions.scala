@@ -16,29 +16,37 @@ object JavacOptions {
    */
   def dropUnsupported(options: List[String], logger: Logger): List[String] = {
     @tailrec
-    def loop(remaining: List[String], acc: List[String]): List[String] =
+    def loop(
+        remaining: List[String],
+        kept: List[String],
+        dropped: List[String]
+    ): (List[String], List[String]) =
       remaining match {
-        case Nil => acc.reverse
+        case Nil => (kept.reverse, dropped.reverse)
         case option :: rest =>
           val arity = argumentCount(option)
           if (arity < 0) {
-            logger.warn(
-              s"Dropping unsupported javac option '$option' for the Java presentation compiler"
-            )
-            loop(rest, acc)
+            loop(rest, kept, option :: dropped)
           } else if (arity == 0 || hasInlineArgument(option)) {
-            loop(rest, option :: acc)
+            loop(rest, option :: kept, dropped)
           } else
             rest match {
-              case arg :: tail => loop(tail, arg :: option :: acc)
+              case arg :: tail => loop(tail, arg :: option :: kept, dropped)
               case Nil =>
                 logger.warn(
                   s"Dropping javac option '$option' with missing argument for the Java presentation compiler"
                 )
-                acc.reverse
+                (kept.reverse, dropped.reverse)
             }
       }
-    loop(options, Nil)
+    val (kept, dropped) = loop(options, Nil, Nil)
+    if (dropped.nonEmpty) {
+      val droppedList = dropped.mkString("'", "', '", "'")
+      logger.warn(
+        s"Dropping unsupported javac options for the Java presentation compiler: $droppedList"
+      )
+    }
+    kept
   }
 
   /**
