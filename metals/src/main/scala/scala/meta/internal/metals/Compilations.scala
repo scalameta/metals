@@ -51,11 +51,16 @@ final class Compilations(
       Map[BuildTargetIdentifier, b.CompileResult],
     ](
       requests => {
-        val (cascade, regular) = requests.partition(_.isCascade)
+        val (regular, other) =
+          requests.partition(_.kind == Compilations.Regular)
         val targets = (downstreamTargets.transitiveTargetsOf(
           regular.map(_.target)
-        ) ++ cascade.map(_.target)).distinct
-        compile(timeout = Some(compileTimeout))(targets)
+        ) ++ other.map(_.target)).distinct
+        // full recompilation after clean can take arbitrarily long
+        val timeout =
+          if (requests.exists(_.kind == Compilations.Clean)) None
+          else Some(compileTimeout)
+        compile(timeout)(targets)
       },
       "compileQueue",
       shouldLogQueue = true,
@@ -64,9 +69,9 @@ final class Compilations(
 
   private def compileBatch(
       targets: Seq[b.BuildTargetIdentifier],
-      isCascade: Boolean = false,
+      kind: Compilations.Kind = Compilations.Regular,
   ): Future[Map[BuildTargetIdentifier, b.CompileResult]] =
-    compileQueue(targets.map(Compilations.Request(_, isCascade)))
+    compileQueue(targets.map(Compilations.Request(_, kind)))
 
   private val isCompiling = TrieMap.empty[b.BuildTargetIdentifier, Boolean]
   private var lastCompile: collection.Set[b.BuildTargetIdentifier] = Set.empty
@@ -149,7 +154,7 @@ final class Compilations(
     val inverseDependencyLeaves =
       targets.flatMap(buildTargets.inverseDependencyLeaves).distinct
     fileChanges.willCompile(inverseDependencyLeaves.toList)
-    compileBatch(inverseDependencyLeaves, isCascade = true).map(_ => ())
+    compileBatch(inverseDependencyLeaves, Compilations.Cascade).map(_ => ())
   }
 
   def cascadeCompileFiles(paths: Seq[AbsolutePath]): Future[Unit] =
@@ -188,7 +193,8 @@ final class Compilations(
         cleanResult <- cleaned
         if cleanResult.getCleaned() == true
         _ <-
-          if (recompile) compile(timeout = None)(targetIds).future
+          if (recompile)
+            compileBatch(targetIds, Compilations.Clean).ignoreValue
           else Future.successful(())
       } yield ()
     }
@@ -306,8 +312,16 @@ final class Compilations(
 }
 
 object Compilations {
+  private sealed trait Kind
+  // compiles the target together with previously compiled downstream targets
+  private case object Regular extends Kind
+  // target is already expanded to inverse dependency leaves
+  private case object Cascade extends Kind
+  // recompilation of all targets after clean, runs without timeout
+  private case object Clean extends Kind
+
   private case class Request(
       target: b.BuildTargetIdentifier,
-      isCascade: Boolean,
+      kind: Kind,
   )
 }
