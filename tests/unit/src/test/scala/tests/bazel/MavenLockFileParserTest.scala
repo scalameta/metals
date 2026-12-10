@@ -409,6 +409,47 @@ class MavenLockFileParserTest extends BaseSuite {
         warnings.head.contains("3 Maven artifact JAR(s) not found locally"),
         s"Unexpected warning: ${warnings.head}",
       )
+
+      // Case 3: explicit `"jar": null` is skipped (not reported as missing),
+      // while an entry without `shasums` is still looked up and resolved.
+      val nullJarJson = gson.fromJson(
+        """|{
+           |  "artifacts": {
+           |    "org.example.nonexistent9025:pom-only": {
+           |      "shasums": { "jar": null },
+           |      "version": "1.0"
+           |    },
+           |    "org.example.wrapped9025:no-sources": {
+           |      "version": "9999.0-empty"
+           |    },
+           |    "org.example.nonexistent9025:missing-d": {
+           |      "shasums": { "jar": "abc" },
+           |      "version": "0.0.1"
+           |    }
+           |  }
+           |}
+           |""".stripMargin,
+        classOf[JsonObject],
+      )
+      val nullJarOut = MavenLockFileParser
+        .create(nullJarJson)
+        .get
+        .parse(Seq("maven"), Seq(scanned))
+      assertEquals(
+        nullJarOut.map(_.id),
+        Seq("org.example.wrapped9025:no-sources:9999.0-empty"),
+      )
+      assertEquals(warnings.size, 2)
+      assert(
+        warnings.last.contains(
+          "1 Maven artifact JAR(s) not found locally: org.example.nonexistent9025:missing-d:0.0.1"
+        ),
+        s"Unexpected warning: ${warnings.last}",
+      )
+      assert(
+        !warnings.last.contains("pom-only"),
+        s"Unexpected warning: ${warnings.last}",
+      )
     } finally {
       previousLogger.replace()
       workspaceRoot.deleteRecursively()

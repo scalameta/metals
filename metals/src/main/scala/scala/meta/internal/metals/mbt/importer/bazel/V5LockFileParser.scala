@@ -58,9 +58,19 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
       .filter(_.isJsonPrimitive)
       .map(_.getAsString)
 
+    // `"shasums": {"jar": null}` marks an artifact without a JAR (e.g. a POM-only
+    // dependency), so there is nothing to look up. Entries without `shasums` are still looked up.
+    val hasNoJar = Option(info.get("shasums"))
+      .filter(_.isJsonObject)
+      .map(_.getAsJsonObject)
+      .exists(shasums => shasums.has("jar") && shasums.get("jar").isJsonNull)
+
     version.flatMap { v =>
       if (v.contains("SNAPSHOT")) {
         scribe.debug(s"Skipping SNAPSHOT: $coordKey:$v")
+        None
+      } else if (hasNoJar) {
+        scribe.debug(s"Skipping artifact without a JAR: $coordKey:$v")
         None
       } else {
         val parts = coordKey.split(":")
