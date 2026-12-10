@@ -949,7 +949,7 @@ trait MetalsMcpTools extends Cancelable {
       }
       // Until the first connect finishes, its request may not be queued yet.
       val firstConnect = connectionProvider.buildServerPromise
-      val runningImport =
+      val runningImport: Option[Future[Any]] =
         if (indexingPromise.isCompleted) None
         else if (!firstConnect.isCompleted) Some(firstConnect.future)
         else
