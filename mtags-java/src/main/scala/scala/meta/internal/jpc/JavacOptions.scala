@@ -52,7 +52,8 @@ object JavacOptions {
     else JavaMetalsCompiler.STANDARD_FILE_MANAGER.isSupportedOption(option)
   }
 
-  // javac reports an argument for `--release=17` even though it is inline.
+  // javac reports an argument for `--release=17` and `-Xbootclasspath/a:path`
+  // even though it is inline.
   private def hasInlineArgument(option: String): Boolean =
-    option.startsWith("--") && option.contains('=')
+    option.contains(':') || (option.startsWith("--") && option.contains('='))
 }

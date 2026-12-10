@@ -66,4 +66,16 @@ class JavacOptionsSuite extends FunSuite {
     List("-Xlint:all", "-encoding"),
     List("-Xlint:all"),
   )
+
+  check(
+    "keeps-last-bootclasspath-append",
+    List("-source", "8", "-target", "8", "-Xbootclasspath/a:/dep"),
+    List("-source", "8", "-target", "8", "-Xbootclasspath/a:/dep"),
+  )
+
+  check(
+    "bootclasspath-append-before-encoding",
+    List("-Xbootclasspath/a:/dep", "-encoding", "UTF-8", "-err:all"),
+    List("-Xbootclasspath/a:/dep", "-encoding", "UTF-8"),
+  )
 }
