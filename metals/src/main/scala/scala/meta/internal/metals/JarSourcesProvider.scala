@@ -144,7 +144,10 @@ object JarSourcesProvider {
       List(Repositories.central, sbtMaven)
     Fetch()
       .addRepositories(repositories*)
-      .withDependencies(Seq(dependency))
+      // Each jar on the classpath is handled separately, so we only need the
+      // sources of this exact dependency. Resolving transitive dependencies is
+      // slower and can fail for artifacts we don't even need.
+      .withDependencies(Seq(dependency.withTransitive(false)))
       .addClassifiers(Classifier.sources)
       .future()
       .map(_.map(_.toPath()).toList)
