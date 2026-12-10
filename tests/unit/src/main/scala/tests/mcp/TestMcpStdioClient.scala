@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper
 
 /** Spawns metals-mcp server as a subprocess and communicates via stdin/stdout. */
 class TestMcpStdioClient(
-    workspacePath: Path,
+    val workspacePath: Path,
     classpath: String,
     mainClass: String = "scala.meta.metals.McpMain",
 )(using ExecutionContext)
@@ -101,12 +101,6 @@ class TestMcpStdioClient(
     symbolTypes.foreach(symbolTypeArray.add)
     params.set("symbolType", symbolTypeArray)
     callTool("typed-glob-search", params).map(_.mkString)
-  }
-
-  def globSearch(query: String): Future[String] = {
-    val params = objectMapper.createObjectNode()
-    params.put("query", query)
-    callTool("glob-search", params).map(_.mkString)
   }
 
   def inspect(

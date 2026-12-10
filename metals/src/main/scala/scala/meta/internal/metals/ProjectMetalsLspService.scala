@@ -32,12 +32,15 @@ import scala.meta.internal.metals.doctor.MetalsServiceInfo
 import scala.meta.internal.metals.mbt.MbtBuildServer
 import scala.meta.internal.metals.mbt.MbtDebugLauncher
 import scala.meta.internal.metals.mbt.MbtDebugSessionStarter
+import scala.meta.internal.metals.mcp.McpCompiler
+import scala.meta.internal.metals.mcp.McpDependencyFinder
 import scala.meta.internal.metals.mcp.McpQueryEngine
 import scala.meta.internal.metals.mcp.McpSymbolSearch
 import scala.meta.internal.metals.mcp.McpTestRunner
 import scala.meta.internal.metals.mcp.MetalsMcpServer
 import scala.meta.internal.metals.mcp.MetalsMcpStdioServer
 import scala.meta.internal.metals.mcp.ScalafixLlmRuleProvider
+import scala.meta.internal.metals.mcp.ScalafmtRunner
 import scala.meta.internal.metals.watcher.FileWatcher
 import scala.meta.internal.metals.watcher.FileWatcherEvent
 import scala.meta.internal.metals.watcher.FileWatcherEvent.EventType
@@ -290,12 +293,11 @@ class ProjectMetalsLspService(
 
   lazy val mcpSearch = new McpSymbolSearch(
     definitionIndex,
-    buildTargets,
     workspaceSymbols,
     () => mtags,
   )
 
-  lazy val queryEngine =
+  lazy val mcpQueryEngine =
     new McpQueryEngine(
       compilers,
       symbolDocs,
@@ -307,6 +309,18 @@ class ProjectMetalsLspService(
       folder,
       initialServerConfig.maxMcpSearchResults,
     )
+
+  lazy val mcpCompiler =
+    new McpCompiler(
+      folder,
+      compilations,
+      diagnostics,
+      buildTargets,
+      initialServerConfig.maxMcpCompileDiagnostics,
+    )
+
+  lazy val mcpDependencyFinder =
+    new McpDependencyFinder(folder, scalaVersionSelector)
 
   lazy val mcpTestRunner =
     new McpTestRunner(
@@ -328,6 +342,8 @@ class ProjectMetalsLspService(
     compilations,
   )
 
+  val scalafmtRunner = new ScalafmtRunner(folder, () => userConfig)
+
   def startMcpServer(): Future[Unit] =
     startMcpServer(useStdio = false)
 
@@ -340,21 +356,19 @@ class ProjectMetalsLspService(
         if (useStdio) {
           register(
             new MetalsMcpStdioServer(
-              queryEngine,
+              mcpQueryEngine,
               folder,
-              compilations,
+              mcpCompiler,
               () => focusedDocument(),
-              diagnostics,
               buildTargets,
               mcpTestRunner,
               userConfig.mcpClient.getOrElse(
                 initializeParams.getClientInfo().getName()
               ),
               getVisibleName,
-              languageClient,
               connectionProvider,
-              scalaVersionSelector,
-              formattingProvider,
+              mcpDependencyFinder,
+              scalafmtRunner,
               scalafixLlmRuleProvider,
               indexingPromise,
             )
@@ -362,11 +376,10 @@ class ProjectMetalsLspService(
         } else {
           register(
             new MetalsMcpServer(
-              queryEngine,
+              mcpQueryEngine,
               folder,
-              compilations,
+              mcpCompiler,
               () => focusedDocument(),
-              diagnostics,
               buildTargets,
               mcpTestRunner,
               userConfig.mcpClient.getOrElse(
@@ -375,8 +388,8 @@ class ProjectMetalsLspService(
               getVisibleName,
               languageClient,
               connectionProvider,
-              scalaVersionSelector,
-              formattingProvider,
+              mcpDependencyFinder,
+              scalafmtRunner,
               scalafixLlmRuleProvider,
               indexingPromise,
             )

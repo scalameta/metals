@@ -84,15 +84,10 @@ object McpPrinter {
   }
 
   extension (diagnostics: Seq[(AbsolutePath, Diagnostic)]) {
-    def show(projectRoot: AbsolutePath): String =
-      diagnostics
-        .collect {
-          case (path, diag)
-              if diag.getSeverity() == DiagnosticSeverity.Error ||
-                diag.getSeverity() == DiagnosticSeverity.Warning =>
-            s"${path.toRelative(projectRoot)} ${showDiagnostic(diag)}"
-        }
-        .mkString("\n")
+    def show(projectRoot: AbsolutePath, limit: Int): String =
+      showCapped(diagnostics, limit)(_._2) { (path, diag) =>
+        s"${path.toRelative(projectRoot)} ${showDiagnostic(diag)}"
+      }
 
     def hasErrors: Boolean = diagnostics.exists { (_, diag) =>
       diag.getSeverity() == DiagnosticSeverity.Error
@@ -105,15 +100,8 @@ object McpPrinter {
 
   extension (diagnostics: Seq[Diagnostic]) {
     @targetName("showDiagnostics")
-    def show(): String =
-      diagnostics
-        .collect {
-          case diag
-              if diag.getSeverity() == DiagnosticSeverity.Error ||
-                diag.getSeverity() == DiagnosticSeverity.Warning =>
-            showDiagnostic(diag)
-        }
-        .mkString("\n")
+    def show(limit: Int): String =
+      showCapped(diagnostics, limit)(identity)(showDiagnostic)
 
     @targetName("hasDiagnosticErrors")
     def hasErrors: Boolean = diagnostics.exists(
@@ -126,11 +114,31 @@ object McpPrinter {
     )
   }
 
+  private def showCapped[A](entries: Seq[A], limit: Int)(
+      toDiagnostic: A => Diagnostic
+  )(render: A => String): String = {
+    val relevant = entries
+      .filter { entry =>
+        val severity = toDiagnostic(entry).getSeverity()
+        severity == DiagnosticSeverity.Error ||
+        severity == DiagnosticSeverity.Warning
+      }
+      // Errors first, so the cap never hides them behind warnings.
+      .sortBy(toDiagnostic(_).getSeverity().getValue())
+    val shown = relevant.take(limit.max(1))
+    val output = shown.map(render).mkString("\n")
+    if (relevant.size > shown.size)
+      s"$output\n\n[Showing ${shown.size} of ${relevant.size} errors and warnings. " +
+        "Fix these and compile again.]"
+    else output
+  }
+
   private def showDiagnostic(diagnostic: Diagnostic): String = {
-    val startLine = diagnostic.getRange().getStart().getLine()
-    val startColumn = diagnostic.getRange().getStart().getCharacter()
-    val endLine = diagnostic.getRange().getEnd().getLine()
-    val endColumn = diagnostic.getRange().getEnd().getCharacter()
+    // LSP positions are 0-based; print 1-based like the compiler.
+    val startLine = diagnostic.getRange().getStart().getLine() + 1
+    val startColumn = diagnostic.getRange().getStart().getCharacter() + 1
+    val endLine = diagnostic.getRange().getEnd().getLine() + 1
+    val endColumn = diagnostic.getRange().getEnd().getCharacter() + 1
     val severityText = diagnostic.getSeverity() match {
       case DiagnosticSeverity.Error => "Error"
       case DiagnosticSeverity.Warning => "Warning"
