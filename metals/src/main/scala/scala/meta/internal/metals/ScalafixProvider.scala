@@ -600,7 +600,9 @@ case class ScalafixProvider(
           case _ => list.add("-Ywarn-unused-import")
         }
 
-        if (!isScala3 && isSource3)
+        // sbt files accept Scala 3 syntax such as `import a.*`, so they need
+        // to be parsed with the matching dialect.
+        if (!isScala3 && (isSource3 || file.isSbt))
           list.add("-Xsource:3")
 
         // We always compile with synthetics:on but scalafix will fail if we don't set it here

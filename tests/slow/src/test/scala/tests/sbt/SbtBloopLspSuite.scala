@@ -20,6 +20,9 @@ import scala.meta.io.AbsolutePath
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 import org.eclipse.lsp4j.MessageActionItem
+import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.TextDocumentIdentifier
+import org.eclipse.lsp4j.TextDocumentPositionParams
 import tests.BaseImportSuite
 import tests.JavaHomeChangeTest
 import tests.ScriptsAssertions
@@ -657,6 +660,46 @@ class SbtBloopLspSuite
         "project/plugins.sbt",
         "addSbt@@Plugin(\"ch.epfl.scala\" % \"sbt-scalafix\" % \"0.9.19\")",
         "sbt/Defaults.scala",
+      )
+    } yield ()
+  }
+
+  test("organize-imports-sbt") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/project/build.properties
+            |sbt.version=$sbtVersion
+            |/.scalafix.conf
+            |rules = [
+            |  OrganizeImports
+            |]
+            |OrganizeImports.targetDialect = Scala3
+            |OrganizeImports.removeUnused = false
+            |/build.sbt
+            |import scala.util.Try
+            |import scala.concurrent.duration.*
+            |scalaVersion := "$scalaVersion"
+            |val timeout = 5.seconds
+            |val attempt = Try(1)
+            |""".stripMargin
+      )
+      _ <- server.didOpen("build.sbt")
+      textParams = new TextDocumentPositionParams(
+        new TextDocumentIdentifier(
+          workspace.resolve("build.sbt").toURI.toString()
+        ),
+        new Position(0, 0),
+      )
+      _ <- server.executeCommand(ServerCommands.RunScalafix, textParams)
+      _ = assertNoDiff(
+        server.bufferContents("build.sbt"),
+        s"""|import scala.concurrent.duration.*
+            |import scala.util.Try
+            |scalaVersion := "$scalaVersion"
+            |val timeout = 5.seconds
+            |val attempt = Try(1)
+            |""".stripMargin,
       )
     } yield ()
   }
