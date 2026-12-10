@@ -2,6 +2,7 @@ package scala.meta.internal.metals.mbt.importer.bazel
 
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.mbt.MbtDependencyModule
+import scala.meta.internal.metals.mbt.importer.BazelMavenJsonImporter
 import scala.meta.internal.metals.mbt.importer.BazelMavenJsonImporter.ScannedExtDir
 
 import com.google.gson.JsonElement
@@ -25,22 +26,20 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
 
   override def parse(
       repositoryNames: Seq[String],
-      extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String],
+      extDirs: Seq[BazelMavenJsonImporter.ScannedExtDir],
   ): Seq[MbtDependencyModule] = {
-    val results =
-      for {
-        entry <- artifacts.entrySet().asScala.toSeq
-        if entry.getValue.isJsonObject
-        result <- parseArtifact(
-          entry.getKey,
-          entry.getValue,
+    val results = artifacts.entrySet().asScala.toSeq.flatMap { entry =>
+      val coordKey = entry.getKey // e.g., "com.google.guava:guava"
+      val artifactInfo = entry.getValue
+      if (!artifactInfo.isJsonObject) None
+      else
+        parseArtifact(
+          coordKey,
+          artifactInfo,
           repositoryNames,
           extDirs,
-          extensionPrefix,
         )
-      } yield result
-
+    }
     val (missingIds, modules) = results.partitionMap(identity)
     logMissingJars(missingIds)
     modules
@@ -51,7 +50,6 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
       artifactInfo: JsonElement,
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String],
   ): Option[Either[String, MbtDependencyModule]] = {
     val info = artifactInfo.getAsJsonObject
 
@@ -73,40 +71,25 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
 
           // Find JAR file path
           val jarPath =
-            findJarPath(
-              groupId,
-              artifactId,
-              v,
-              repositoryNames,
-              extDirs,
-              extensionPrefix,
-            )
+            findJarPath(groupId, artifactId, v, repositoryNames, extDirs)
 
-          jarPath match {
-            case Some(jar) =>
-              val sourcesPath =
-                findSourcesPath(
-                  groupId,
-                  artifactId,
-                  v,
-                  repositoryNames,
-                  extDirs,
-                  extensionPrefix,
-                )
-
-              Some(
-                Right(
-                  MbtDependencyModule(
-                    id = id,
-                    jar = jar,
-                    sources = sourcesPath.orNull,
-                  )
-                )
+          val module = jarPath.map { jar =>
+            val sourcesPath =
+              findSourcesPath(
+                groupId,
+                artifactId,
+                v,
+                repositoryNames,
+                extDirs,
               )
-            case None =>
-              scribe.debug(s"bazel-mbt: JAR not found locally for $id")
-              Some(Left(id))
+
+            MbtDependencyModule(
+              id = id,
+              jar = jar,
+              sources = sourcesPath.orNull,
+            )
           }
+          Some(module.toRight(id))
         }
       }
     }

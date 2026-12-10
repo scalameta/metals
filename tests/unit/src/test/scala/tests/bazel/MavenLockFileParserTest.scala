@@ -321,7 +321,6 @@ class MavenLockFileParserTest extends BaseSuite {
       val output = parser.get.parse(
         Seq("maven"),
         Seq(scanned),
-        Some("+maven_wrapper+"),
       )
       assertEquals(
         output,
@@ -384,7 +383,7 @@ class MavenLockFileParserTest extends BaseSuite {
       val resolvedOut = MavenLockFileParser
         .create(resolvedJson)
         .get
-        .parse(Seq("maven"), Seq(scanned), Some("+maven_wrapper+"))
+        .parse(Seq("maven"), Seq(scanned))
       assertEquals(resolvedOut.size, 1)
       assertEquals(warnings.toList, Nil)
 
@@ -403,7 +402,7 @@ class MavenLockFileParserTest extends BaseSuite {
       val missingOut = MavenLockFileParser
         .create(missingJson)
         .get
-        .parse(Seq("maven"), Seq(scanned), Some("+maven_wrapper+"))
+        .parse(Seq("maven"), Seq(scanned))
       assertEquals(missingOut, Seq.empty)
       assertEquals(warnings.size, 1)
       assert(
@@ -416,225 +415,36 @@ class MavenLockFileParserTest extends BaseSuite {
     }
   }
 
-  test("missing-and-dangling-per-artifact-repos") {
+  test("escaped-plus-in-version") {
     val workspaceRoot =
-      AbsolutePath(Files.createTempDirectory("dangling-repos-test"))
+      AbsolutePath(Files.createTempDirectory("escaped-plus-test"))
     try {
       val extDir = workspaceRoot.resolve("external")
-      val cacheDir = workspaceRoot.resolve("repo_contents_cache/existing_entry")
-      cacheDir.createDirectories()
-      val evictedCacheTarget =
-        workspaceRoot.resolve("repo_contents_cache/evicted_entry").toNIO
-
-      val hubDir = extDir.resolve("+maven_wrapper+maven")
-      hubDir.createDirectories()
-      hubDir
-        .resolve("imported_maven_install.json")
-        .writeText(
-          """|{
-             |  "artifacts": {
-             |    "io.grpc:grpc-okhttp": {
-             |      "shasums": { "jar": "111", "sources": "222" },
-             |      "version": "1.82.0"
-             |    },
-             |    "io.grpc:grpc-core": {
-             |      "shasums": { "jar": "333", "sources": "444" },
-             |      "version": "1.82.0"
-             |    },
-             |    "com.google.guava:listenablefuture": {
-             |      "shasums": { "jar": "555" },
-             |      "version": "9999.0-empty-to-avoid-conflict-with-guava"
-             |    },
-             |    "org.example:plus-build": {
-             |      "shasums": { "jar": "888", "sources": "999" },
-             |      "version": "1.0+build"
-             |    },
-             |    "org.unused:unused-lib": {
-             |      "shasums": { "jar": "666", "sources": "777" },
-             |      "version": "1.0.0"
-             |    }
-             |  },
-             |  "dependencies": {
-             |    "io.grpc:grpc-okhttp": [
-             |      "io.grpc:grpc-core",
-             |      "com.google.guava:listenablefuture",
-             |      "org.example:plus-build"
-             |    ]
-             |  }
-             |}
-             |""".stripMargin
-        )
-
-      // grpc-okhttp binary repo: dangling symlink (GC-evicted from repo contents cache)
-      val danglingOkhttp =
-        extDir.resolve("+maven_wrapper+io_grpc_grpc_okhttp_1_82_0").toNIO
-      Files.createSymbolicLink(danglingOkhttp, evictedCacheTarget)
-      assert(
-        Files.isSymbolicLink(danglingOkhttp) && !Files.exists(danglingOkhttp)
+      val jar = extDir.resolve(
+        "+maven_wrapper+org_example_plus_build_1_0_build/file/v1/org/example/plus-build/1.0+build/plus-build-1.0+build.jar"
       )
-
-      // grpc-core binary repo: valid symlink into existing cache entry
-      Files.createSymbolicLink(
-        extDir.resolve("+maven_wrapper+io_grpc_grpc_core_1_82_0").toNIO,
-        cacheDir.toNIO,
-      )
-      // grpc-core sources repo: dangling symlink
-      Files.createSymbolicLink(
-        extDir.resolve("+maven_wrapper+io_grpc_grpc_core_sources_1_82_0").toNIO,
-        evictedCacheTarget,
-      )
-
-      val hubs = BazelMavenJsonImporter.discoverMavenHubs(Seq(extDir))
-      val missing = BazelMavenJsonImporter.missingArtifactRepos(
-        Set("@maven//:io_grpc_grpc_okhttp"),
-        hubs,
-      )
-
-      assertEquals(
-        missing,
-        Set(
-          "@@+maven_wrapper+io_grpc_grpc_okhttp_1_82_0",
-          "@@+maven_wrapper+io_grpc_grpc_okhttp_sources_1_82_0",
-          "@@+maven_wrapper+io_grpc_grpc_core_sources_1_82_0",
-          "@@+maven_wrapper+com_google_guava_listenablefuture_9999_0_empty_to_avoid_conflict_with_guava",
-          "@@+maven_wrapper+org_example_plus_build_1_0_build",
-          "@@+maven_wrapper+org_example_plus_build_sources_1_0_build",
-        ),
-      )
-
-      // Also verify hub BUILD filtering matches escaped '+' build metadata
-      hubDir
-        .resolve("BUILD")
-        .writeText(
-          """|jvm_import(
-             |  name = "org_example_plus_build",
-             |  jars = ["@@+maven_wrapper+org_example_plus_build_1_0_build//file"],
-             |  srcjar = "@@+maven_wrapper+org_example_plus_build_jar_sources_1_0_build//file",
-             |)
-             |""".stripMargin
-        )
-      val missingWithBuild = BazelMavenJsonImporter.missingArtifactRepos(
-        Set("@maven//:org_example_plus_build"),
-        hubs,
-      )
-      assertEquals(
-        missingWithBuild,
-        Set(
-          "@@+maven_wrapper+org_example_plus_build_1_0_build",
-          "@@+maven_wrapper+org_example_plus_build_jar_sources_1_0_build",
-        ),
-      )
-    } finally {
-      workspaceRoot.deleteRecursively()
-    }
-  }
-
-  test("preferred-extension-prefix-across-sources-variants") {
-    val workspaceRoot =
-      AbsolutePath(Files.createTempDirectory("preferred-sources-variant-test"))
-    try {
-      val extDir = workspaceRoot.resolve("external")
-      val binaryJar = extDir.resolve(
-        "+mine+org_example_alpha_1_0/file/v1/org/example/alpha/1.0/alpha-1.0.jar"
-      )
-      // Other extension uses the first naming variant (_sources_), while preferred
-      // extension (+mine+) uses the second naming variant (_jar_sources_).
-      val otherSources = extDir.resolve(
-        "+other+org_example_alpha_sources_1_0/file/v1/org/example/alpha/1.0/alpha-1.0-sources.jar"
-      )
-      val mineJarSources = extDir.resolve(
-        "+mine+org_example_alpha_jar_sources_1_0/file/v1/org/example/alpha/1.0/alpha-1.0-sources.jar"
-      )
-      Seq(binaryJar, otherSources, mineJarSources).foreach(
-        _.writeBytes(Array.emptyByteArray)
-      )
-
+      jar.writeBytes(Array.emptyByteArray)
       val lockJson = gson.fromJson(
         """|{
            |  "artifacts": {
-           |    "org.example:alpha": {
-           |      "shasums": { "jar": "aaa", "sources": "bbb" },
-           |      "version": "1.0"
-           |    }
+           |    "org.example:plus-build": { "version": "1.0+build" }
            |  }
            |}
            |""".stripMargin,
         classOf[JsonObject],
       )
-
       val scanned = ScannedExtDir(extDir, extDir.list.toList)
       val modules = MavenLockFileParser
         .create(lockJson)
         .get
-        .parse(Seq("maven"), Seq(scanned), Some("+mine+"))
-
+        .parse(Seq("maven"), Seq(scanned))
       assertEquals(
         modules,
         Seq(
           MbtDependencyModule(
-            "org.example:alpha:1.0",
-            binaryJar.toURI.toString,
-            mineJarSources.toURI.toString,
-          )
-        ),
-      )
-    } finally {
-      workspaceRoot.deleteRecursively()
-    }
-  }
-
-  test("preferred-extension-prefix-central-over-other-per-artifact") {
-    val workspaceRoot =
-      AbsolutePath(Files.createTempDirectory("preferred-central-layout-test"))
-    try {
-      val extDir = workspaceRoot.resolve("external")
-      // Non-preferred extension (+other+) has per-artifact binary & sources JARs,
-      // while preferred extension (+mine+) stores them in its central repository layout.
-      val otherPerArtifactJar = extDir.resolve(
-        "+other+org_example_alpha_1_0/file/alpha-1.0.jar"
-      )
-      val otherPerArtifactSources = extDir.resolve(
-        "+other+org_example_alpha_sources_1_0/file/alpha-1.0-sources.jar"
-      )
-      val mineCentralJar = extDir.resolve(
-        "+mine+unpinned_maven/v1/https/repo1.maven.org/maven2/org/example/alpha/1.0/alpha-1.0.jar"
-      )
-      val mineCentralSources = extDir.resolve(
-        "+mine+unpinned_maven/v1/https/repo1.maven.org/maven2/org/example/alpha/1.0/alpha-1.0-sources.jar"
-      )
-      Seq(
-        otherPerArtifactJar,
-        otherPerArtifactSources,
-        mineCentralJar,
-        mineCentralSources,
-      ).foreach(_.writeBytes(Array.emptyByteArray))
-
-      val lockJson = gson.fromJson(
-        """|{
-           |  "artifacts": {
-           |    "org.example:alpha": {
-           |      "shasums": { "jar": "aaa", "sources": "bbb" },
-           |      "version": "1.0"
-           |    }
-           |  }
-           |}
-           |""".stripMargin,
-        classOf[JsonObject],
-      )
-
-      val scanned = ScannedExtDir(extDir, extDir.list.toList)
-      val modules = MavenLockFileParser
-        .create(lockJson)
-        .get
-        .parse(Seq("maven"), Seq(scanned), Some("+mine+"))
-
-      assertEquals(
-        modules,
-        Seq(
-          MbtDependencyModule(
-            "org.example:alpha:1.0",
-            mineCentralJar.dealias.toURI.toString,
-            mineCentralSources.dealias.toURI.toString,
+            "org.example:plus-build:1.0+build",
+            jar.toURI.toString,
+            null,
           )
         ),
       )

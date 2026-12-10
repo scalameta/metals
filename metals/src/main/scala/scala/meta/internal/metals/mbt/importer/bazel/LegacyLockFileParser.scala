@@ -30,9 +30,8 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
   override def parse(
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String],
   ): Seq[MbtDependencyModule] = {
-    val deps = dependencies.asScala.toSeq
+    val deps = dependencies.iterator().asScala.toSeq
 
     // Group by base coordinate to pair JARs with sources
     val jarDeps = deps.filter { elem =>
@@ -47,13 +46,7 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
     }
 
     val results = jarDeps.flatMap { elem =>
-      parseLegacyDependency(
-        elem,
-        deps,
-        repositoryNames,
-        extDirs,
-        extensionPrefix,
-      )
+      parseLegacyDependency(elem, deps, repositoryNames, extDirs)
     }
     val (missingIds, modules) = results.partitionMap(identity)
     logMissingJars(missingIds)
@@ -65,7 +58,6 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
       allDeps: Seq[JsonElement],
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String],
   ): Option[Either[String, MbtDependencyModule]] = {
     Try {
       val obj = elem.getAsJsonObject
@@ -93,12 +85,7 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
           // Find JAR path - try local paths first
           val jarPath = file
             .flatMap { f =>
-              findJarFromLegacyPath(
-                f,
-                repositoryNames,
-                extDirs,
-                extensionPrefix,
-              )
+              findJarFromLegacyPath(f, repositoryNames, extDirs)
             }
             .orElse {
               findJarPath(
@@ -107,7 +94,6 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
                 version,
                 repositoryNames,
                 extDirs,
-                extensionPrefix,
               )
             }
             .orElse {
@@ -119,70 +105,57 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
               }
             }
 
-          jarPath match {
-            case Some(jar) =>
-              // Look for corresponding sources in the dependencies array
-              val sourcesCoord = s"$groupId:$artifactId:jar:sources:$version"
-              val sourcesEntry = allDeps.find { e =>
-                e.isJsonObject &&
-                Option(e.getAsJsonObject.get("coord"))
-                  .map(_.getAsString)
-                  .contains(sourcesCoord)
-              }
+          val module = jarPath.map { jar =>
+            // Look for corresponding sources in the dependencies array
+            val sourcesCoord = s"$groupId:$artifactId:jar:sources:$version"
+            val sourcesEntry = allDeps.find { e =>
+              e.isJsonObject &&
+              Option(e.getAsJsonObject.get("coord"))
+                .map(_.getAsString)
+                .contains(sourcesCoord)
+            }
 
-              val sourcesFile = sourcesEntry.flatMap { e =>
-                Option(e.getAsJsonObject.get("file")).map(_.getAsString)
-              }
-              val sourcesUrl = sourcesEntry.flatMap { e =>
-                Option(e.getAsJsonObject.get("url")).map(_.getAsString)
-              }
+            val sourcesFile = sourcesEntry.flatMap { e =>
+              Option(e.getAsJsonObject.get("file")).map(_.getAsString)
+            }
+            val sourcesUrl = sourcesEntry.flatMap { e =>
+              Option(e.getAsJsonObject.get("url")).map(_.getAsString)
+            }
 
-              val sourcesJarName = s"$artifactId-$version-sources.jar"
-              val sourcesPath = sourcesFile
-                .flatMap { f =>
-                  findJarFromLegacyPath(
-                    f,
-                    repositoryNames,
-                    extDirs,
-                    extensionPrefix,
-                  )
-                }
-                .orElse {
-                  findSourcesPath(
-                    groupId,
+            val sourcesJarName = s"$artifactId-$version-sources.jar"
+            val sourcesPath = sourcesFile
+              .flatMap { f =>
+                findJarFromLegacyPath(f, repositoryNames, extDirs)
+              }
+              .orElse {
+                findSourcesPath(
+                  groupId,
+                  artifactId,
+                  version,
+                  repositoryNames,
+                  extDirs,
+                )
+              }
+              .orElse {
+                // Download sources from URL if available
+                sourcesUrl.flatMap { u =>
+                  downloadToM2Cache(
+                    u,
+                    groupPath,
                     artifactId,
                     version,
-                    repositoryNames,
-                    extDirs,
-                    extensionPrefix,
+                    sourcesJarName,
                   )
                 }
-                .orElse {
-                  // Download sources from URL if available
-                  sourcesUrl.flatMap { u =>
-                    downloadToM2Cache(
-                      u,
-                      groupPath,
-                      artifactId,
-                      version,
-                      sourcesJarName,
-                    )
-                  }
-                }
+              }
 
-              Some(
-                Right(
-                  MbtDependencyModule(
-                    id = id,
-                    jar = jar,
-                    sources = sourcesPath.orNull,
-                  )
-                )
-              )
-            case None =>
-              scribe.debug(s"bazel-mbt: JAR not found locally for $id")
-              Some(Left(id))
+            MbtDependencyModule(
+              id = id,
+              jar = jar,
+              sources = sourcesPath.orNull,
+            )
           }
+          Some(module.toRight(id))
         }
       }
     }.toOption.flatten
@@ -196,21 +169,13 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
       filePath: String,
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String],
   ): Option[String] = {
     val patterns =
       (repositoryNames.map(repo => s"$repo/$filePath") ++
         Seq(s"maven/$filePath", filePath)).distinct
 
     extDirs.view
-      .flatMap(
-        findInExternalRepositories(
-          _,
-          patterns,
-          repositoryNames,
-          extensionPrefix,
-        )
-      )
+      .flatMap(findInExternalRepositories(_, patterns, repositoryNames))
       .headOption
       .map(_.toURI.toString)
   }

@@ -34,7 +34,11 @@ object MavenLockFileParser {
     }
   }
 
-  private def sanitizeBzlmodSegment(s: String): String =
+  /**
+   * Mirrors rules_jvm_external's `escape`, used to build per-artifact
+   * repository names.
+   */
+  private def escape(s: String): String =
     s.replace('.', '_')
       .replace('-', '_')
       .replace(':', '_')
@@ -49,53 +53,33 @@ object MavenLockFileParser {
    * Convert artifact coordinates to Bzlmod directory name format.
    * Example: com.google.guava:guava:32.1.3-android -> com_google_guava_guava_32_1_3_android
    */
-  def toBzlmodArtifactDir(
+  private def toBzlmodArtifactDir(
       groupId: String,
       artifactId: String,
       version: String,
   ): String =
-    s"${sanitizeBzlmodSegment(groupId)}_${sanitizeBzlmodSegment(artifactId)}_${sanitizeBzlmodSegment(version)}"
-
-  def toBzlmodSourcesDir(
-      groupId: String,
-      artifactId: String,
-      version: String,
-  ): String =
-    s"${sanitizeBzlmodSegment(groupId)}_${sanitizeBzlmodSegment(artifactId)}_sources_${sanitizeBzlmodSegment(version)}"
-
-  def toBzlmodJarSourcesDir(
-      groupId: String,
-      artifactId: String,
-      version: String,
-  ): String =
-    s"${sanitizeBzlmodSegment(groupId)}_${sanitizeBzlmodSegment(artifactId)}_jar_sources_${sanitizeBzlmodSegment(version)}"
+    s"${escape(groupId)}_${escape(artifactId)}_${escape(version)}"
 
   /**
    * Convert artifact coordinates to Bzlmod sources directory name formats.
    * Example: com.google.guava:guava:32.1.3-android -> com_google_guava_guava_sources_32_1_3_android
    */
-  def toBzlmodSourcesDirs(
+  private def toBzlmodSourcesDirs(
       groupId: String,
       artifactId: String,
       version: String,
   ): Seq[String] =
-    Seq(
-      toBzlmodSourcesDir(groupId, artifactId, version),
-      toBzlmodJarSourcesDir(groupId, artifactId, version),
+    Seq("sources", "jar_sources").map(classifier =>
+      s"${escape(groupId)}_${escape(artifactId)}_${classifier}_${escape(version)}"
     )
 }
 
 trait MavenLockFileParser {
-  final def parse(
-      repositoryNames: Seq[String],
-      extDirs: Seq[ScannedExtDir],
-  ): Seq[MbtDependencyModule] =
-    parse(repositoryNames, extDirs, None)
+  import MavenLockFileParser.*
 
   def parse(
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String],
   ): Seq[MbtDependencyModule]
 
   protected def logMissingJars(missingIds: Seq[String]): Unit =
@@ -111,92 +95,52 @@ trait MavenLockFileParser {
 
   /**
    * Find JARs inside Bzlmod maven repository roots such as:
-   * rules_jvm_external++maven+unpinned_maven/v1/https/... or
-   * +maven_wrapper+unpinned_maven/v1/https/...
+   * rules_jvm_external++maven+unpinned_maven/v1/https/... or, for an
+   * extension wrapping rules_jvm_external, +maven_wrapper+unpinned_maven/v1/https/...
    */
   protected def findInExternalRepositories(
       scanned: ScannedExtDir,
       relativePaths: Seq[String],
       repositoryNames: Seq[String],
-      extensionPrefix: Option[String] = None,
-  ): Option[AbsolutePath] =
-    extensionPrefix match {
-      case Some(prefix) =>
-        findInBzlmodCentralRepositories(
-          scanned,
-          relativePaths,
-          repositoryNames,
-          _.filename.startsWith(prefix),
-        )
-          .orElse(findDirectInExternalDir(scanned, relativePaths))
-          .orElse(
-            findInBzlmodCentralRepositories(
-              scanned,
-              relativePaths,
-              repositoryNames,
-              !_.filename.startsWith(prefix),
-            )
-          )
-      case None =>
-        findDirectInExternalDir(scanned, relativePaths).orElse(
-          findInBzlmodCentralRepositories(
-            scanned,
-            relativePaths,
-            repositoryNames,
-            _ => true,
-          )
-        )
-    }
-
-  private def findDirectInExternalDir(
-      scanned: ScannedExtDir,
-      relativePaths: Seq[String],
-  ): Option[AbsolutePath] =
-    relativePaths.map(path => scanned.dir.resolve(path)).find(_.exists)
-
-  private def findInBzlmodCentralRepositories(
-      scanned: ScannedExtDir,
-      relativePaths: Seq[String],
-      repositoryNames: Seq[String],
-      entryFilter: AbsolutePath => Boolean,
   ): Option[AbsolutePath] = {
-    val bzlmodRepositoryNames =
-      repositoryNames.flatMap(repo => Seq(repo, s"unpinned_$repo")).distinct
+    val directMatch =
+      relativePaths.map(path => scanned.dir.resolve(path)).find(_.exists)
 
-    val candidateRepositories = (for {
-      repo <- bzlmodRepositoryNames
-      entry <- scanned.bzlmodEntriesBySuffix.getOrElse(repo, Nil)
-      if entryFilter(entry) && entry.isDirectory
-    } yield entry).distinct
+    directMatch.orElse {
+      val bzlmodRepositoryNames =
+        repositoryNames.flatMap(repo => Seq(repo, s"unpinned_$repo")).distinct
 
-    val repositoryRelativePaths = relativePaths.flatMap { path =>
-      path +: bzlmodRepositoryNames.map(repo => path.stripPrefix(s"$repo/"))
-    }.distinct
+      val candidateRepositories = bzlmodRepositoryNames
+        .flatMap(repo => scanned.bzlmodEntriesBySuffix.getOrElse(repo, Nil))
+        .filter(_.isDirectory)
 
-    val found = candidateRepositories.collectFirst(
-      Function.unlift { repo =>
+      val repositoryRelativePaths = relativePaths.flatMap { path =>
+        path +: bzlmodRepositoryNames.map(repo => path.stripPrefix(s"$repo/"))
+      }.distinct
+
+      val found = candidateRepositories.view.flatMap { repo =>
         repositoryRelativePaths
           .map(path => repo.resolve(path))
           .find(_.exists)
+      }.headOption
+
+      if (candidateRepositories.nonEmpty && found.isEmpty) {
+        scribe.debug(
+          s"JAR not found in central maven repos " +
+            s"${candidateRepositories.map(_.filename).mkString(", ")}; " +
+            s"tried: [${repositoryRelativePaths.mkString(", ")}]"
+        )
       }
-    )
 
-    if (candidateRepositories.nonEmpty && found.isEmpty) {
-      scribe.debug(
-        s"JAR not found in central maven repos " +
-          s"${candidateRepositories.map(_.filename).mkString(", ")}; " +
-          s"tried: [${repositoryRelativePaths.mkString(", ")}]"
-      )
-    }
-
-    found.map { maybeSymlink =>
-      // The "unpinned" repository is a symlink to the actual location of the artifacts.
-      // If the workspace uses the lock file, this symlink may be removed automatically
-      // once the dependencies have been pinned.
-      // To ensure the JAR is still found, we need to dealias the symlink.
-      val actualPath = maybeSymlink.dealias
-      scribe.debug(s"Dealiased $maybeSymlink to $actualPath")
-      actualPath
+      found.map { maybeSymlink =>
+        // The "unpinned" repository is a symlink to the actual location of the artifacts.
+        // If the workspace uses the lock file, this symlink may be removed automatically
+        // once the dependencies have been pinned.
+        // To ensure the JAR is still found, we need to dealias the symlink.
+        val actualPath = maybeSymlink.dealias
+        scribe.debug(s"Dealiased $maybeSymlink to $actualPath")
+        actualPath
+      }
     }
   }
 
@@ -221,19 +165,15 @@ trait MavenLockFileParser {
       version: String,
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String] = None,
   ): Option[String] =
     findArtifactPath(
       groupId,
       artifactId,
       version,
       fileName = s"$artifactId-$version.jar",
-      bzlmodDirs = Seq(
-        MavenLockFileParser.toBzlmodArtifactDir(groupId, artifactId, version)
-      ),
+      bzlmodDirs = Seq(toBzlmodArtifactDir(groupId, artifactId, version)),
       repositoryNames,
       extDirs,
-      extensionPrefix,
     )
 
   /**
@@ -245,18 +185,15 @@ trait MavenLockFileParser {
       version: String,
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String] = None,
   ): Option[String] =
     findArtifactPath(
       groupId,
       artifactId,
       version,
       fileName = s"$artifactId-$version-sources.jar",
-      bzlmodDirs =
-        MavenLockFileParser.toBzlmodSourcesDirs(groupId, artifactId, version),
+      bzlmodDirs = toBzlmodSourcesDirs(groupId, artifactId, version),
       repositoryNames,
       extDirs,
-      extensionPrefix,
     )
 
   private def findArtifactPath(
@@ -267,7 +204,6 @@ trait MavenLockFileParser {
       bzlmodDirs: Seq[String],
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-      extensionPrefix: Option[String],
   ): Option[String] = {
     val groupPath = groupId.replace('.', '/')
     val workspacePatterns =
@@ -279,54 +215,26 @@ trait MavenLockFileParser {
         fileName,
       )
 
-    def searchExtDirs(
-        entryFilter: AbsolutePath => Boolean,
-        includeDirectWorkspace: Boolean,
-    ): Option[AbsolutePath] =
-      extDirs.collectFirst(
-        Function.unlift { scanned =>
-          findBzlmodJar(
-            scanned,
-            bzlmodDirs,
-            groupPath,
-            artifactId,
-            version,
-            fileName,
-            entryFilter,
-          )
-            .orElse(
-              if (includeDirectWorkspace)
-                findDirectInExternalDir(scanned, workspacePatterns)
-              else None
-            )
-            .orElse(
-              findInBzlmodCentralRepositories(
-                scanned,
-                workspacePatterns,
-                repositoryNames,
-                entryFilter,
-              )
-            )
-        }
-      )
-
-    val inExternalDirs = extensionPrefix match {
-      case Some(prefix) =>
-        searchExtDirs(
-          _.filename.startsWith(prefix),
-          includeDirectWorkspace = false,
+    extDirs.view
+      .flatMap { scanned =>
+        findBzlmodJar(
+          scanned,
+          bzlmodDirs,
+          groupPath,
+          artifactId,
+          version,
+          fileName,
         ).orElse(
-          searchExtDirs(
-            !_.filename.startsWith(prefix),
-            includeDirectWorkspace = true,
+          findInExternalRepositories(
+            scanned,
+            workspacePatterns,
+            repositoryNames,
           )
         )
-      case None =>
-        searchExtDirs(_ => true, includeDirectWorkspace = true)
-    }
-
-    inExternalDirs
+      }
+      .headOption
       .orElse {
+        // Fall back to local Maven cache
         val m2Path = Path.of(
           System.getProperty("user.home"),
           ".m2",
@@ -359,7 +267,8 @@ trait MavenLockFileParser {
    * Find JAR in Bzlmod external directory by matching the trailing repository
    * segment (`+<artifactDir>` in Bazel 8+, `~<artifactDir>` in Bazel 6/7),
    * regardless of whether `rules_jvm_external` was used directly or wrapped by
-   * a custom module extension.
+   * a custom module extension. All copies of a given coordinate are identical
+   * (pinned by checksum), so any extension's copy is acceptable.
    */
   private def findBzlmodJar(
       scanned: ScannedExtDir,
@@ -368,33 +277,19 @@ trait MavenLockFileParser {
       artifactId: String,
       version: String,
       jarName: String,
-      entryFilter: AbsolutePath => Boolean,
   ): Option[AbsolutePath] = {
-    val candidates =
-      artifactDirs
-        .flatMap(dir => scanned.bzlmodEntriesBySuffix.getOrElse(dir, Nil))
-        .filter(entryFilter)
-        .distinct
-
-    candidates.collectFirst(
-      Function.unlift { dir =>
-        val jarPath =
-          dir.resolve(s"file/v1/$groupPath/$artifactId/$version/$jarName")
-        if (jarPath.exists) {
-          scribe.debug(s"Found Bzlmod JAR: $jarPath")
-          Some(jarPath)
-        } else {
-          // Also try without the nested path (some artifacts are directly in the directory)
-          val altJarPath = dir.resolve(s"file/$jarName")
-          if (altJarPath.exists) {
-            scribe.debug(s"Found Bzlmod JAR (alt): $altJarPath")
-            Some(altJarPath)
-          } else {
-            None
-          }
-        }
-      }
-    )
+    val candidates = for {
+      artifactDir <- artifactDirs
+      dir <- scanned.bzlmodEntriesBySuffix.getOrElse(artifactDir, Nil)
+      jarPath <- Seq(
+        dir.resolve(s"file/v1/$groupPath/$artifactId/$version/$jarName"),
+        // some artifacts are directly in the directory
+        dir.resolve(s"file/$jarName"),
+      )
+    } yield jarPath
+    val found = candidates.find(_.exists)
+    found.foreach(jar => scribe.debug(s"Found Bzlmod JAR: $jar"))
+    found
   }
 
 }
