@@ -7,6 +7,7 @@ import java.{util => ju}
 import scala.annotation.tailrec
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
 import scala.util.control.NonFatal
 
 import scala.meta.inputs.Input
@@ -16,6 +17,7 @@ import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.Compilers
 import scala.meta.internal.metals.Directories
 import scala.meta.internal.metals.MetalsEnrichments._
+import scala.meta.internal.metals.ScalaVersions
 import scala.meta.internal.metals.TargetData
 import scala.meta.internal.metals.TextEdits
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
@@ -59,6 +61,7 @@ final class NotebookProvider(
     languageClient: MetalsLanguageClient,
     compilers: () => Compilers,
     buildTargets: BuildTargets,
+    almondVersion: () => String,
 )(implicit ec: ExecutionContext) {
   import NotebookProvider._
 
@@ -67,6 +70,8 @@ final class NotebookProvider(
   private val combinedCache =
     TrieMap.empty[AbsolutePath, CombinedScript]
   private val registeredData = TrieMap.empty[AbsolutePath, TargetData]
+  private val almondApis =
+    TrieMap.empty[AbsolutePath, (b.BuildTargetIdentifier, AlmondApi.Jars)]
 
   def didOpen(
       params: DidOpenNotebookDocumentParams
@@ -201,15 +206,87 @@ final class NotebookProvider(
    */
   private def reregisterTargetData(ipynbPath: AbsolutePath): Unit = {
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
-    for {
-      target <- bestTarget(ipynbPath)
-      if notebooks.contains(ipynbPath)
-    } {
+    val target =
+      bestTarget(ipynbPath).filter(_ => notebooks.contains(ipynbPath))
+    for (target <- target) {
       val data = new TargetData
       scalaCellPaths(ipynbPath).foreach(data.addSourceItem(_, target))
       data.addSourceItem(combinedMarkerPath(ipynbPath), target)
       buildTargets.addData(data)
       registeredData.put(ipynbPath, data)
+    }
+    refreshAlmondApi(ipynbPath, target)
+  }
+
+  /**
+   * The build target and Almond API jars the compiler for `path`, one of
+   * this notebook's cells or its combined script, should use, see
+   * [[AlmondApi]]. None until those jars are resolved, or if they can't be.
+   */
+  def almondApiFor(
+      path: AbsolutePath
+  ): Option[(b.BuildTargetIdentifier, AlmondApi.Jars)] =
+    cells
+      .get(path)
+      .map(_.ipynbPath)
+      .orElse(notebooks.keys.find(combinedMarkerPath(_) == path))
+      .flatMap(almondApis.get)
+
+  /**
+   * Looks up the Almond API for `target`'s Scala version. Fetching it may
+   * take a while, meanwhile cells are typechecked without it, and once it
+   * arrives they're typechecked again with the API and [[AlmondApi.prelude]].
+   */
+  private def refreshAlmondApi(
+      ipynbPath: AbsolutePath,
+      target: Option[b.BuildTargetIdentifier],
+  ): Unit = {
+    val version = almondVersion()
+    val binaryVersion = for {
+      id <- target
+      scalaTarget <- buildTargets.scalaTarget(id)
+    } yield ScalaVersions.scalaBinaryVersionFromFullVersion(
+      scalaTarget.scalaVersion
+    )
+
+    def update(jars: Option[AlmondApi.Jars]): Boolean = {
+      val next = for {
+        id <- target
+        jars <- jars
+      } yield (id, jars)
+      val changed = almondApis.get(ipynbPath) != next
+      if (changed) {
+        next match {
+          case Some(api) => almondApis.put(ipynbPath, api)
+          case None => almondApis.remove(ipynbPath)
+        }
+        combinedCache.remove(ipynbPath)
+      }
+      changed
+    }
+
+    binaryVersion match {
+      case None => update(None)
+      case Some(binary) =>
+        AlmondApi.resolvedNow(version, binary) match {
+          case Some(jars) => update(jars)
+          case None =>
+            // Until the download finishes, cells fall back to the new
+            // target's plain compiler, not the previous target's API.
+            if (
+              almondApis.get(ipynbPath).exists(api => !target.contains(api._1))
+            )
+              update(None)
+            Future(AlmondApi.resolve(version, binary)).foreach { jars =>
+              // Skip it if the notebook was closed, moved to another target
+              // or configured for another Almond version in the meantime:
+              // whatever changed that refreshes it itself.
+              val stillCurrent = notebooks.contains(ipynbPath) &&
+                bestTarget(ipynbPath) == target &&
+                almondVersion() == version
+              if (stillCurrent && update(jars)) triggerDiagnostics(ipynbPath)
+            }
+        }
     }
   }
 
@@ -345,6 +422,7 @@ final class NotebookProvider(
     compilers().didClose(markerPath)
     combinedCache.remove(ipynbPath)
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
+    almondApis.remove(ipynbPath)
     closed :+ markerPath
   }
 
@@ -356,8 +434,22 @@ final class NotebookProvider(
   private def combine(
       ipynbPath: AbsolutePath,
       cellPaths: Vector[AbsolutePath],
-  ): CombinedScript =
-    combinedCache.getOrElseUpdate(ipynbPath, computeCombined(cellPaths))
+  ): CombinedScript = {
+    // Checked on every read, not only when the API changes: a script built
+    // concurrently with that change could otherwise be cached with the
+    // wrong header after the change invalidated the cache.
+    val withPrelude = almondApis.contains(ipynbPath)
+    combinedCache.get(ipynbPath).filter(_.hasPrelude == withPrelude) match {
+      case Some(cached) => cached
+      case None =>
+        val header =
+          if (withPrelude) AlmondApi.prelude + wrapperHeader
+          else wrapperHeader
+        val combined = computeCombined(header, cellPaths, withPrelude)
+        combinedCache.put(ipynbPath, combined)
+        combined
+    }
+  }
 
   /**
    * A bare expression statement (`xs`, `xs.length`, `println(xs)`, ...) —
@@ -370,18 +462,22 @@ final class NotebookProvider(
    * we deliberately don't run (that's execution). Wrapping the concatenation
    * in a throwaway `object` gives the same leniency for free, with no
    * execution: every cell becomes a statement in that object's body, and
-   * every position shift below only has to account for the one extra header
-   * line.
+   * every position shift below only has to account for the header lines.
+   *
+   * With the Almond API available, [[AlmondApi.prelude]] goes above that
+   * object, before any cell.
    */
   private val wrapperHeader = "object Notebook {\n"
   private val wrapperFooter = "\n}\n"
 
   private def computeCombined(
-      cellPaths: Vector[AbsolutePath]
+      header: String,
+      cellPaths: Vector[AbsolutePath],
+      hasPrelude: Boolean,
   ): CombinedScript = {
-    var line = wrapperHeader.count(_ == '\n')
+    var line = header.count(_ == '\n')
     val offsets = Vector.newBuilder[Int]
-    val sb = new StringBuilder(wrapperHeader)
+    val sb = new StringBuilder(header)
     for {
       path <- cellPaths
       text = buffers.get(path).getOrElse("")
@@ -391,7 +487,7 @@ final class NotebookProvider(
       line += text.count(_ == '\n') + 1
     }
     sb.append(wrapperFooter)
-    CombinedScript(sb.toString, offsets.result())
+    CombinedScript(sb.toString, offsets.result(), hasPrelude)
   }
 
   /**
@@ -438,6 +534,10 @@ final class NotebookProvider(
     for {
       diagnostic <- diagnostics
       range <- Option(diagnostic.getRange)
+      // Diagnostics above the first cell are about the wrapper or the
+      // Almond prelude, not anything the user wrote.
+      firstCell <- offsets.headOption
+      if range.getStart.getLine >= firstCell
       idx = ownerIndex(offsets, range.getStart.getLine)
     } {
       range.getStart.setLine(
@@ -516,7 +616,11 @@ object NotebookProvider {
   }
 
   private final case class CellRef(ipynbPath: AbsolutePath, uri: String)
-  private final case class CombinedScript(text: String, offsets: Vector[Int])
+  private final case class CombinedScript(
+      text: String,
+      offsets: Vector[Int],
+      hasPrelude: Boolean,
+  )
 
   /**
    * The cell paths a [[didOpen]]/[[didChange]]/[[didClose]] call newly
