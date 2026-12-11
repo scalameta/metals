@@ -233,6 +233,11 @@ abstract class MetalsLspService(
     languageClient,
     () => compilers,
     buildTargets,
+    // The same version `notebookKernelInstaller` installs the kernel with.
+    () =>
+      userConfig.notebookAlmondVersion.getOrElse(
+        AlmondKernelInstaller.defaultAlmondVersion
+      ),
   )(using ec)
 
   val notebookKernelInstaller = new NotebookKernelInstaller(
@@ -473,6 +478,7 @@ abstract class MetalsLspService(
       sourceMapper,
       worksheetProvider,
       () => referencesProvider,
+      notebookProvider.almondApiFor,
     )
   )
 

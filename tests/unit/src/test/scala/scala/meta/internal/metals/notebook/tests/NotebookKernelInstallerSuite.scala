@@ -79,7 +79,13 @@ class NotebookKernelInstallerSuite extends BaseSuite {
     val almond = new AlmondKernelInstaller(() => dataDir, _ => Nil)
     val buildTargets = BuildTargets.empty
     val provider =
-      new NotebookProvider(Buffers(), client, () => ???, buildTargets)
+      new NotebookProvider(
+        Buffers(),
+        client,
+        () => ???,
+        buildTargets,
+        () => AlmondKernelInstaller.defaultAlmondVersion,
+      )
     val installer = new NotebookKernelInstaller(
       provider,
       buildTargets,

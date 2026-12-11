@@ -21,6 +21,7 @@ import scala.meta.internal.metals.CompilerOffsetParamsUtils
 import scala.meta.internal.metals.CompilerRangeParamsUtils
 import scala.meta.internal.metals.Compilers.PresentationCompilerKey
 import scala.meta.internal.metals.MetalsEnrichments._
+import scala.meta.internal.metals.notebook.AlmondApi
 import scala.meta.internal.mtags.MD5
 import scala.meta.internal.parsing.Trees
 import scala.meta.internal.pc.LogMessages
@@ -95,6 +96,9 @@ class Compilers(
     sourceMapper: SourceMapper,
     worksheetProvider: WorksheetProvider,
     completionItemPriority: () => CompletionItemPriority,
+    notebookAlmondApi: AbsolutePath => Option[
+      (BuildTargetIdentifier, AlmondApi.Jars)
+    ] = _ => None,
 )(implicit ec: ExecutionContextExecutorService, rc: ReportContext)
     extends Cancelable {
 
@@ -1386,8 +1390,44 @@ class Compilers(
     if (!path.isScalaFilename && !path.isJavaFilename) None
     else if (path.isWorksheet)
       loadWorksheetCompiler(path).orElse(fromBuildTarget)
-    else fromBuildTarget
+    else
+      notebookAlmondApi(path)
+        .flatMap { case (targetId, jars) =>
+          loadNotebookCompiler(targetId, jars)
+        }
+        .orElse(fromBuildTarget)
   }
+
+  /**
+   * Notebook cells typecheck against their build target's classpath plus the
+   * Almond API the kernel provides, see [[AlmondApi]]. Shared by every
+   * notebook associated with the same target and Almond version.
+   */
+  private def loadNotebookCompiler(
+      targetId: BuildTargetIdentifier,
+      jars: AlmondApi.Jars,
+  ): Option[PresentationCompiler] =
+    for {
+      scalaTarget <- buildTargets.scalaTarget(targetId)
+      mtags <- mtagsResolver.resolve(scalaTarget.scalaVersion)
+    } yield jcache
+      .computeIfAbsent(
+        PresentationCompilerKey.ScalaNotebookTarget(targetId, jars.classpath),
+        _ =>
+          workDoneProgress.trackBlocking(
+            s"${config.icons().sync}Loading notebook presentation compiler"
+          ) {
+            ScalaLazyCompiler.forWorksheet(
+              scalaTarget,
+              mtags,
+              jars.classpath,
+              jars.sources,
+              search,
+              completionItemPriority(),
+            )
+          },
+      )
+      .await
 
   def loadWorksheetCompiler(
       path: AbsolutePath
@@ -1887,6 +1927,10 @@ object Compilers {
         extends PresentationCompilerKey
     final case class JavaBuildTarget(id: BuildTargetIdentifier)
         extends PresentationCompilerKey
+    final case class ScalaNotebookTarget(
+        id: BuildTargetIdentifier,
+        almondApi: List[Path],
+    ) extends PresentationCompilerKey
     case object DefaultScala extends PresentationCompilerKey
     case object DefaultJava extends PresentationCompilerKey
   }
