@@ -791,7 +791,11 @@ class ConnectionProvider(
                     .compileFiles(
                       buffers.open.toSeq.map((_, Fingerprint.empty))
                     )
-                    .ignoreValue
+                    // The build server (e.g. Bloop) might populate the classes
+                    // directory of a new connection during the first compilation
+                    // without sending `build/taskFinish` if it's a no-op, so
+                    // presentation compilers created before wouldn't see the classes.
+                    .flatMap(_ => resetPresentationCompilers())
                 } else {
                   Future.successful(())
                 },
