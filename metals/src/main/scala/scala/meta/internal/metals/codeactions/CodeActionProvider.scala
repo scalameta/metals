@@ -72,6 +72,8 @@ final class CodeActionProvider(
     new AddMissingReturnStatement(javaTrees, buffers),
     new ChangeVariableType(compilers),
     new JavaExtractMethodCodeAction(javaTrees, compilers),
+    new JavaReplaceVarWithType(compilers, buffers),
+    new JavaReplaceTypeWithVar(compilers, buffers),
   )
 
   def actionsForParams(params: l.CodeActionParams): List[CodeAction] = {
