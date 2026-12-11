@@ -278,10 +278,12 @@ final class NotebookProvider(
             )
               update(None)
             Future(AlmondApi.resolve(version, binary)).foreach { jars =>
-              // Skip it if the notebook was closed or moved to another
-              // target in the meantime, that call refreshes it itself.
+              // Skip it if the notebook was closed, moved to another target
+              // or configured for another Almond version in the meantime:
+              // whatever changed that refreshes it itself.
               val stillCurrent = notebooks.contains(ipynbPath) &&
-                bestTarget(ipynbPath) == target
+                bestTarget(ipynbPath) == target &&
+                almondVersion() == version
               if (stillCurrent && update(jars)) triggerDiagnostics(ipynbPath)
             }
         }

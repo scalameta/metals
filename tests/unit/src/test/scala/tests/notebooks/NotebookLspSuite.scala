@@ -1093,6 +1093,19 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
           client.diagnostics.getOrElse(cellPath("c1"), Seq.empty).isEmpty &&
             client.diagnostics.getOrElse(cellPath("c2"), Seq.empty).nonEmpty,
       )
+      // Otherwise the cells use the target's own compiler, and this test
+      // wouldn't exercise the notebook's.
+      _ = assertEquals(
+        client.diagnostics.getOrElse(cellPath("c1"), Seq.empty),
+        Seq.empty,
+        "the Almond API should be available",
+      )
+      _ = assert(
+        client.diagnostics
+          .getOrElse(cellPath("c2"), Seq.empty)
+          .exists(_.getMessageAsString.contains("bar")),
+        s"expected a missing `bar` error, got: ${client.diagnostics.get(cellPath("c2"))}",
+      )
       _ <- server.didChange("a/src/main/scala/a/A.scala")(
         _.replace("def foo: Int = 1", "def foo: Int = 1; def bar: Int = 2")
       )
