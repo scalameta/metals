@@ -152,6 +152,9 @@ class CompilerConfiguration(
 
   sealed trait MtagsPresentationCompiler {
     protected def awaitCompiler: PresentationCompiler
+
+    /** The compiler when it is ready, without waiting for it. */
+    def loadedCompiler: Option[PresentationCompiler] = Some(awaitCompiler)
     def shutdown(): Unit
     @volatile var lastAccessedMs: Long = time.currentMillis()
     final def await: PresentationCompiler = {
@@ -253,6 +256,8 @@ class CompilerConfiguration(
 
     protected val presentationCompilerRef =
       new ju.concurrent.atomic.AtomicReference[PresentationCompiler]()
+    override def loadedCompiler: Option[PresentationCompiler] =
+      Option(presentationCompilerRef.get())
 
     protected val cancelCompilerPromise: Promise[Unit] = Promise[Unit]()
     protected val presentationCompilerFuture: Future[PresentationCompiler] = {
@@ -479,6 +484,45 @@ class CompilerConfiguration(
         completionItemPriority,
         fallbackClasspaths.javaCompilerClasspath(),
       ).await
+  }
+
+  // A plain class: Compilers removes a failed instance by identity.
+  class KotlinLazyCompiler(
+      val buildTargetId: BuildTargetIdentifier,
+      search: SymbolSearch,
+      completionItemPriority: CompletionItemPriority,
+  ) extends LazyCompiler {
+
+    protected def newCompiler(
+        classpath: Seq[Path],
+        srcFiles: Supplier[ju.List[Path]] = () => Nil.asJava,
+    ): PresentationCompiler = {
+      val pc = configure(
+        embedded.kotlinPresentationCompiler(),
+        search,
+        completionItemPriority,
+      ).newInstance(
+        buildTargetId.getUri(),
+        classpath.asJava,
+        Nil.asJava,
+        srcFiles,
+      )
+      // The session reads open files from their buffers.
+      val sources =
+        buildTargets.buildTargetTransitiveSources(buildTargetId).toSet
+      for {
+        path <- buffers.open
+        if (path.isJavaFilename || path.isKotlinFilename) && sources(path)
+      } pc.didChange(
+        CompilerVirtualFileParams(
+          path.toNIO.toUri,
+          path.toInputFromBuffers(buffers).text,
+        )
+      )
+      pc
+    }
+
+    protected def fallback: PresentationCompiler = newCompiler(Nil)
   }
 
   private val mtagsLogger = LoggerFactory.getLogger("mtags")
