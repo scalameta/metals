@@ -140,6 +140,18 @@ class KotlinMtags(
       }
     }
 
+  // The search for subtypes of `Name` queries `Name:`, which the Java and
+  // Scala indexers also emit for each parent.
+  private def recordSupertype(id: Token.Ident): Unit =
+    if (includeFuzzyReferences)
+      visitFuzzyReferenceOccurrence(
+        s.SymbolOccurrence(
+          symbol = id.name + ":",
+          role = s.SymbolOccurrence.Role.REFERENCE,
+          range = Some(pos(id).toRange)
+        )
+      )
+
   private def pos(id: Token.Ident): Position =
     Position.Range(input, id.start, id.end)
 
@@ -358,8 +370,9 @@ class KotlinMtags(
         if (parents.nonEmpty)
           overridden += ((
             classSymbol,
-            parents.map(UnresolvedOverriddenSymbol(_))
+            parents.map(p => UnresolvedOverriddenSymbol(p.name))
           ))
+        parents.foreach(recordSupertype)
         skipHeader()
         if (isSym(peek(), '{')) {
           next()
@@ -513,14 +526,17 @@ class KotlinMtags(
     }
   }
 
-  /** Reads `: A, B<T>(), C by delegate` and returns the type names. */
-  private def parseSupertypes(): List[String] = {
+  /**
+   * Reads `: A, B<T>(), C by delegate` and returns the name token of each
+   * type.
+   */
+  private def parseSupertypes(): List[Token.Ident] = {
     if (!isSym(peek(), ':')) return Nil
     next()
-    val parents = List.newBuilder[String]
+    val parents = List.newBuilder[Token.Ident]
     var continue = true
     while (continue) {
-      var last: Option[String] = None
+      var last: Option[Token.Ident] = None
       var inType = true
       while (inType) {
         peek() match {
@@ -529,7 +545,7 @@ class KotlinMtags(
             skipAnnotation()
           case id: Token.Ident if id.name != "by" && id.name != "where" =>
             next()
-            last = Some(id.name)
+            last = Some(id)
             if (isSym(peek(), '.')) next() else inType = false
           case _ => inType = false
         }

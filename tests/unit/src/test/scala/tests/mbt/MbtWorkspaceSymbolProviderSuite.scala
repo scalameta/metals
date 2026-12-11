@@ -158,6 +158,59 @@ class MbtWorkspaceSymbolSearchSuite extends munit.FunSuite {
     )
   }
 
+  test("kotlin") {
+    FileLayout.fromString(
+      """|/com/Account.kt
+         |package com
+         |
+         |class Account(val owner: String) {
+         |  fun deposit(amount: Long) {}
+         |  companion object {
+         |    fun empty(): Account = Account("")
+         |  }
+         |}
+         |
+         |object AccountRegistry
+         |
+         |fun openAccount(owner: String): Account = Account(owner)
+         |""".stripMargin,
+      root = workspace(),
+    )
+    val provider = newProvider()
+    workspace.executeCommand("git init -b main")
+    workspace.gitCommitAllChanges()
+    assertEquals(
+      provider.onReindex().awaitBackgroundJobs(),
+      IndexingStats(totalFiles = 1, updatedFiles = 1),
+    )
+    assertNoDiff(
+      formatSymbols(provider.queryWorkspaceSymbol("Account")),
+      """
+        |Object AccountRegistry com.
+        |Class Account com.
+        |Method openAccount com.
+        |""".stripMargin,
+    )
+    assertNoDiff(
+      formatSymbols(provider.queryWorkspaceSymbol("openAcc")),
+      """
+        |Method openAccount com.
+        |""".stripMargin,
+    )
+    // A new provider reads the Kotlin entries from .metals/index.mbt.
+    val reopened = newProvider()
+    assertEquals(
+      reopened.onReindex().awaitBackgroundJobs(),
+      IndexingStats(totalFiles = 1, updatedFiles = 0),
+    )
+    assertNoDiff(
+      formatSymbols(reopened.queryWorkspaceSymbol("openAcc")),
+      """
+        |Method openAccount com.
+        |""".stripMargin,
+    )
+  }
+
   test("turbine-indexes-proto-java-package-with-protobuf-lsp-disabled") {
     FileLayout.fromString(
       """
@@ -297,6 +350,41 @@ message Dependency {}
         Paths.get("com/BaseTest.java").toString(),
         Paths.get("com/SubTest.java").toString(),
       ),
+    )
+    assertEquals(
+      candidates.map(_.candidateSymbol).toSet,
+      Set("com/BaseTest#", "com/SubTest#"),
+    )
+  }
+
+  test("candidate-test-classes-kotlin") {
+    FileLayout.fromString(
+      """|/com/BaseTest.kt
+         |package com
+         |import org.junit.Test
+         |open class BaseTest {
+         |  @Test
+         |  fun runs() {}
+         |}
+         |/com/SubTest.kt
+         |package com
+         |class SubTest : BaseTest()
+         |/com/Helper.kt
+         |package com
+         |class Helper {
+         |  fun runs() {}
+         |}
+         |""".stripMargin,
+      root = workspace(),
+    )
+    val provider = newProvider()
+    workspace.executeCommand("git init -b main")
+    workspace.gitCommitAllChanges()
+    provider.onReindex().awaitBackgroundJobs()
+    val candidates = provider.candidateTestClasses(
+      _ => true,
+      TestFrameworkSymbolRegistry.annotationSymbols,
+      TestFrameworkSymbolRegistry.baseParentSymbols,
     )
     assertEquals(
       candidates.map(_.candidateSymbol).toSet,
