@@ -59,4 +59,17 @@ class JarSourcesProviderSuite extends BaseSuite {
     } yield ()
   }
 
+  test("download-non-transitive") {
+    for {
+      sources <- JarSourcesProvider.fetchDependencySources(sbtDap)
+    } yield {
+      val names = sources.map(_.getFileName().toString())
+      assert(names.nonEmpty)
+      assert(
+        names.forall(_.startsWith("sbt-debug-adapter")),
+        s"Expected only sbt-debug-adapter artifacts, got: ${names.mkString(", ")}",
+      )
+    }
+  }
+
 }
