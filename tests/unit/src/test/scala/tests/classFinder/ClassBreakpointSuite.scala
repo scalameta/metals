@@ -159,6 +159,20 @@ class ClassBreakpointSuite extends BaseClassFinderSuite {
     scalaVersion = V.scala3,
   )
 
+  check(
+    "opaque-type-companion",
+    """|package a
+       |opaque type Foo = Int
+       |object Foo {
+       |  def apply(i: Int): Foo = {
+       |>>  i
+       |  }
+       |}
+       |""".stripMargin,
+    "a.Main$package$Foo$",
+    scalaVersion = V.scala3,
+  )
+
   def check(
       name: TestOptions,
       original: String,
