@@ -119,6 +119,11 @@ jobs:
             name: Scala cross tests
             os: ubuntu-latest
             java: "17"
+          - type: mtags-scala3
+            command: sbt mtags-3/compile
+            name: mtags on Scala 3
+            os: ubuntu-latest
+            java: "17"
           - type: mtags-java
             command: sbt javapc/test
             name: Scala javapc tests

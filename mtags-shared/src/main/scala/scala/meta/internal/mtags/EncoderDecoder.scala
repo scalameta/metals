@@ -4,7 +4,7 @@ class EncoderDecoder(escapeChar: Char, unsafeChars: Set[Char]) {
 
   protected val toEscape: Map[Char, String] =
     unsafeChars
-      .map(char => char -> (escapeChar + char.toHexString))
+      .map(char => char -> (escapeChar + char.toInt.toHexString))
       .toMap
 
   protected val toDecode: Map[String, Char] =

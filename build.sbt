@@ -448,6 +448,21 @@ lazy val mtagsShared = project
   )
   .dependsOn(interfaces, jsemanticdb)
 
+// mtags and mtags-shared compiled with Scala 3. These are separate projects, because
+// adding Scala 3 to `crossScalaVersions` of the original ones lets `+` and `++` move them
+// to Scala 3 while the modules depending on them stay on 2.13.
+val scala3Variant = Seq(
+  scalaVersion := V.scala3,
+  crossScalaVersions := List(V.scala3),
+  publish / skip := true,
+)
+
+lazy val mtagsShared3 = mtagsShared
+  .withId("mtags-shared-3")
+  .settings(scala3Variant)
+  .settings(target := baseDirectory.value / "target" / "scala-3-variant")
+  .disablePlugins(ScalafixPlugin, BloopPlugin)
+
 def multiScalaDirectories(root: File, scalaVersion: String) = {
   val base = root / "src" / "main"
   val result = mutable.ListBuffer.empty[File]
@@ -560,6 +575,18 @@ lazy val mtags = project
   )
   .dependsOn(mtagsShared, `semanticdb-protoc`)
   .enablePlugins(BuildInfoPlugin)
+
+lazy val mtags3 = project
+  .withId("mtags-3")
+  .in(file("mtags"))
+  .settings(sharedSettings, mtagsSettings, scala3Variant)
+  .settings(
+    moduleName := "mtags",
+    target := baseDirectory.value / "target" / "scala-3-variant",
+  )
+  .dependsOn(mtagsShared3, `semanticdb-protoc`)
+  .enablePlugins(BuildInfoPlugin)
+  .disablePlugins(ScalafixPlugin, BloopPlugin)
 
 val toolchainJavaOptions = List(
   "--add-modules",
