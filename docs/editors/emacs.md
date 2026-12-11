@@ -134,6 +134,29 @@ variable properly.
 
 ```
 
+## Running Metals commands
+
+Parts of this page and the shared sections below refer to Metals commands such
+as `metals.new-scala-file` or `metals.scalafix-run`. These are
+[server commands](../integrations/new-editor.md#metals-server-commands) that the
+editor asks Metals to run through the LSP `workspace/executeCommand` request.
+
+`lsp-metals` wraps most of them as interactive Emacs commands named
+`lsp-metals-*`, which you run with `M-x`. For example:
+
+| Metals command          | Emacs command                    |
+| ----------------------- | -------------------------------- |
+| `metals.build-import`   | `M-x lsp-metals-build-import`    |
+| `metals.doctor-run`     | `M-x lsp-metals-doctor-run`      |
+| `metals.new-scala-file` | `M-x lsp-metals-new-scala-file`  |
+| `metals.scalafix-run`   | `M-x lsp-metals-run-scalafix`    |
+
+Type `M-x lsp-metals-` and press `TAB` to list all of them.
+
+Eglot has no interactive command to run arbitrary server commands, but you can
+call one from Emacs Lisp, for example with
+`M-: (eglot-execute (eglot-current-server) '(:command "build-import"))`.
+
 ## LSP Tips
 
 ### Show navigable stack trace
