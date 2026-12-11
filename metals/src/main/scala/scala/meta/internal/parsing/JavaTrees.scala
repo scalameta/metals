@@ -27,6 +27,7 @@ import com.sun.source.tree.Tree
 import com.sun.source.tree.TypeCastTree
 import com.sun.source.tree.VariableTree
 import com.sun.source.util.TreePathScanner
+import com.sun.source.util.TreeScanner
 import com.sun.tools.javac.file.JavacFileManager
 import com.sun.tools.javac.parser.ParserFactory
 import com.sun.tools.javac.tree.JCTree
@@ -49,6 +50,61 @@ class JavaTrees(buffers: Buffers) {
   def didClose(source: AbsolutePath): Unit = {
     trees.remove(source)
   }
+
+  /**
+   * Top-level type declarations of the file, with the offsets of the whole
+   * declaration (modifiers and annotations included, a leading Javadoc is not)
+   * and of its header, e.g. `class Foo`.
+   */
+  def topLevelTypes(source: AbsolutePath): List[JavaTopLevelType] = (for {
+    text <- text(source)
+    cu <- get(source)
+    positions = new TreePositions(cu)
+  } yield cu
+    .getTypeDecls()
+    .asScala
+    .toList
+    .collect { case cls: ClassTree =>
+      val start = positions.startPos(cls)
+      val end = positions.endPos(cls)
+      // annotations are part of the modifiers, so the name is searched after them
+      val modifiersEnd = math.max(positions.endPos(cls.getModifiers()), start)
+      for {
+        nameStart <- Positions.findNameOffset(
+          text,
+          modifiersEnd,
+          end,
+          cls.getSimpleName().toString(),
+        )
+        headerStart = text.indexWhere(!_.isWhitespace, modifiersEnd)
+      } yield JavaTopLevelType(
+        cls,
+        start,
+        end,
+        headerStart = math.min(headerStart, nameStart),
+        nameEnd = nameStart + cls.getSimpleName().length(),
+      )
+    }
+    .flatten).getOrElse(Nil)
+
+  /**
+   * A sealed type without a `permits` clause infers its subtypes from the
+   * file, so they have to stay in it. Nested types are taken into account.
+   */
+  def hasSealedWithoutPermits(source: AbsolutePath): Boolean =
+    get(source).exists { cu =>
+      var found = false
+      new TreeScanner[Unit, Unit] {
+        override def visitClass(node: ClassTree, p: Unit): Unit = {
+          if (
+            node.getModifiers().getFlags().contains(Modifier.SEALED) &&
+            node.getPermitsClause().isEmpty()
+          ) found = true
+          super.visitClass(node, p)
+        }
+      }.scan(cu, ())
+      found
+    }
 
   def findEnclosingJavaClass(
       source: AbsolutePath,
@@ -801,6 +857,16 @@ object JavaTrees {
     text.substring(text.lastIndexOf('\n', offset - 1) + 1, offset)
 
   private case class PositionWithOffset(position: l.Position, offset: Int)
+}
+
+case class JavaTopLevelType(
+    tree: ClassTree,
+    startOffset: Int,
+    endOffset: Int,
+    headerStart: Int,
+    nameEnd: Int,
+) {
+  def name: String = tree.getSimpleName().toString()
 }
 
 case class InsertPoint(
