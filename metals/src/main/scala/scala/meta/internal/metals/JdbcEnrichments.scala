@@ -7,10 +7,10 @@ import java.sql.ResultSet
 import scala.util.control.NonFatal
 
 object JdbcEnrichments {
-  implicit class XtensionConnection(conn: Connection) {
-    private val errorMessage =
-      "You might need to remove the metals.mv.db file and restart Metals."
+  private val errorMessage =
+    "You might need to remove the metals.mv.db file and restart Metals."
 
+  extension (conn: Connection) {
     private def handleError(e: Throwable): Unit =
       if (!H2ConnectionProvider.recoverIfBroken(conn, e))
         scribe.error(errorMessage, e)

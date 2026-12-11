@@ -26,7 +26,7 @@ class MbtLogicalPackageProviderSuite extends munit.FunSuite {
         UserConfiguration.default.copy(
           workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT
         ),
-    )(munitExecutionContext)
+    )(using munitExecutionContext)
 
   def check(layout: String, expected: String): Unit = {
     FileLayout.fromString(layout, root = workspace())

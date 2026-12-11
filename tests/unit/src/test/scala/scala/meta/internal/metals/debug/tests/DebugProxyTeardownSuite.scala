@@ -20,7 +20,7 @@ import tests.BaseSuite
  * before the trailing output had been drained.
  */
 class DebugProxyTeardownSuite extends BaseSuite {
-  implicit val ec: ExecutionContext = ExecutionContext.global
+  given ec: ExecutionContext = ExecutionContext.global
 
   test("client-disconnect-waits-for-server-drain") {
     val server = Promise[Unit]()

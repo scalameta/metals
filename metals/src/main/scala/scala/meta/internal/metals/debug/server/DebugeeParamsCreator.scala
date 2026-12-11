@@ -38,7 +38,7 @@ class DebugeeParamsCreator(buildTargetClasses: BuildTargetClasses) {
       cancelPromise: Promise[Unit],
       isTests: Boolean,
       jvmRunEnvironmentFuture: Option[Future[Option[JvmEnvironmentItem]]] = None,
-  )(implicit ec: ExecutionContext): Either[String, Future[DebugeeProject]] = {
+  )(using ExecutionContext): Either[String, Future[DebugeeProject]] = {
     for {
       target <- buildTargets
         .jvmTarget(id)

@@ -43,7 +43,7 @@ final class ReferenceProvider(
     buildTargets: BuildTargets,
     compilers: Compilers,
     scalaVersionSelector: ScalaVersionSelector,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends SemanticdbFeatureProvider
     with CompletionItemPriority {
   val index: TrieMap[Path, IdentifierIndex.MaybeStaleIndexEntry] =
@@ -172,7 +172,7 @@ final class ReferenceProvider(
       params: ReferenceParams,
       findRealRange: AdjustRange = noAdjustRange,
       includeSynthetics: Synthetic => Boolean = _ => true,
-  )(implicit report: ReportContext): Future[List[ReferencesResult]] = {
+  )(using report: ReportContext): Future[List[ReferencesResult]] = {
     val source = params.getTextDocument.getUri.toAbsolutePath
     val textDoc = semanticdbs().textDocument(source)
     val supportsPcRefs = source.isJava ||
@@ -563,7 +563,7 @@ final class ReferenceProvider(
   private[metals] def allPathsFor(
       source: AbsolutePath,
       isSymbol: Set[String],
-  )(implicit ec: ExecutionContext): Future[Set[AbsolutePath]] = {
+  )(using ExecutionContext): Future[Set[AbsolutePath]] = {
     buildTargets
       .inverseSourcesBspAll(source)
       .map(buildTargets =>

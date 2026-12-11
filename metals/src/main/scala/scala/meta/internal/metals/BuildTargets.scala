@@ -166,7 +166,7 @@ final class BuildTargets private (
   def fullClasspath(
       id: BuildTargetIdentifier,
       cancelPromise: Promise[Unit],
-  )(implicit ec: ExecutionContext): Option[Future[List[AbsolutePath]]] =
+  )(using ExecutionContext): Option[Future[List[AbsolutePath]]] =
     targetClasspath(id, cancelPromise).map { lazyClasspath =>
       lazyClasspath.map { classpath =>
         classpath.map(_.toAbsolutePath).collect {
@@ -184,7 +184,7 @@ final class BuildTargets private (
   def targetClasspath(
       id: BuildTargetIdentifier,
       cancelPromise: Promise[Unit],
-  )(implicit executionContext: ExecutionContext): Option[Future[List[String]]] =
+  )(using ExecutionContext): Option[Future[List[String]]] =
     data.fromOptions(_.targetClasspath(id, cancelPromise))
 
   def hasScalaLibrary(id: BuildTargetIdentifier): Boolean =
@@ -348,7 +348,7 @@ final class BuildTargets private (
 
   def inverseSourcesBsp(
       source: AbsolutePath
-  )(implicit ec: ExecutionContext): Future[Option[BuildTargetIdentifier]] = {
+  )(using ExecutionContext): Future[Option[BuildTargetIdentifier]] = {
     inverseSources(source) match {
       case None =>
         bspInverseSources(source).map(_.maxByOption(buildTargetsOrder))
@@ -359,7 +359,7 @@ final class BuildTargets private (
 
   def inverseSourcesBspAll(
       source: AbsolutePath
-  )(implicit ec: ExecutionContext): Future[List[BuildTargetIdentifier]] = {
+  )(using ExecutionContext): Future[List[BuildTargetIdentifier]] = {
     inverseSourcesAll(source) match {
       case Nil => bspInverseSources(source).map(_.toList)
       case some =>
@@ -369,7 +369,7 @@ final class BuildTargets private (
 
   def bspInverseSources(
       source: AbsolutePath
-  )(implicit ec: ExecutionContext): Future[Iterator[BuildTargetIdentifier]] = {
+  )(using ExecutionContext): Future[Iterator[BuildTargetIdentifier]] = {
     val identifier = new TextDocumentIdentifier(
       source.toTextDocumentIdentifier.getUri()
     )
@@ -394,7 +394,7 @@ final class BuildTargets private (
   def bspSync(
       source: AbsolutePath,
       mode: String,
-  )(implicit ec: ExecutionContext): Option[Future[WorkspaceSyncResult]] = {
+  )(using ExecutionContext): Option[Future[WorkspaceSyncResult]] = {
     val connections =
       data.fromIterators(_.targetToConnectionId.values.iterator).distinct
     val syncConnections = connections.filter(_.supportsSyncMethod)

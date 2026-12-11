@@ -190,7 +190,7 @@ class NewProjectLspSuite extends BaseLspSuite("new-project") {
       expectedContent: String,
       customTemplate: Option[String] = None,
       templateFromg8Site: Option[String] = None,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     test(testName) {
 
       val tmpDirectory =

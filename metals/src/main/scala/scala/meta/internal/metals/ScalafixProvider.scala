@@ -55,7 +55,7 @@ case class ScalafixProvider(
     buildHasErrors: AbsolutePath => Boolean,
     diagnostics: Diagnostics,
     statusBar: StatusBar,
-)(implicit ec: ExecutionContext, rc: ReportContext)
+)(using ec: ExecutionContext, rc: ReportContext)
     extends SemanticdbFeatureProvider {
   import ScalafixProvider.*
   private val scalafixCache = TrieMap.empty[ScalaVersion, Scalafix]
@@ -101,7 +101,13 @@ case class ScalafixProvider(
 
   def runAllRules(file: AbsolutePath): Future[List[l.TextEdit]] = {
     val definedRules = rulesFromScalafixConf()
-    runRules(file, definedRules.toList)
+    if (definedRules.isEmpty) {
+      scribe.warn(s"No Scalafix rules defined, skipping Scalafix for $file")
+      languageClient.showMessage(Messages.noScalafixRules)
+      Future.successful(Nil)
+    } else {
+      runRules(file, definedRules.toList)
+    }
   }
 
   def runRulesOrPrompt(
@@ -239,6 +245,7 @@ case class ScalafixProvider(
               scribe.error(file.toString, scalafixError)
               scribe.error(additionalDeps.toString)
               val exception = ScalafixRunException(scalafixError)
+              val willRetry = !retried && hasStaleOrMissingSemanticdb(results)
               if (!silent) {
                 if (
                   scalafixError.startsWith("Unknown rule") ||
@@ -246,10 +253,13 @@ case class ScalafixProvider(
                 ) {
                   languageClient
                     .showMessage(Messages.unknownScalafixRules(scalafixError))
+                } else if (!willRetry) {
+                  languageClient
+                    .showMessage(Messages.scalafixFailed(scalafixError))
                 }
                 scribe.error(scalafixError, exception)
               }
-              if (!retried && hasStaleOrMissingSemanticdb(results)) {
+              if (willRetry) {
                 // Retry, since the semanticdb might be stale
                 runScalafixRules(
                   file,

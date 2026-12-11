@@ -29,7 +29,7 @@ abstract class BaseImportSuite(
     currentDigest(workspace).getOrElse {
       fail("no checksum for workspace")
     }
-  def assertNoStatus()(implicit loc: Location): Unit =
+  def assertNoStatus()(using Location): Unit =
     server.server.tables.digests
       .getStatus(currentChecksum()) match {
       case Some(value) =>
@@ -39,7 +39,7 @@ abstract class BaseImportSuite(
     }
   def assertStatus(
       fn: Digest.Status => Boolean
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val checksum = currentChecksum()
     server.server.tables.digests.getStatus(checksum) match {
       case Some(status) =>

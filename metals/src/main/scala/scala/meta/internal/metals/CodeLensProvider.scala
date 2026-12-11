@@ -14,7 +14,7 @@ final class CodeLensProvider(
     codeLensProviders: List[CodeLens],
     semanticdbs: () => Semanticdbs,
     stacktraceAnalyzer: StacktraceAnalyzer,
-)(implicit val ec: ExecutionContext) {
+)(using val ec: ExecutionContext) {
   // code lenses will be refreshed after compilation or when workspace gets indexed
   def findLenses(path: AbsolutePath): Future[Seq[l.CodeLens]] = {
     if (stacktraceAnalyzer.isStackTraceFile(path)) {

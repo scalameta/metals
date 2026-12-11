@@ -19,7 +19,7 @@ class ImplementAbstractMembers(compilers: Compilers) extends CodeAction {
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
     Future
       .sequence(
         params
@@ -51,7 +51,7 @@ class ImplementAbstractMembers(compilers: Compilers) extends CodeAction {
       diagnostic: l.Diagnostic,
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Option[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Option[l.CodeAction]] = {
     val textDocumentPositionParams = new l.TextDocumentPositionParams(
       params.getTextDocument(),
       diagnostic.getRange.getStart(),

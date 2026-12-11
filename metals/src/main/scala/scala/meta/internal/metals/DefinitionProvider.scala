@@ -67,7 +67,7 @@ final class DefinitionProvider(
     sourceMapper: SourceMapper,
     userConfig: () => UserConfiguration,
     mbt: MbtWorkspaceSymbolProvider,
-)(implicit ec: ExecutionContext, rc: ReportContext) {
+)(using ec: ExecutionContext, rc: ReportContext) {
 
   private val fallback = new FallbackDefinitionProvider(trees, index)
   private val protobufDefinitions = new DefinitionProviderProtobufSupport(
@@ -689,19 +689,20 @@ class DefinitionProviderReportBuilder(
     symbol.contains("UNKNOWN_BECAUSE_WE_HAVENT_HANDLED_LOCALS_YET") ||
     symbol.endsWith("/") // Ignore packages
   }
-  def build(scalaVersionSelector: ScalaVersionSelector): Option[Report] = {
-
+  private def shouldProduceReport(
+      scalaVersionSelector: ScalaVersionSelector
+  ): Boolean = {
     val text = buffers.get(path).getOrElse("")
-    val dialect = scalaVersionSelector.getDialect(path)
-    val tokens = text.safeTokenize(using dialect)
-    def shouldOfferDefinition(token: Token) = token match {
-      case token: Token.Ident if !Scala3SoftKeywords.contains(token.text) =>
-        true
-      case _: Token.Interpolation.Id => true
-      case _ => false
-    }
-    val shouldProduceReport =
-      text.nonEmpty && tokens.toOption.toList.flatMap(_.tokens).exists {
+    text.nonEmpty && {
+      val dialect = scalaVersionSelector.getDialect(path)
+      val tokens = text.safeTokenize(using dialect)
+      def shouldOfferDefinition(token: Token) = token match {
+        case token: Token.Ident if !Scala3SoftKeywords.contains(token.text) =>
+          true
+        case _: Token.Interpolation.Id => true
+        case _ => false
+      }
+      tokens.toOption.toList.flatMap(_.tokens).exists {
         case token
             if token.pos.contains(
               params.getPosition()
@@ -709,13 +710,16 @@ class DefinitionProviderReportBuilder(
           true
         case _ => false
       }
+    }
+  }
 
+  def build(scalaVersionSelector: ScalaVersionSelector): Option[Report] = {
     compilerDefn match {
       case Some(compilerDefn)
           if !foundScalaDocDef &&
             compilerDefn.isEmpty &&
             !symbolDefinitelyHasNoDefinition(compilerDefn.querySymbol) &&
-            !compilerDefn.querySymbol.endsWith("/") && shouldProduceReport =>
+            shouldProduceReport(scalaVersionSelector) =>
 
         Some(
           Report(

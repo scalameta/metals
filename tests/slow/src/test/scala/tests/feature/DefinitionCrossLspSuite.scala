@@ -118,7 +118,7 @@ class DefinitionCrossLspSuite
         query: String,
         assertUri: String => Boolean,
         clue: String,
-    )(implicit l: Location): Future[Unit] = {
+    )(using Location): Future[Unit] = {
       definitionsAt(file, query).map { locs =>
         assert(locs.size >= 1, s"Expected at least one location")
         val uri = locs.head.getUri()

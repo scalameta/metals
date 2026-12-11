@@ -177,7 +177,7 @@ abstract class MetalsLspService(
     }
   }
 
-  implicit val executionContext: ExecutionContextExecutorService = ec
+  given executionContext: ExecutionContextExecutorService = ec
 
   protected val embedded: Embedded = register(
     new Embedded(folder, workDoneProgress)
@@ -190,7 +190,7 @@ abstract class MetalsLspService(
   val buildTargets: BuildTargets =
     BuildTargets.from(folder, mainBuildTargetsData, tables)
 
-  implicit val reports: StdReportContext = new StdReportContext(
+  given reports: StdReportContext = new StdReportContext(
     folder.toNIO,
     _.flatMap { uri =>
       for {

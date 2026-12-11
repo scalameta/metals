@@ -3,7 +3,7 @@ package tests
 import org.eclipse.lsp4j as l
 
 object TestOrderings {
-  implicit val lspRange: Ordering[l.Range] = new Ordering[l.Range] {
+  given lspRange: Ordering[l.Range] = new Ordering[l.Range] {
     override def compare(a: l.Range, b: l.Range): Int = {
       val byLine = Integer.compare(
         a.getStart.getLine,
@@ -20,6 +20,6 @@ object TestOrderings {
       }
     }
   }
-  implicit val lspLocation: Ordering[l.Location] =
+  given lspLocation: Ordering[l.Location] =
     Ordering.by(loc => (loc.getUri(), loc.getRange()))
 }

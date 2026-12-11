@@ -162,7 +162,7 @@ class CreateNewSymbolLspSuite extends BaseCodeActionLspSuite("createNew") {
       selectedActionIndex: Int = 0,
       expectNoDiagnostics: Boolean = true,
       expectedMessages: Option[String] = None,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val path = "a/src/main/scala/a/A.scala"
     test(name) {
       cleanWorkspace()

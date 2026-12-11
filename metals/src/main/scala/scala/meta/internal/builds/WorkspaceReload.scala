@@ -57,7 +57,7 @@ final class WorkspaceReload(
   def requestReload(
       buildTool: BuildTool,
       digest: String,
-  )(implicit ec: ExecutionContext): Future[Confirmation] = {
+  )(using ExecutionContext): Future[Confirmation] = {
     if (action() == BuildChangedAction.None) {
       // I'm not 100% sure when this gets called, but we don't have to spam the user
       // with a popup if it's triggered regularly behind the scenes. The logs

@@ -24,10 +24,10 @@ import tools.jackson.databind.json.JsonMapper
 
 /** Spawns metals-mcp server as a subprocess and communicates via stdin/stdout. */
 class TestMcpStdioClient(
-    workspacePath: Path,
+    val workspacePath: Path,
     classpath: String,
     mainClass: String = "scala.meta.metals.McpMain",
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends TestMcpBaseClient {
 
   private val jsonMapper = new JacksonMcpJsonMapper(
@@ -100,12 +100,6 @@ class TestMcpStdioClient(
     symbolTypes.foreach(symbolTypeArray.add)
     params.set("symbolType", symbolTypeArray)
     callTool("typed-glob-search", params).map(_.mkString)
-  }
-
-  def globSearch(query: String): Future[String] = {
-    val params = objectMapper.createObjectNode()
-    params.put("query", query)
-    callTool("glob-search", params).map(_.mkString)
   }
 
   def inspect(
@@ -223,7 +217,7 @@ object TestMcpStdioClient {
   /** Creates a client using the current classpath (for tests running in sbt). */
   def apply(
       workspacePath: Path
-  )(implicit ec: ExecutionContext): TestMcpStdioClient = {
+  )(using ExecutionContext): TestMcpStdioClient = {
     val classpath = System.getProperty("java.class.path")
     new TestMcpStdioClient(workspacePath, classpath)
   }
@@ -231,7 +225,7 @@ object TestMcpStdioClient {
   def withClasspath(
       workspacePath: Path,
       classpath: String,
-  )(implicit ec: ExecutionContext): TestMcpStdioClient = {
+  )(using ExecutionContext): TestMcpStdioClient = {
     new TestMcpStdioClient(workspacePath, classpath)
   }
 }

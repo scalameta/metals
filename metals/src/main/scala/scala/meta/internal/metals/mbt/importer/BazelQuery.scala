@@ -141,7 +141,7 @@ case class BazelQuery(
   def run(
       env: Env,
       mbtJavaHome: Option[String] = None,
-  )(implicit ec: ExecutionContext): Future[String] = {
+  )(using ExecutionContext): Future[String] = {
     import env.*
     val buf = new StringBuilder()
     val errLines = mutable.Queue.empty[String]

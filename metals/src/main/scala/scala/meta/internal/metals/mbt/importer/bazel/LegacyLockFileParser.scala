@@ -45,9 +45,12 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
       }
     }
 
-    jarDeps.flatMap { elem =>
+    val results = jarDeps.flatMap { elem =>
       parseLegacyDependency(elem, deps, repositoryNames, extDirs)
     }
+    val (missingIds, modules) = results.partitionMap(identity)
+    logMissingJars(missingIds)
+    modules
   }
 
   private def parseLegacyDependency(
@@ -55,7 +58,7 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
       allDeps: Seq[JsonElement],
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-  ): Option[MbtDependencyModule] = {
+  ): Option[Either[String, MbtDependencyModule]] = {
     Try {
       val obj = elem.getAsJsonObject
       val coord =
@@ -94,15 +97,15 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
               )
             }
             .orElse {
-              scribe.warn(
-                s"Downloading from URL, could not find locally: $url"
-              )
               url.flatMap { u =>
+                scribe.debug(
+                  s"Downloading from URL, could not find locally: $u"
+                )
                 downloadToM2Cache(u, groupPath, artifactId, version, jarName)
               }
             }
 
-          jarPath.map { jar =>
+          val module = jarPath.map { jar =>
             // Look for corresponding sources in the dependencies array
             val sourcesCoord = s"$groupId:$artifactId:jar:sources:$version"
             val sourcesEntry = allDeps.find { e =>
@@ -152,6 +155,7 @@ class LegacyLockFileParser private[bazel] (dependencies: JsonArray)
               sources = sourcesPath.orNull,
             )
           }
+          Some(module.toRight(id))
         }
       }
     }.toOption.flatten

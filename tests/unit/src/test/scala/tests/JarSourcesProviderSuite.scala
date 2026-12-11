@@ -14,7 +14,7 @@ import coursier.version.VersionConstraint
 
 class JarSourcesProviderSuite extends BaseSuite {
 
-  private implicit val ctx: ExecutionContext = this.munitExecutionContext
+  private given ctx: ExecutionContext = this.munitExecutionContext
 
   test("download-deps") {
     for {

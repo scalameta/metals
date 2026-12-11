@@ -1,5 +1,6 @@
 package scala.meta.internal.metals.mbt.importer
 
+import scala.collection.mutable
 import scala.xml.XML
 
 class BazelTargetsXmlDump(xmlDump: String) {
@@ -91,11 +92,9 @@ class BazelTargetsXmlDump(xmlDump: String) {
   }
 
   def externalDepsByTarget(
-      reachableLabelsByTarget: Map[String, List[String]]
+      rootLabels: List[String]
   ): Map[String, List[String]] =
-    reachableLabelsByTarget.map { (target, deps) =>
-      target -> deps.filter(isExternalDep)
-    }
+    reachableLabelsMatching(rootLabels)(isExternalDep)
 
   lazy val jarLabelsByImportTarget: Map[String, List[String]] = {
     val targetLabels = for {
@@ -143,29 +142,55 @@ class BazelTargetsXmlDump(xmlDump: String) {
     labels.flatMap(label => expand(label, Set.empty)).distinct
   }
 
-  def reachableLabels(
+  /**
+   * For each root, returns the transitively reachable labels that satisfy
+   * `predicate` (excluding the root itself).
+   *
+   * Only the matching labels are kept for each node and results are memoized
+   * per node, so shared subgraphs are computed once and their (immutable) sets
+   * are structurally shared between dependents. Storing the full closure per
+   * target would use memory proportional to targets x closure size.
+   */
+  def reachableLabelsMatching(
       rootLabels: List[String]
-  ): Map[String, List[String]] =
-    rootLabels.map { root =>
-      root -> reachableLabels(root, depsByTarget).filterNot(_ == root)
-    }.toMap
+  )(predicate: String => Boolean): Map[String, List[String]] = {
+    val memo = mutable.HashMap.empty[String, Set[String]]
+    val visiting = mutable.HashSet.empty[String]
 
-  private def reachableLabels(
-      root: String,
-      adjacency: Map[String, List[String]],
-  ): List[String] = {
-    val seen = scala.collection.mutable.LinkedHashSet.empty[String]
-    val queue = scala.collection.mutable.Queue(root)
-    while (queue.nonEmpty) {
-      val current = queue.dequeue()
-      if (!seen(current)) {
-        seen += current
-        for (dep <- adjacency.getOrElse(current, Nil)) {
-          if (!seen(dep)) queue.enqueue(dep)
+    def union(a: Set[String], b: Set[String]): Set[String] =
+      if (a.size >= b.size) a ++ b else b ++ a
+
+    // Iterative post-order DFS to avoid stack overflows on long dep chains.
+    // Bazel dependency graphs are acyclic, but if a cycle does show up, the
+    // back edge is ignored instead of looping forever.
+    def compute(root: String): Unit = {
+      val stack = mutable.Stack(root)
+      while (stack.nonEmpty) {
+        val current = stack.top
+        val deps = depsByTarget.getOrElse(current, Nil)
+        if (memo.contains(current)) stack.pop()
+        else if (visiting.add(current))
+          stack.pushAll(
+            deps.filter(dep =>
+              depsByTarget.contains(dep) && !memo.contains(dep) &&
+                !visiting(dep)
+            )
+          )
+        else {
+          stack.pop()
+          visiting -= current
+          memo(current) = deps.foldLeft(Set.empty[String]) { (acc, dep) =>
+            val withDep = if (predicate(dep)) acc + dep else acc
+            union(withDep, memo.getOrElse(dep, Set.empty))
+          }
         }
       }
     }
-    seen.toList
+
+    rootLabels.map { root =>
+      compute(root)
+      root -> (memo(root) - root).toList.sorted
+    }.toMap
   }
 
   private def labelsFromRuleAttribute(

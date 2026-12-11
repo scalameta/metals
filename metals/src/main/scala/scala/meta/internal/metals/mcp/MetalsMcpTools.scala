@@ -1,6 +1,7 @@
 package scala.meta.internal.metals.mcp
 
 import java.nio.file.Path
+import java.time.Duration
 import java.util.Arrays
 import java.util.List as JList
 import java.util.Map as JMap
@@ -10,40 +11,33 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.reflect.ClassTag
+import scala.util.Success
 import scala.util.Try
 import scala.util.control.NonFatal
 
 import scala.meta.internal.bsp.BuildChange
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.Cancelable
-import scala.meta.internal.metals.Compilations
 import scala.meta.internal.metals.ConnectionProvider
-import scala.meta.internal.metals.Diagnostics
-import scala.meta.internal.metals.FormattingProvider
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.MutableCancelable
-import scala.meta.internal.metals.ScalaVersionSelector
-import scala.meta.internal.metals.ScalaVersions
 import scala.meta.internal.metals.TaskProgress
+import scala.meta.internal.metals.mcp.McpDependencyFinder.FindDepKey
 import scala.meta.internal.metals.mcp.McpPrinter.*
 import scala.meta.internal.metals.mcp.McpQueryEngine
 import scala.meta.internal.metals.mcp.SymbolType
-import scala.meta.internal.mtags.CoursierComplete
 import scala.meta.io.AbsolutePath
 
-import ch.epfl.scala.bsp4j.BuildTargetIdentifier
-import ch.epfl.scala.bsp4j.StatusCode
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper
 import io.modelcontextprotocol.server.McpAsyncServerExchange
 import io.modelcontextprotocol.server.McpServerFeatures.AsyncToolSpecification
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.modelcontextprotocol.spec.McpSchema.Content
+import io.modelcontextprotocol.spec.McpSchema.ProgressNotification
 import io.modelcontextprotocol.spec.McpSchema.TextContent
 import io.modelcontextprotocol.spec.McpSchema.Tool
-import org.eclipse.lsp4j.ApplyWorkspaceEditParams
-import org.eclipse.lsp4j.WorkspaceEdit
-import org.eclipse.lsp4j.services.LanguageClient
+import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import tools.jackson.databind.json.JsonMapper
 
@@ -57,20 +51,19 @@ trait MetalsMcpTools extends Cancelable {
   // Abstract dependencies - concrete classes must provide these
   protected def queryEngine: McpQueryEngine
   protected def projectPath: AbsolutePath
-  protected def compilations: Compilations
+  protected def compiler: McpCompiler
   protected def focusedDocument: () => Option[AbsolutePath]
-  protected def diagnostics: Diagnostics
   protected def buildTargets: BuildTargets
   protected def mcpTestRunner: McpTestRunner
   protected def clientName: String
   protected def projectName: String
-  protected def languageClient: LanguageClient
   protected def connectionProvider: ConnectionProvider
-  protected def scalaVersionSelector: ScalaVersionSelector
-  protected def formattingProvider: FormattingProvider
+  protected def dependencyFinder: McpDependencyFinder
+  protected def scalafmtRunner: ScalafmtRunner
   protected def scalafixLlmRuleProvider: ScalafixLlmRuleProvider
   protected def indexingPromise: Promise[Unit]
-  protected implicit def ec: ExecutionContext
+  protected def ec: ExecutionContext
+  protected given ExecutionContext = ec
 
   // Shared mutable state
   protected val cancelable = new MutableCancelable()
@@ -109,36 +102,13 @@ trait MetalsMcpTools extends Cancelable {
         connectionProvider
           .slowConnectToBuildServer(forceImport = true, TaskProgress.empty)
           .map {
-            case BuildChange.None =>
-              CallToolResult
-                .builder()
-                .content(createContent("No changes detected"))
-                .isError(false)
-                .build()
+            case BuildChange.None => successResult("No changes detected")
             case BuildChange.Reconnected =>
-              CallToolResult
-                .builder()
-                .content(createContent("Reconnected to build server"))
-                .isError(false)
-                .build()
-            case BuildChange.Reloaded =>
-              CallToolResult
-                .builder()
-                .content(createContent("Build reloaded"))
-                .isError(false)
-                .build()
-            case BuildChange.Failed =>
-              CallToolResult
-                .builder()
-                .content(createContent("Failed to reimport build."))
-                .isError(true)
-                .build()
+              successResult("Reconnected to build server")
+            case BuildChange.Reloaded => successResult("Build reloaded")
+            case BuildChange.Failed => errorResult("Failed to reimport build.")
             case BuildChange.Cancelled =>
-              CallToolResult
-                .builder()
-                .content(createContent("Reimport cancelled by the user."))
-                .isError(true)
-                .build()
+              errorResult("Reimport cancelled by the user.")
           }
           .toMono
       },
@@ -154,43 +124,8 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, _) =>
-        val allTargets = buildTargets.allBuildTargetIds
-        if (allTargets.isEmpty)
-          Future
-            .successful(
-              CallToolResult
-                .builder()
-                .content(
-                  createContent(
-                    "Error: no modules found, try running `import-build`."
-                  )
-                )
-                .isError(true)
-                .build()
-            )
-            .toMono
-        else
-          compilations
-            .cascadeCompile(allTargets)
-            .map { _ =>
-              val allDiagnostics = diagnostics.allDiagnostics
-              val diagnosticsOutput = allDiagnostics.show(projectPath)
-              val content =
-                if (diagnosticsOutput.isEmpty) {
-                  "Compilation successful."
-                } else if (allDiagnostics.hasErrors) {
-                  s"Compilation failed with errors:\n$diagnosticsOutput"
-                } else {
-                  s"Compilation successful with warnings:\n$diagnosticsOutput"
-                }
-              CallToolResult
-                .builder()
-                .content(createContent(content))
-                .isError(false)
-                .build()
-            }
-            .toMono
+      withImportWait { (_, _) =>
+        compiler.compileAll().map(toolResult).toMono
       },
     )
   }
@@ -212,84 +147,8 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
-        val path = arguments.getFileInFocus
-        if (path.exists) {
-          compilations
-            .compileFile(path)
-            .map { compileResult =>
-              lazy val buildTarget = buildTargets.inverseSources(path)
-
-              def inFileErrors = {
-                val fileDiagnostics = diagnostics.forFile(path)
-                val diagnosticsOutput = fileDiagnostics.show()
-                if (diagnosticsOutput.isEmpty) None
-                else {
-                  val prefix = if (fileDiagnostics.hasErrors) {
-                    "Found errors in"
-                  } else {
-                    "Found warnings in"
-                  }
-                  Some(s"$prefix $path:\n$diagnosticsOutput")
-                }
-              }
-
-              def inModuleErrors =
-                for {
-                  bt <- buildTarget
-                  diagnosticsOutput <- this.inModuleErrors(bt)
-                } yield {
-                  val moduleDiagnostics =
-                    diagnostics.allDiagnostics.filter { (path, _) =>
-                      buildTargets.inverseSources(path).contains(bt)
-                    }
-                  val issuesType = if (moduleDiagnostics.hasErrors) {
-                    "errors"
-                  } else {
-                    "warnings"
-                  }
-                  s"No issues in the file, but found compile $issuesType in the module:\n$diagnosticsOutput"
-                }
-
-              def inUpstreamModulesErrors =
-                for {
-                  bt <- buildTarget
-                  errors <- upstreamModulesErros(bt, "file")
-                } yield errors
-
-              val diagnosticsContent = inFileErrors
-                .orElse(inModuleErrors)
-                .orElse(inUpstreamModulesErrors)
-
-              val content =
-                if (buildTarget.isEmpty) {
-                  s"Error: no build target for $path, try running `import-build`."
-                } else if (
-                  compileResult.getStatusCode == StatusCode.CANCELLED
-                ) {
-                  diagnosticsContent.getOrElse("Compilation cancelled.")
-                } else {
-                  diagnosticsContent.getOrElse("Compilation successful.")
-                }
-
-              CallToolResult
-                .builder()
-                .content(createContent(content))
-                .isError(buildTarget.isEmpty)
-                .build()
-            }
-            .toMono
-        } else {
-          Future
-            .successful(
-              CallToolResult
-                .builder()
-                .content(createContent(s"Error: File not found: $path"))
-                .isError(true)
-                .build()
-            )
-            .toMono
-        }
+      withImportWait { (_, arguments) =>
+        compiler.compileFile(arguments.getFileInFocus).map(toolResult).toMono
       },
     )
   }
@@ -312,95 +171,13 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
-        val module = arguments.getAs[String]("module")
-        val targets = (buildTargets.allScala ++ buildTargets.allJava).toList
-        targets.find(_.displayName == module) match {
-          case Some(target) =>
-            compilations
-              .compileTarget(target.id)
-              .map { compileResult =>
-                val diagnosticsContent = inModuleErrors(target.id)
-                  .map { diagnosticsOutput =>
-                    val moduleDiagnostics =
-                      diagnostics.allDiagnostics.filter { (path, _) =>
-                        buildTargets.inverseSources(path).contains(target.id)
-                      }
-                    val prefix = if (moduleDiagnostics.hasErrors) {
-                      "Found errors in the module"
-                    } else {
-                      "Found warnings in the module"
-                    }
-                    s"$prefix:\n$diagnosticsOutput"
-                  }
-                  .orElse(upstreamModulesErros(target.id, "module"))
-
-                val content =
-                  if (compileResult.getStatusCode == StatusCode.CANCELLED) {
-                    diagnosticsContent.getOrElse("Compilation cancelled")
-                  } else {
-                    diagnosticsContent.getOrElse("Compilation successful.")
-                  }
-
-                CallToolResult
-                  .builder()
-                  .content(createContent(content))
-                  .isError(false)
-                  .build()
-              }
-              .toMono
-          case None =>
-            Future
-              .successful(
-                CallToolResult
-                  .builder()
-                  .content(
-                    createContent(
-                      if (targets.isEmpty)
-                        "Error: no modules found, try running `import-build`."
-                      else
-                        s"Error: Module not found: $module, see `list-modules`."
-                    )
-                  )
-                  .isError(true)
-                  .build()
-              )
-              .toMono
-        }
+      withImportWait { (_, arguments) =>
+        compiler
+          .compileModule(arguments.getAs[String]("module"))
+          .map(toolResult)
+          .toMono
       },
     )
-  }
-
-  protected def inModuleErrors(
-      buildTarget: BuildTargetIdentifier
-  ): Option[String] = {
-    val moduleDiagnostics =
-      diagnostics.allDiagnostics.filter { (path, _) =>
-        buildTargets.inverseSources(path).contains(buildTarget)
-      }
-
-    if (
-      moduleDiagnostics.nonEmpty && (moduleDiagnostics.hasErrors || moduleDiagnostics.hasWarnings)
-    ) {
-      Some(moduleDiagnostics.show(projectPath))
-    } else None
-  }
-
-  protected def upstreamModulesErros(
-      buildTarget: BuildTargetIdentifier,
-      fileOrModule: String,
-  ): Option[String] = {
-    val upstreamModules = diagnostics
-      .upstreamTargetsWithCompilationErrors(buildTarget)
-    if (upstreamModules.nonEmpty) {
-      val modules = upstreamModules
-        .flatMap(buildTargets.jvmTarget(_))
-        .map(_.displayName)
-        .mkString("\n", "\n", "")
-      Some(
-        s"Failed to compile the $fileOrModule, since there compile errors in upstream modules: $modules"
-      )
-    } else None
   }
 
   protected def createTestTool(): AsyncToolSpecification = {
@@ -438,7 +215,7 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
+      withImportWait { (_, arguments) =>
         val testClass = arguments.getAs[String]("testClass")
         val optPath = arguments
           .getOptAs[String]("testFile")
@@ -454,22 +231,8 @@ trait MetalsMcpTools extends Cancelable {
           printOnlyErrorsAndSummary,
         )
         (result match {
-          case Right(value) =>
-            value.map(content =>
-              CallToolResult
-                .builder()
-                .content(createContent(content))
-                .isError(false)
-                .build()
-            )
-          case Left(error) =>
-            Future.successful(
-              CallToolResult
-                .builder()
-                .content(createContent(s"Error: $error"))
-                .isError(true)
-                .build()
-            )
+          case Right(value) => value.map(successResult)
+          case Left(error) => Future.successful(errorResult(s"Error: $error"))
         }).toMono
       },
     )
@@ -499,19 +262,12 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
+      withImportWait { (_, arguments) =>
         val query = arguments.getAs[String]("query")
-        indexingPromise.future.flatMap { _ =>
-          queryEngine
-            .globSearch(query, Set.empty)
-            .map(result =>
-              CallToolResult
-                .builder()
-                .content(createContent(result.show))
-                .isError(false)
-                .build()
-            )
-        }.toMono
+        queryEngine
+          .globSearch(query, Set.empty)
+          .map(result => successResult(result.show))
+          .toMono
       },
     )
   }
@@ -546,7 +302,7 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
+      withImportWait { (_, arguments) =>
         val query = arguments.getAs[String]("query")
         val symbolTypes = arguments.getAsList[String]("symbolType")
 
@@ -560,17 +316,10 @@ trait MetalsMcpTools extends Cancelable {
         val symbolTypesSet =
           symbolTypes.flatMap(s => SymbolType.values.find(_.name == s)).toSet
 
-        indexingPromise.future.flatMap { _ =>
-          queryEngine
-            .globSearch(query, symbolTypesSet)
-            .map(result =>
-              CallToolResult
-                .builder()
-                .content(createContent(result.show))
-                .isError(false)
-                .build()
-            )
-        }.toMono
+        queryEngine
+          .globSearch(query, symbolTypesSet)
+          .map(result => successResult(result.show))
+          .toMono
       },
     )
   }
@@ -616,24 +365,19 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
+      withImportWait { (_, arguments) =>
         val fqcn = arguments.getFqcn
         val pathOpt = arguments.getFileInFocusOpt
         val moduleOpt = arguments.getOptNoEmptyString("module")
         val searchAllTargets = arguments
           .getOptAs[Boolean]("searchAllTargets")
           .getOrElse(false)
-        indexingPromise.future.flatMap { _ =>
-          queryEngine
-            .inspect(fqcn, pathOpt, moduleOpt, searchAllTargets)
-            .map(result =>
-              CallToolResult
-                .builder()
-                .content(createContent(result.show))
-                .isError(false)
-                .build()
-            )
-        }.toMono
+        queryEngine
+          .inspect(fqcn, pathOpt, moduleOpt, searchAllTargets)
+          .map(result =>
+            textResult(result.show, isError = result.results.isEmpty)
+          )
+          .toMono
       },
     )
   }
@@ -673,25 +417,17 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
+      withImportWait { (_, arguments) =>
         val fqcn = arguments.getFqcn
         val pathOpt = arguments.getFileInFocusOpt
         val moduleOpt = arguments.getOptNoEmptyString("module")
-        indexingPromise.future.map { _ =>
-          queryEngine.getDocumentation(fqcn, pathOpt, moduleOpt) match {
-            case Some(result) =>
-              CallToolResult
-                .builder()
-                .content(createContent(result.show))
-                .isError(false)
-                .build()
-            case None =>
-              CallToolResult
-                .builder()
-                .content(createContent("Error: Symbol not found"))
-                .isError(true)
-                .build()
-          }
+        Future {
+          toolResult(
+            queryEngine
+              .getDocumentation(fqcn, pathOpt, moduleOpt)
+              .map(_.show)
+              .toRight("Error: Symbol not found")
+          )
         }.toMono
       },
     )
@@ -732,26 +468,16 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
+      withImportWait { (_, arguments) =>
         val fqcn = arguments.getFqcn
         val pathOpt = arguments.getFileInFocusOpt
         val moduleOpt = arguments.getOptNoEmptyString("module")
-        indexingPromise.future.map { _ =>
+        Future {
           val result = queryEngine.getUsages(fqcn, pathOpt, moduleOpt)
-          CallToolResult
-            .builder()
-            .content(createContent(result.show(projectPath)))
-            .isError(false)
-            .build()
+          successResult(result.show(projectPath))
         }.toMono
       },
     )
-  }
-
-  protected object FindDepKey {
-    val version = "version"
-    val name = "name"
-    val organization = "organization"
   }
 
   protected def createFindDepTool(): AsyncToolSpecification = {
@@ -794,64 +520,13 @@ trait MetalsMcpTools extends Cancelable {
     new AsyncToolSpecification(
       tool,
       withErrorHandling { (_, arguments) =>
-        val org = arguments.getOptNoEmptyString(FindDepKey.organization)
-        val name = arguments.getOptNoEmptyString(FindDepKey.name)
-        val version = arguments.getOptNoEmptyString(FindDepKey.version)
-        val scalaVersion = arguments.getFileInFocusOpt match {
-          case Some(path) => scalaVersionSelector.scalaVersionForPath(path)
-          case None => scalaVersionSelector.fallbackScalaVersion()
-        }
-        val coursierComplete = new CoursierComplete(scalaVersion)
-        val scalaBinaryVersion =
-          ScalaVersions.scalaBinaryVersionFromFullVersion(scalaVersion)
-
-        val potentialDepStrings = (org, name, version) match {
-          case (Some(org), Some(name), Some(version)) =>
-            val versionQuery = if (version.contains("latest")) "" else version
-            List(
-              FindDepKey.version -> s"$org:${name}_$scalaBinaryVersion:$versionQuery",
-              FindDepKey.version -> s"$org:$name:$versionQuery",
-            )
-          case (Some(org), Some(name), None) =>
-            List(
-              FindDepKey.version -> s"$org:${name}_$scalaBinaryVersion:",
-              FindDepKey.version -> s"$org:$name:",
-              FindDepKey.name -> s"$org:$name",
-            )
-          case (Some(org), None, _) =>
-            List(
-              FindDepKey.name -> s"$org:",
-              FindDepKey.organization -> s"$org",
-            )
-          case _ => List()
-        }
-        val completions = {
-          for {
-            (key, depString) <- potentialDepStrings.iterator
-            completed = coursierComplete.complete(depString)
-            if completed.nonEmpty
-          } yield {
-            if (key == FindDepKey.version)
-              McpMessages.FindDep.versionMessage(completed.headOption)
-            else
-              McpMessages.FindDep.dependencyReturnMessage(
-                key,
-                completed.distinct,
-              )
-
-          }
-        }.headOption
-          .getOrElse(McpMessages.FindDep.noCompletionsFound)
-
-        Future
-          .successful(
-            CallToolResult
-              .builder()
-              .content(createContent(completions))
-              .isError(false)
-              .build()
-          )
-          .toMono
+        val message = dependencyFinder.find(
+          organization = arguments.getOptNoEmptyString(FindDepKey.organization),
+          name = arguments.getOptNoEmptyString(FindDepKey.name),
+          version = arguments.getOptNoEmptyString(FindDepKey.version),
+          fileInFocus = arguments.getFileInFocusOpt,
+        )
+        Mono.just(successResult(message))
       },
     )
   }
@@ -871,24 +546,18 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, _) =>
+      withImportWait { (_, _) =>
         Future {
           val modules =
             buildTargets.allBuildTargetIds.flatMap(
               buildTargets.jvmTarget(_).map(_.displayName)
             )
-          CallToolResult
-            .builder()
-            .content(
-              createContent(
-                if (modules.isEmpty)
-                  "No modules (build targets) found, try running `import-build`."
-                else
-                  s"Available modules (build targets):${modules.map(module => s"\n- $module").mkString}"
-              )
-            )
-            .isError(false)
-            .build()
+          successResult(
+            if (modules.isEmpty)
+              "No modules (build targets) found, try running `import-build`."
+            else
+              s"Available modules (build targets):${modules.map(module => s"\n- $module").mkString}"
+          )
         }.toMono
       },
     )
@@ -899,95 +568,66 @@ trait MetalsMcpTools extends Cancelable {
       """|{
          |  "type": "object",
          |  "properties": {
-         |    "fileInFocus": {
-         |      "type": "string",
-         |      "description": "The file to format, if empty we will try to detect file in focus"
+         |    "files": {
+         |      "type": "array",
+         |      "items": { "type": "string" },
+         |      "description": "Scala files to format, absolute or relative to the project root. Use this after changing several files."
+         |    },
+         |    "all": {
+         |      "type": "boolean",
+         |      "description": "Format every Scala source discovered by Scalafmt from the project root."
          |    }
          |  }
          |}""".stripMargin
     val tool = Tool
       .builder("format-file", jsonMapper, schema)
-      .description("Format a Scala file and return the formatted text")
+      .description(
+        """|Format saved Scala files using the project's Scalafmt configuration.
+           |Use `files` for explicit paths or `all` for the whole workspace.""".stripMargin
+      )
       .build()
     new AsyncToolSpecification(
       tool,
       withErrorHandling { (_, arguments) =>
-        val path = arguments.getFileInFocus
-        if (path.exists && path.isScalaFilename) {
-          val cancelChecker = new org.eclipse.lsp4j.jsonrpc.CancelChecker {
-            override def isCanceled(): Boolean = false
-            override def checkCanceled(): Unit = ()
+        val filesSelected =
+          Option(arguments.get("files")).map(_ =>
+            arguments.getAsList[String]("files")
+          )
+        val allSelected =
+          arguments.getOptAs[Boolean]("all").contains(true)
+
+        val selection: Either[String, List[String]] =
+          (filesSelected, allSelected) match {
+            case (Some(files), false)
+                if files.isEmpty || files.exists(_.isEmpty) =>
+              Left("Error: `files` must contain at least one non-empty path.")
+            case (Some(files), false) =>
+              val missing = files.filterNot(file =>
+                AbsolutePath(Path.of(file))(projectPath).exists
+              )
+              Either.cond(
+                missing.isEmpty,
+                files,
+                s"Error: files not found: ${missing.mkString(", ")}",
+              )
+            case (Some(_), true) =>
+              Left("Error: set only one of `files` or `all`.")
+            case (None, true) => Right(List("."))
+            case (None, false) => Left("Error: set either `files` or `all`.")
           }
 
-          formattingProvider
-            .formatForMcp(path, projectPath, cancelChecker)
-            .flatMap {
-              case Left(errorMessage) =>
-                Future.successful(
-                  CallToolResult
-                    .builder()
-                    .content(createContent(errorMessage))
-                    .isError(true)
-                    .build()
-                )
-              case Right(Nil) =>
-                Future.successful(
-                  CallToolResult
-                    .builder()
-                    .content(
-                      createContent("File is already properly formatted.")
-                    )
-                    .isError(false)
-                    .build()
-                )
-              case Right(formattedText) =>
-                languageClient
-                  .applyEdit(
-                    new ApplyWorkspaceEditParams(
-                      new WorkspaceEdit(
-                        Map(
-                          path.toURI.toString -> formattedText.asJava
-                        ).asJava
-                      )
-                    )
-                  )
-                  .asScala
-                  .map { response =>
-                    if (response.isApplied()) {
-                      CallToolResult
-                        .builder()
-                        .content(createContent(s"$path was formatted"))
-                        .isError(false)
-                        .build()
-                    } else {
-                      CallToolResult
-                        .builder()
-                        .content(
-                          createContent(
-                            s"Failed to format $path: ${Option(response.getFailureReason()).getOrElse("unknown error")}"
-                          )
-                        )
-                        .isError(true)
-                        .build()
-                    }
-                  }
+        (selection match {
+          case Left(error) => Future.successful(errorResult(error))
+          case Right(formatArguments) =>
+            val formatting =
+              if (allSelected) scalafmtRunner.formatAll()
+              else scalafmtRunner.format(formatArguments)
+            formatting.map {
+              case Right(()) =>
+                successResult("Scalafmt completed successfully.")
+              case Left(message) => errorResult(s"Scalafmt failed:\n$message")
             }
-            .toMono
-        } else {
-          Future
-            .successful(
-              CallToolResult
-                .builder()
-                .content(
-                  createContent(
-                    s"Error: File not found or not a Scala file: $path"
-                  )
-                )
-                .isError(true)
-                .build()
-            )
-            .toMono
-        }
+        }).toMono
       },
     )
   }
@@ -1085,21 +725,10 @@ trait MetalsMcpTools extends Cancelable {
           )
         resultingFuture.map {
           case Right(res) =>
-            CallToolResult
-              .builder()
-              .content(
-                createContent(
-                  s"Created and ran Scalafix rule ${res.ruleName} successfully"
-                )
-              )
-              .isError(false)
-              .build()
-          case Left(error) =>
-            CallToolResult
-              .builder()
-              .content(createContent(errorMessage(error)))
-              .isError(true)
-              .build()
+            successResult(
+              s"Created and ran Scalafix rule ${res.ruleName} successfully"
+            )
+          case Left(error) => errorResult(errorMessage(error))
         }.toMono
       },
     )
@@ -1140,20 +769,8 @@ trait MetalsMcpTools extends Cancelable {
             scalafixLlmRuleProvider.runScalafixRuleForAllTargets(ruleName)
         }
         runResult
-          .map { _ =>
-            CallToolResult
-              .builder()
-              .content(createContent("Scalafix rule run successfully"))
-              .isError(false)
-              .build()
-          }
-          .recover { case error =>
-            CallToolResult
-              .builder()
-              .content(createContent(error.getMessage))
-              .isError(true)
-              .build()
-          }
+          .map(_ => successResult("Scalafix rule run successfully"))
+          .recover { case error => errorResult(error.getMessage) }
           .toMono
       },
     )
@@ -1181,15 +798,7 @@ trait MetalsMcpTools extends Cancelable {
             allRules.toList.sortBy(_._1).map { (ruleName, description) =>
               s"- $ruleName: $description"
             }
-          CallToolResult
-            .builder()
-            .content(
-              createContent(
-                s"Available scalafix rules:\n${content.mkString("\n")}"
-              )
-            )
-            .isError(false)
-            .build()
+          successResult(s"Available scalafix rules:\n${content.mkString("\n")}")
         }.toMono
       },
     )
@@ -1238,30 +847,18 @@ trait MetalsMcpTools extends Cancelable {
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, arguments) =>
+      withImportWait { (_, arguments) =>
         val fqcn = arguments.getFqcn
         val pathOpt = arguments.getFileInFocusOpt
         val moduleOpt = arguments.getOptNoEmptyString("module")
         val detailed = arguments.getOptAs[Boolean]("detailed").getOrElse(false)
-        indexingPromise.future.map { _ =>
-          queryEngine.getSource(fqcn, pathOpt, moduleOpt, detailed) match {
-            case Some((_, content)) =>
-              CallToolResult
-                .builder()
-                .content(
-                  createContent(content)
-                )
-                .isError(false)
-                .build()
-            case None =>
-              CallToolResult
-                .builder()
-                .content(
-                  createContent(s"Error: Source not found for symbol: $fqcn")
-                )
-                .isError(true)
-                .build()
-          }
+        Future {
+          toolResult(
+            queryEngine
+              .getSource(fqcn, pathOpt, moduleOpt, detailed)
+              .map { case (_, content) => content }
+              .toRight(s"Error: Source not found for symbol: $fqcn")
+          )
         }.toMono
       },
     )
@@ -1298,6 +895,85 @@ trait MetalsMcpTools extends Cancelable {
       .build()
 
   // Helper methods
+
+  /** Like `withErrorHandling`, but waits for the first build import to finish. */
+  protected def withImportWait(
+      f: (McpAsyncServerExchange, JMap[String, Object]) => Mono[CallToolResult]
+  ): BiFunction[
+    McpAsyncServerExchange,
+    CallToolRequest,
+    Mono[CallToolResult],
+  ] = {
+    val handler = withErrorHandling(f)
+    (exchange, request) => {
+      val runIfImported = Mono.defer[CallToolResult] { () =>
+        if (indexingPromise.isCompleted) handler(exchange, request)
+        else
+          Mono.just(
+            errorResult("No build imported yet. Run `import-build` first.")
+          )
+      }
+      // Until the first connect finishes, its request may not be queued yet.
+      val firstConnect = connectionProvider.buildServerPromise
+      val runningImport: Option[Future[Any]] =
+        if (indexingPromise.isCompleted) None
+        else if (!firstConnect.isCompleted) Some(firstConnect.future)
+        else
+          connectionProvider.Connect
+            .getOngoingRequest()
+            .map(_.promise.future)
+      runningImport match {
+        case None => runIfImported
+        case Some(importFuture) =>
+          // The request also compiles open files after indexing.
+          val importDone = Future
+            .firstCompletedOf(List(indexingPromise.future, importFuture))
+            .transform(_ => Success(()))
+            .toMono
+          val waiting = Option(request.progressToken()) match {
+            case None => importDone.`then`()
+            case Some(progressToken) =>
+              Flux
+                .interval(Duration.ZERO, importProgressInterval)
+                .takeUntilOther(importDone)
+                .concatMap { tick =>
+                  val seconds = tick * importProgressInterval.getSeconds
+                  exchange
+                    .progressNotification(
+                      ProgressNotification
+                        .builder(progressToken, seconds.toDouble)
+                        .message(
+                          s"Waiting for build import to finish (${seconds}s)"
+                        )
+                        .build()
+                    )
+                    .onErrorResume(_ => Mono.empty[Void]())
+                }
+                .`then`()
+          }
+          waiting.`then`(runIfImported)
+      }
+    }
+  }
+
+  private val importProgressInterval = Duration.ofSeconds(5)
+
+  private def toolResult(result: Either[String, String]): CallToolResult =
+    result.fold(errorResult, successResult)
+
+  private def successResult(text: String): CallToolResult =
+    textResult(text, isError = false)
+
+  private def errorResult(text: String): CallToolResult =
+    textResult(text, isError = true)
+
+  private def textResult(text: String, isError: Boolean): CallToolResult =
+    CallToolResult
+      .builder()
+      .content(createContent(text))
+      .isError(isError)
+      .build()
+
   protected def withErrorHandling(
       f: (McpAsyncServerExchange, JMap[String, Object]) => Mono[CallToolResult]
   ): BiFunction[
@@ -1306,52 +982,27 @@ trait MetalsMcpTools extends Cancelable {
     Mono[CallToolResult],
   ] = { (exchange, request) =>
     val arguments = request.arguments()
+    def failure(e: Throwable): Mono[CallToolResult] = {
+      scribe.warn(
+        s"Error while processing request: ${e.getMessage}, arguments: ${arguments.toJson}, stacktrace:" +
+          e.getStackTrace.mkString("\n")
+      )
+      Mono.just(
+        errorResult(s"Error: ${e.getMessage}, arguments: ${arguments.toJson}")
+      )
+    }
     try {
-      f(exchange, arguments).onErrorResume { e =>
-        scribe.warn(
-          s"Error while processing request: ${e.getMessage}, arguments: ${arguments.toJson}, stacktrace:" +
-            e.getStackTrace.mkString("\n")
-        )
-        Mono.just(
-          CallToolResult
-            .builder()
-            .content(
-              createContent(
-                s"Error: ${e.getMessage}, arguments: ${arguments.toJson}"
-              )
-            )
-            .isError(true)
-            .build()
-        )
-      }
+      f(exchange, arguments).onErrorResume(failure)
     } catch {
-      case NonFatal(e) =>
-        scribe.warn(
-          s"Error while processing request: ${e.getMessage}, arguments: ${arguments.toJson}, stacktrace:" +
-            e.getStackTrace.mkString("\n")
-        )
-        Mono.just(
-          CallToolResult
-            .builder()
-            .content(
-              createContent(
-                s"Error: ${e.getMessage}, arguments: ${arguments.toJson}"
-              )
-            )
-            .isError(true)
-            .build()
-        )
+      case NonFatal(e) => failure(e)
     }
   }
 
-  // Implicit classes
-  implicit protected class XtensionFuture[T](val f: Future[T]) {
-    def toMono: Mono[T] = Mono.fromFuture(f.asJava)
+  extension [T](f: Future[T]) {
+    protected def toMono: Mono[T] = Mono.fromFuture(f.asJava)
   }
 
-  implicit protected class XtensionArguments(
-      val arguments: java.util.Map[String, Object]
-  ) {
+  extension (arguments: java.util.Map[String, Object]) {
     def getFqcn: String =
       getAs[String]("fqcn").stripPrefix("_empty_.")
 
@@ -1373,7 +1024,7 @@ trait MetalsMcpTools extends Cancelable {
         case value => Try(value.asInstanceOf[T]).toOption
       }
 
-    def getAsList[T](key: String)(implicit ct: ClassTag[T]): List[T] =
+    def getAsList[T](key: String)(using ct: ClassTag[T]): List[T] =
       try {
         arguments.get(key) match {
           case null => throw new MissingArgumentException(key)

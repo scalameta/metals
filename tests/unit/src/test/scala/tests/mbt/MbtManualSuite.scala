@@ -2,7 +2,8 @@ package tests.mbt
 
 import java.nio.file.Paths
 
-import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePathBuffers
+import scala.meta.internal.metals.MetalsEnrichments.deleteIfExists
+import scala.meta.internal.metals.MetalsEnrichments.touch
 import scala.meta.internal.metals.MetalsServerConfig
 import scala.meta.internal.metals.StatisticsConfig
 import scala.meta.internal.metals.config.UserConfiguration

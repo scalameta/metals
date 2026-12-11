@@ -25,7 +25,7 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
   ) extends CodeActionResolveData
 
   override def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(
-      implicit ec: ExecutionContext
+      using ExecutionContext
   ): Option[Future[l.CodeAction]] = {
     val result = for {
       data <- parseData[FilterMapCollectParams](codeAction)
@@ -78,8 +78,8 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
     }
   }
 
-  override def contribute(params: CodeActionParams, token: CancelToken)(implicit
-      ec: ExecutionContext
+  override def contribute(params: CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val uri = params.getTextDocument().getUri()
 
@@ -138,8 +138,8 @@ class FilterMapToCollectCodeAction(trees: Trees, compilers: Compilers)
     new l.TextEdit(chain.pos.toLsp, indented)
   }
 
-  private implicit class FunctionOps(fn: Term.Function) {
-    def renameParam(to: Term.Name): Term = {
+  extension (fn: Term.Function) {
+    private def renameParam(to: Term.Name): Term = {
       val fnParamName = fn.paramClause.values.head.name.value
       fn.body
         .transform { case Term.Name(name) if name == fnParamName => to }

@@ -84,6 +84,9 @@ case class JavaPresentationCompiler(
 
   override def supportsBatchSemanticdbTextDocuments(): Boolean = true
 
+  private lazy val supportedOptions: List[String] =
+    JavacOptions.dropUnsupported(options, logger)
+
   private val compiler = new JavaPresentationCompilerAccess(
     logger,
     config,
@@ -99,7 +102,7 @@ case class JavaPresentationCompiler(
           javaFileManagerFactory,
           config,
           classpath,
-          options,
+          supportedOptions,
           progressBars,
           sh
         )
@@ -497,10 +500,10 @@ case class JavaPresentationCompiler(
           .compileOptions(
             PruneJavaFile.simple(lastParams) :: Nil,
             classpath,
-            options
+            supportedOptions
           )
       )
-        .getOrElse(options)
+        .getOrElse(supportedOptions)
     s"""|Scala version: $scalaVersion
         |Classpath:
         |${debugClasspath}

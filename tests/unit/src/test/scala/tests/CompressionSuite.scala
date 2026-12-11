@@ -6,7 +6,7 @@ import scala.meta.internal.metals.Compression
 import munit.Location
 
 class CompressionSuite extends BaseSuite {
-  def checkRoundtrip(a: String)(implicit loc: Location): Unit = {
+  def checkRoundtrip(a: String)(using Location): Unit = {
     val nonempty = a.trim.linesIterator.map(_.trim).filterNot(_.isEmpty).toArray
     val testName = nonempty.headOption.getOrElse("<empty>")
     test(testName) {

@@ -1444,7 +1444,7 @@ class MbtTargetClasspathLspSuite
       (text: String) => Seq(new SourceFile("Dependency.java", text)),
       Nil,
       EmptyWorkDoneProgress,
-    )(server.reports)
+    )(using server.reports)
     val output = new ZipOutputStream(Files.newOutputStream(jar.toNIO))
     try {
       for ((name, bytes) <- result.lowered.bytes().asScala) {

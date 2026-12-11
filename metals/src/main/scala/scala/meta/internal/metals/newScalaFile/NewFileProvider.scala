@@ -37,8 +37,8 @@ class NewFileProvider(
     buildTargets: BuildTargets,
     trees: Trees,
     onCreate: AbsolutePath => Future[Unit],
-)(implicit
-    ec: ExecutionContext
+)(using
+    ExecutionContext
 ) {
 
   def handleFileCreation(

@@ -24,7 +24,7 @@ final class SuperMethodCodeLens(
     userConfig: () => UserConfiguration,
     scalaVersionSelector: ScalaVersionSelector,
     clientConfig: ClientConfiguration,
-)(implicit val ec: ExecutionContext)
+)(using val ec: ExecutionContext)
     extends CodeLens {
 
   override def isEnabled: Boolean = userConfig().superMethodLensesEnabled

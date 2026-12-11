@@ -35,7 +35,7 @@ import tests.TestMtagsResolver
 
 class ProblemResolverSuite extends FunSuite {
 
-  implicit val ctx: ExecutionContext = this.munitExecutionContext
+  given ctx: ExecutionContext = this.munitExecutionContext
 
   checkRecommendation(
     "unsupported-scala-version",
@@ -215,7 +215,7 @@ class ProblemResolverSuite extends FunSuite {
       classpath: List[String] = Nil,
       isTestExplorerProvider: Boolean = true,
       assume: () => Unit = () => (),
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       assume()
       val workspace = Files.createTempDirectory("metals")

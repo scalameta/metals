@@ -15,7 +15,7 @@ class InheritanceContext(inheritance: Map[String, Set[ClassLocation]]) {
 
   def allClassSymbols = inheritance.keySet
 
-  def getLocations(symbol: String)(implicit
+  def getLocations(symbol: String)(using
       @unused ec: ExecutionContext
   ): Future[Set[ClassLocation]] =
     Future.successful(getWorkspaceLocations(symbol))
@@ -40,7 +40,7 @@ class GlobalInheritanceContext(
 ) extends InheritanceContext(localInheritance) {
   override def getLocations(
       symbol: String
-  )(implicit ec: ExecutionContext): Future[Set[ClassLocation]] = {
+  )(using ExecutionContext): Future[Set[ClassLocation]] = {
     val workspaceImplementations = getWorkspaceLocations(symbol)
     // for enum class we resolve all cases as implementations while indexing
     val enumCasesImplementations =

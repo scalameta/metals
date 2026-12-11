@@ -135,7 +135,7 @@ final class DocumentSymbolProvider(
     val result = for {
       tree <- trees.get(path)
     } yield {
-      implicit val dialect: Dialect = tree.origin match {
+      given dialect: Dialect = tree.origin match {
         case parsed: Origin.Parsed => parsed.dialect
         case Origin.None => dialects.Scala213
         case _ => dialects.Scala213
@@ -145,8 +145,7 @@ final class DocumentSymbolProvider(
     result.getOrElse(Nil).toSeq
   }
 
-  private class SymbolTraverser(implicit dialect: Dialect)
-      extends SimpleTraverser {
+  private class SymbolTraverser(using Dialect) extends SimpleTraverser {
     var owner: DocumentSymbol = new DocumentSymbol(
       "root",
       SymbolKind.Namespace,

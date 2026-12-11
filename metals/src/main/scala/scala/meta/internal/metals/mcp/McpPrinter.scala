@@ -1,5 +1,7 @@
 package scala.meta.internal.metals.mcp
 
+import scala.annotation.targetName
+
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.io.AbsolutePath
 
@@ -7,11 +9,11 @@ import org.eclipse.lsp4j.Diagnostic
 import org.eclipse.lsp4j.DiagnosticSeverity
 
 object McpPrinter {
-  implicit class XtensionSearchResult(result: SymbolSearchResult) {
+  extension (result: SymbolSearchResult) {
     def show: String = s"${result.symbolType.name} ${result.path}"
   }
 
-  implicit class XtensionSymbolInspectResult(result: SymbolInspectResult) {
+  extension (result: SymbolInspectResult) {
     def show: String = {
       def showMembers(members: List[String]): String =
         if (members.isEmpty) ""
@@ -40,11 +42,11 @@ object McpPrinter {
     }
   }
 
-  implicit class XtensionSearchResultSeq(result: Seq[SymbolSearchResult]) {
+  extension (result: Seq[SymbolSearchResult]) {
     def show: String = result.map(_.show).sorted.mkString("\n")
   }
 
-  implicit class XtensionGlobSearchResult(result: GlobSearchResult) {
+  extension (result: GlobSearchResult) {
     def show: String = {
       // `McpQueryEngine.normalize` guarantees dedupe, cap and display order
       val body =
@@ -60,43 +62,32 @@ object McpPrinter {
     }
   }
 
-  implicit class XtensionSymbolDocumentation(
-      result: SymbolDocumentationSearchResult
-  ) {
+  extension (result: SymbolDocumentationSearchResult) {
     def show: String =
       result.documentation.getOrElse("Found symbol but no documentation")
   }
 
-  implicit class XtensionSymbolUsage(result: SymbolUsage) {
+  extension (result: SymbolUsage) {
     def show(projectRoot: AbsolutePath): String =
       s"${result.path.toRelative(projectRoot)}:${result.line}"
   }
 
-  implicit class XtensionSymbolInspectResultList(
-      result: List[SymbolInspectResult]
-  ) {
+  extension (result: List[SymbolInspectResult]) {
     def ssorted: List[SymbolInspectResult] =
       result.sortBy(x => (x.symbolType.toString(), x.name))
     def show: String = ssorted.map(_.show).mkString("\n")
   }
 
-  implicit class XtensionSymbolUsageList(result: List[SymbolUsage]) {
+  extension (result: List[SymbolUsage]) {
     def show(projectRoot: AbsolutePath): String =
       result.map(_.show(projectRoot)).sorted.mkString("\n")
   }
 
-  implicit class XtensionDiagnosticsWithPath(
-      diagnostics: Seq[(AbsolutePath, Diagnostic)]
-  ) {
-    def show(projectRoot: AbsolutePath): String =
-      diagnostics
-        .collect {
-          case (path, diag)
-              if diag.getSeverity() == DiagnosticSeverity.Error ||
-                diag.getSeverity() == DiagnosticSeverity.Warning =>
-            s"${path.toRelative(projectRoot)} ${showDiagnostic(diag)}"
-        }
-        .mkString("\n")
+  extension (diagnostics: Seq[(AbsolutePath, Diagnostic)]) {
+    def show(projectRoot: AbsolutePath, limit: Int): String =
+      showCapped(diagnostics, limit)(_._2) { (path, diag) =>
+        s"${path.toRelative(projectRoot)} ${showDiagnostic(diag)}"
+      }
 
     def hasErrors: Boolean = diagnostics.exists { (_, diag) =>
       diag.getSeverity() == DiagnosticSeverity.Error
@@ -107,33 +98,47 @@ object McpPrinter {
     }
   }
 
-  implicit class XtensionDiagnostics(
-      diagnostics: Seq[Diagnostic]
-  ) {
-    def show(): String =
-      diagnostics
-        .collect {
-          case diag
-              if diag.getSeverity() == DiagnosticSeverity.Error ||
-                diag.getSeverity() == DiagnosticSeverity.Warning =>
-            showDiagnostic(diag)
-        }
-        .mkString("\n")
+  extension (diagnostics: Seq[Diagnostic]) {
+    @targetName("showDiagnostics")
+    def show(limit: Int): String =
+      showCapped(diagnostics, limit)(identity)(showDiagnostic)
 
+    @targetName("hasDiagnosticErrors")
     def hasErrors: Boolean = diagnostics.exists(
       _.getSeverity() == DiagnosticSeverity.Error
     )
 
+    @targetName("hasDiagnosticWarnings")
     def hasWarnings: Boolean = diagnostics.exists(
       _.getSeverity() == DiagnosticSeverity.Warning
     )
   }
 
+  private def showCapped[A](entries: Seq[A], limit: Int)(
+      toDiagnostic: A => Diagnostic
+  )(render: A => String): String = {
+    val relevant = entries
+      .filter { entry =>
+        val severity = toDiagnostic(entry).getSeverity()
+        severity == DiagnosticSeverity.Error ||
+        severity == DiagnosticSeverity.Warning
+      }
+      // Errors first, so the cap never hides them behind warnings.
+      .sortBy(toDiagnostic(_).getSeverity().getValue())
+    val shown = relevant.take(limit.max(1))
+    val output = shown.map(render).mkString("\n")
+    if (relevant.size > shown.size)
+      s"$output\n\n[Showing ${shown.size} of ${relevant.size} errors and warnings. " +
+        "Fix these and compile again.]"
+    else output
+  }
+
   private def showDiagnostic(diagnostic: Diagnostic): String = {
-    val startLine = diagnostic.getRange().getStart().getLine()
-    val startColumn = diagnostic.getRange().getStart().getCharacter()
-    val endLine = diagnostic.getRange().getEnd().getLine()
-    val endColumn = diagnostic.getRange().getEnd().getCharacter()
+    // LSP positions are 0-based; print 1-based like the compiler.
+    val startLine = diagnostic.getRange().getStart().getLine() + 1
+    val startColumn = diagnostic.getRange().getStart().getCharacter() + 1
+    val endLine = diagnostic.getRange().getEnd().getLine() + 1
+    val endColumn = diagnostic.getRange().getEnd().getCharacter() + 1
     val severityText = diagnostic.getSeverity() match {
       case DiagnosticSeverity.Error => "Error"
       case DiagnosticSeverity.Warning => "Warning"

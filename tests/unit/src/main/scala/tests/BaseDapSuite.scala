@@ -86,7 +86,7 @@ abstract class BaseDapSuite(
       buildTarget: Option[String] = None,
   )(
       source: String
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     assertBreakpoints(
       name,
       navigator =>
@@ -103,7 +103,7 @@ abstract class BaseDapSuite(
       createDebugger: StepNavigator => Future[TestDebugger],
   )(
       source: String
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name, maxRetry = retryTimes) {
       cleanWorkspace()
       val debugLayout = DebugWorkspaceLayout(source, workspace)

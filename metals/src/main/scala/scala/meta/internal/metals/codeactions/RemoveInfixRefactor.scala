@@ -18,8 +18,8 @@ class RemoveInfixRefactor(trees: Trees) extends CodeAction {
 
   override val kind: String = l.CodeActionKind.RefactorRewrite
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
 
     val path = params.getTextDocument().getUri().toAbsolutePath

@@ -37,7 +37,7 @@ class ExtractRenameMember(
     trees: Trees,
     languageClient: MetalsLanguageClient,
     buffers: Buffers,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends CodeAction {
 
   override type CommandData = l.TextDocumentPositionParams
@@ -45,8 +45,8 @@ class ExtractRenameMember(
   override def command: Option[ActionCommand] =
     Some(ServerCommands.ExtractMemberDefinition)
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val uri = params.getTextDocument.getUri
     val path = uri.toAbsolutePath
@@ -418,7 +418,7 @@ class ExtractRenameMember(
   override def handleCommand(
       textDocumentParams: l.TextDocumentPositionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Unit] = {
+  )(using ExecutionContext): Future[Unit] = {
     for {
       (edits, goToLocation) <- calculate(textDocumentParams)
       _ <- languageClient.applyEdit(edits).asScala

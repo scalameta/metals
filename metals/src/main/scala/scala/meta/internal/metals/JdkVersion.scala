@@ -22,12 +22,12 @@ object JdkVersion {
 
   def maybeJdkVersionFromJavaHome(
       maybeJavaHome: String
-  )(implicit ec: ExecutionContext): Option[JdkVersion] =
+  )(using ExecutionContext): Option[JdkVersion] =
     maybeJdkVersionFromJavaHome(Try(AbsolutePath(maybeJavaHome)).toOption)
 
   def maybeJdkVersionFromJavaHome(
       maybeJavaHome: Option[AbsolutePath]
-  )(implicit ec: ExecutionContext): Option[JdkVersion] = {
+  )(using ExecutionContext): Option[JdkVersion] = {
     maybeJavaHome.flatMap { javaHome =>
       fromReleaseFile(javaHome).orElse {
         fromShell(javaHome)
@@ -37,7 +37,7 @@ object JdkVersion {
 
   def fromShell(
       javaHome: AbsolutePath
-  )(implicit ec: ExecutionContext): Option[JdkVersion] = try {
+  )(using ExecutionContext): Option[JdkVersion] = try {
     ShellRunner
       .runSync(
         List(

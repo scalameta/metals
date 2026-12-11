@@ -36,7 +36,7 @@ final class Compilations(
     downstreamTargets: PreviouslyCompiledDownsteamTargets,
     fileChanges: FileChanges,
     bestEffortEnabled: Boolean,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
   private val compileTimeout: Timeout =
     Timeout("compile", Duration(10, TimeUnit.MINUTES))
   private val cascadeTimeout: Timeout =

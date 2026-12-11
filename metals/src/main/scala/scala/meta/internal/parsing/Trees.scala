@@ -33,7 +33,7 @@ import org.eclipse.lsp4j.DiagnosticSeverity
 final class Trees(
     buffers: Buffers,
     val scalaVersionSelector: ScalaVersionSelector,
-)(implicit reports: ReportContext) {
+)(using reports: ReportContext) {
 
   private val trees = TrieMap.empty[AbsolutePath, Tree]
   private val tokenized = TrieMap.empty[AbsolutePath, Tokens]

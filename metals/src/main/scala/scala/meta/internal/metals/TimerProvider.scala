@@ -16,8 +16,8 @@ object TimerProvider {
 /**
  * Helper class to provider functionality around timers.
  */
-final class TimerProvider(time: Time, metrics: infra.MonitoringClient)(implicit
-    ec: ExecutionContext
+final class TimerProvider(time: Time, metrics: infra.MonitoringClient)(using
+    ExecutionContext
 ) {
 
   private def logDuration(message: => String): Unit = {

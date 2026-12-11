@@ -62,7 +62,7 @@ final class TestSuitesProvider(
     folderUri: AbsolutePath,
     workDoneProgress: WorkDoneProgress,
     mbtReferenceProvider: () => MbtReferenceProvider,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends SemanticdbFeatureProvider
     with CodeLens {
 

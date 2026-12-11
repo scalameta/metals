@@ -37,7 +37,7 @@ class InsertInferredType(
   override def handleCommand(
       textDocumentParams: l.TextDocumentPositionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Unit] = {
+  )(using ExecutionContext): Future[Unit] = {
     val uri = textDocumentParams.getTextDocument().getUri()
     for {
       edits <- compilers.insertInferredType(
@@ -59,7 +59,7 @@ class InsertInferredType(
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = Future {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = Future {
 
     def typeMismatch: Option[(String, l.Diagnostic)] = {
       params

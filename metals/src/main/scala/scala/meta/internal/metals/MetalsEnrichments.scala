@@ -112,14 +112,12 @@ object MetalsEnrichments
       None
   }
 
-  implicit class XtensionScanner(scanner: LegacyScanner) {
-
-    import scala.meta.internal.tokenizers.LegacyToken.*
+  extension (scanner: LegacyScanner) {
 
     def foreach(f: LegacyTokenData => Unit): Unit = {
       scanner.initialize()
       var curr = scanner.nextToken()
-      while (curr.token != EOF) {
+      while (curr.token != scala.meta.internal.tokenizers.LegacyToken.EOF) {
         f(curr)
         curr = scanner.nextToken()
       }
@@ -127,8 +125,8 @@ object MetalsEnrichments
 
   }
 
-  implicit class XtensionFutureOpt[T](future: Future[Option[Future[T]]]) {
-    def getOrElse(default: => T)(implicit ec: ExecutionContext): Future[T] =
+  extension [T](future: Future[Option[Future[T]]]) {
+    def getOrElse(default: => T)(using ExecutionContext): Future[T] =
       future.flatMap {
         case Some(value) => value
         case None => Future.successful(default)
@@ -137,7 +135,7 @@ object MetalsEnrichments
 
   // reuse the instance to save expensive reflective calls for type adapters
   private val gsonMavenDeps = new Gson()
-  implicit class XtensionDependencyModule(module: b.DependencyModule) {
+  extension (module: b.DependencyModule) {
     def asMavenDependencyModule: Option[b.MavenDependencyModule] = {
       if (module.getDataKind() == b.DependencyModuleDataKind.MAVEN)
         module.getData match {
@@ -153,7 +151,7 @@ object MetalsEnrichments
         None
     }
   }
-  implicit class XtensionBuildTarget(buildTarget: b.BuildTarget) {
+  extension (buildTarget: b.BuildTarget) {
 
     def isSbtBuild: Boolean = dataKind == "sbt"
 
@@ -207,29 +205,29 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionTaskStart(task: b.TaskStartParams) {
+  extension (task: b.TaskStartParams) {
     def asCompileTask: Option[b.CompileTask] = {
       decodeJson(task.getData, classOf[b.CompileTask])
     }
   }
 
-  implicit class XtensionTaskFinish(task: b.TaskFinishParams) {
+  extension (task: b.TaskFinishParams) {
     def asCompileReport: Option[b.CompileReport] = {
       decodeJson(task.getData, classOf[b.CompileReport])
     }
   }
 
-  implicit class XtensionStatusCode(code: b.StatusCode) {
+  extension (code: b.StatusCode) {
     def isOK: Boolean = code == b.StatusCode.OK
     def isError: Boolean = code == b.StatusCode.ERROR
   }
 
-  implicit class XtensionCompileResult(result: b.CompileResult) {
+  extension (result: b.CompileResult) {
     def isOK: Boolean = result.getStatusCode.isOK
     def isError: Boolean = result.getStatusCode.isError
   }
 
-  implicit class XtensionEditDistance(result: Either[EmptyResult, Position]) {
+  extension (result: Either[EmptyResult, Position]) {
     def toPosition(dirty: l.Position): Option[l.Position] =
       foldResult(
         onPosition =
@@ -267,11 +265,11 @@ object MetalsEnrichments
       }
   }
 
-  implicit class XtensionJavaCompletionStage[T](future: CompletionStage[T]) {
+  extension [T](future: CompletionStage[T]) {
     def asScala: Future[T] = FutureConverters.toScala(future)
   }
 
-  implicit class XtensionScalaFuture[A](future: Future[A]) {
+  extension [A](future: Future[A]) {
     def asCancelable: CancelableFuture[A] =
       CancelableFuture(future, Cancelable.empty)
 
@@ -281,7 +279,7 @@ object MetalsEnrichments
     def asJavaObject: CompletableFuture[Object] =
       future.asJava.asInstanceOf[CompletableFuture[Object]]
 
-    def liftToLspError(implicit ec: ExecutionContext): Future[A] =
+    def liftToLspError(using ExecutionContext): Future[A] =
       future.recoverWith { case NonFatal(e) =>
         scribe.error(e)
         val responseError = e match {
@@ -300,10 +298,10 @@ object MetalsEnrichments
         }
         Future.failed(new ResponseErrorException(responseError))
       }
-    def asJavaUnit(implicit ec: ExecutionContext): CompletableFuture[Unit] =
+    def asJavaUnit(using ExecutionContext): CompletableFuture[Unit] =
       future.ignoreValue.asJava
 
-    def ignoreValue(implicit ec: ExecutionContext): Future[Unit] =
+    def ignoreValue(using ExecutionContext): Future[Unit] =
       future.map(_ => ())
 
     def withObjectValue: Future[Object] =
@@ -311,7 +309,7 @@ object MetalsEnrichments
 
     def logErrorAndContinue(
         doingWhat: String
-    )(implicit ec: ExecutionContext): Future[Unit] = {
+    )(using ExecutionContext): Future[Unit] = {
       future.ignoreValue.recover { case e =>
         scribe.error(s"Unexpected error while $doingWhat", e)
       }
@@ -319,21 +317,21 @@ object MetalsEnrichments
 
     def logError(
         doingWhat: String
-    )(implicit ec: ExecutionContext): Future[A] = {
+    )(using ExecutionContext): Future[A] = {
       future.recover { case e =>
         scribe.error(s"Unexpected error while $doingWhat", e)
         throw e
       }
     }
 
-    def withTimeout(length: Int, unit: TimeUnit, reason: Option[String])(
-        implicit ec: ExecutionContext
+    def withTimeout(length: Int, unit: TimeUnit, reason: Option[String])(using
+        ExecutionContext
     ): Future[A] = withTimeout(FiniteDuration(length, unit), reason)
 
     def withTimeout(
         duration: FiniteDuration,
         reason: Option[String],
-    )(implicit ec: ExecutionContext): Future[A] = {
+    )(using ExecutionContext): Future[A] = {
       Future {
         try { Await.result(future, duration) }
         catch {
@@ -346,7 +344,7 @@ object MetalsEnrichments
 
     def onTimeout(length: Int, unit: TimeUnit, reason: Option[String])(
         action: => Unit
-    )(implicit ec: ExecutionContext): Future[A] = {
+    )(using ExecutionContext): Future[A] = {
       // schedule action to execute on timeout
       future.withTimeout(length, unit, reason).recoverWith {
         case e: TimeoutException =>
@@ -355,12 +353,12 @@ object MetalsEnrichments
       }
     }
 
-    def liftOption(implicit
-        ec: ExecutionContext
+    def liftOption(using
+        ExecutionContext
     ): Future[Option[A]] = future.map(Some(_))
   }
 
-  implicit class XtensionJavaList[A](lst: util.List[A]) {
+  extension [A](lst: util.List[A]) {
     def widen[B >: A]: util.List[B] = lst.asInstanceOf[util.List[B]]
     def map[B](fn: A => B): util.List[B] = {
       val out = new util.ArrayList[B]()
@@ -372,7 +370,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionList[T](lst: List[T]) {
+  extension [T](lst: List[T]) {
     def acceptFirst[R](
         accept: T => Option[List[R]]
     ): List[R] = {
@@ -393,7 +391,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionDocumentSymbol(symbol: Seq[l.DocumentSymbol]) {
+  extension (symbol: Seq[l.DocumentSymbol]) {
 
     def toSymbolInformation(uri: String): List[l.SymbolInformation] = {
       val buf = List.newBuilder[l.SymbolInformation]
@@ -423,7 +421,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionPath(path: Path) {
+  extension (path: Path) {
     def toUriInput: Input.VirtualFile = {
       val uri = path.toAbsolutePath.toUri.toString
       val text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
@@ -434,8 +432,7 @@ object MetalsEnrichments
       path.getFileName.toString.endsWith(".semanticdb")
   }
 
-  implicit class XtensionAbsolutePathBuffers(path: AbsolutePath)
-      extends XtensionAbsolutePath(path) {
+  extension (path: AbsolutePath) {
 
     def isBazelRelatedPath: Boolean = {
       val filename = path.toNIO.getFileName.toString
@@ -565,7 +562,7 @@ object MetalsEnrichments
 
       def retry: AbsolutePath = {
         Thread.sleep(50)
-        this.toFileOnDisk0(workspace, retryCount + 1)
+        path.toFileOnDisk0(workspace, retryCount + 1)
       }
 
       def copyFile(path: AbsolutePath, to: AbsolutePath): AbsolutePath = {
@@ -746,7 +743,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionString(value: String) {
+  extension (value: String) {
 
     /**
      * Returns true if this is a Scala.js or Scala Native target
@@ -798,7 +795,7 @@ object MetalsEnrichments
         case _ => None
       }
 
-    def toAbsolutePathSafe(implicit
+    def toAbsolutePathSafe(using
         reports: ReportContext = LoggerReportContext
     ): Option[AbsolutePath] =
       try {
@@ -890,7 +887,7 @@ object MetalsEnrichments
         .stripSuffix("()")
   }
 
-  implicit class XtensionTextDocumentSemanticdb(textDocument: s.TextDocument) {
+  extension (textDocument: s.TextDocument) {
 
     /**
      * Returns true if the symbol is defined in this document
@@ -929,30 +926,69 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionDiagnosticLSP(d: l.Diagnostic) {
-
-    def formatMessage(uri: String, hint: String): String = {
-      val severity = d.getSeverity.toString.toLowerCase()
-      s"$severity:$hint $uri:${d.getRange.getStart.getLine} ${d.getMessageAsString}"
+  extension (p: mdoc.interfaces.RangePosition) {
+    def isNone: Boolean =
+      p.startLine() < 0 &&
+        p.startColumn() < 0 &&
+        p.endColumn() < 0 &&
+        p.endLine() < 0
+    def toLsp: l.Range = {
+      if (isNone) {
+        // Don't construct invalid positions with negative values
+        new l.Range(
+          new l.Position(0, 0),
+          new l.Position(0, 0),
+        )
+      } else {
+        new l.Range(
+          new l.Position(
+            p.startLine(),
+            p.startColumn(),
+          ),
+          new l.Position(
+            p.endLine(),
+            p.endColumn(),
+          ),
+        )
+      }
     }
   }
 
-  implicit class XtensionSeverityBsp(sev: b.DiagnosticSeverity) {
+  extension (d: mdoc.interfaces.Diagnostic) {
+    def toLsp: l.Diagnostic = {
+      new l.Diagnostic(
+        d.position().toLsp,
+        d.message(),
+        d.severity() match {
+          case mdoc.interfaces.DiagnosticSeverity.Info =>
+            l.DiagnosticSeverity.Information
+          case mdoc.interfaces.DiagnosticSeverity.Warning =>
+            l.DiagnosticSeverity.Warning
+          case mdoc.interfaces.DiagnosticSeverity.Error =>
+            l.DiagnosticSeverity.Error
+          case null => l.DiagnosticSeverity.Error
+        },
+        "mdoc",
+      )
+    }
+  }
+
+  extension (sev: b.DiagnosticSeverity) {
     def toLsp: l.DiagnosticSeverity =
       l.DiagnosticSeverity.forValue(sev.getValue)
   }
 
-  implicit class XtensionPositionBSp(pos: b.Position) {
+  extension (pos: b.Position) {
     def toLsp: l.Position =
       new l.Position(pos.getLine, pos.getCharacter)
   }
 
-  implicit class XtensionLspPositionBsp(pos: l.Position) {
+  extension (pos: l.Position) {
     def toBsp: b.Position =
       new b.Position(pos.getLine, pos.getCharacter)
   }
 
-  implicit class XtensionPositionRange(range: s.Range) {
+  extension (range: s.Range) {
     def inString(text: String): Option[String] = {
       MetalsEnrichments.inString(
         text,
@@ -975,7 +1011,7 @@ object MetalsEnrichments
       ).toOption
   }
 
-  implicit class XtensionRangeBsp(range: b.Range) {
+  extension (range: b.Range) {
     def toMeta(input: Input): Option[Position] =
       Try(
         Position.Range(
@@ -991,7 +1027,7 @@ object MetalsEnrichments
       new l.Range(range.getStart.toLsp, range.getEnd.toLsp)
   }
 
-  implicit class XtensionSymbolOccurrenceProtocol(occ: s.SymbolOccurrence) {
+  extension (occ: s.SymbolOccurrence) {
     def toLocation(uri: String): l.Location = {
       occ.range.getOrElse(s.Range(0, 0, 0, 0)).toLocation(uri)
     }
@@ -1004,7 +1040,7 @@ object MetalsEnrichments
         occ.range.get.encloses(pos, includeLastCharacter)
   }
 
-  implicit class XtensionTextDocument(textDocument: s.TextDocument) {
+  extension (textDocument: s.TextDocument) {
     def resolveUri(workspace: AbsolutePath): AbsolutePath = {
       if (textDocument.uri.startsWith("file://")) {
         textDocument.uri.toAbsolutePath
@@ -1014,7 +1050,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionDiagnosticBsp(diag: b.Diagnostic) {
+  extension (diag: b.Diagnostic) {
     def toLsp(
         path: AbsolutePath,
         isVirtualDocumentSupported: Boolean,
@@ -1078,7 +1114,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionLspRangeBsp(range: l.Range) {
+  extension (range: l.Range) {
     def toBsp: b.Range =
       new b.Range(range.getStart.toBsp, range.getEnd.toBsp)
 
@@ -1095,7 +1131,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionScalaAction(scalaAction: b.ScalaAction) {
+  extension (scalaAction: b.ScalaAction) {
     def asLspTextEdits: Seq[l.TextEdit] =
       scalaAction
         .getEdit()
@@ -1115,19 +1151,19 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionHttpExchange(exchange: HttpServerExchange) {
+  extension (exchange: HttpServerExchange) {
     def getQuery(key: String): Option[String] =
       Option(exchange.getQueryParameters.get(key)).flatMap(_.asScala.headOption)
   }
 
-  implicit class XtensionClasspath(classpath: List[String]) {
+  extension (classpath: List[String]) {
     def toAbsoluteClasspath: Iterator[AbsolutePath] = {
       classpath.iterator
         .map(_.toAbsolutePath)
     }
   }
 
-  implicit class XtensionJavacOptions(item: b.JavacOptionsItem) {
+  extension (item: b.JavacOptionsItem) {
     def targetroot: Option[AbsolutePath] = {
       item.getOptions.asScala
         .find(_.startsWith("-Xplugin:semanticdb"))
@@ -1191,7 +1227,7 @@ object MetalsEnrichments
         .headOption
   }
 
-  implicit class XtensionScalacOptions(item: b.ScalacOptionsItem) {
+  extension (item: b.ScalacOptionsItem) {
     def targetroot(scalaVersion: String): AbsolutePath = {
       if (ScalaVersions.isScala3Version(scalaVersion)) {
         val options = item.getOptions.asScala
@@ -1264,7 +1300,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionChar(ch: Char) {
+  extension (ch: Char) {
     def stringRepeat(n: Int): String = {
       if (n > 0)
         ch.toString * n
@@ -1272,9 +1308,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionClientCapabilities(
-      params: l.InitializeParams
-  ) {
+  extension (params: l.InitializeParams) {
     def supportsVersionedWorkspaceEdits: Boolean =
       (for {
         capabilities <- Option(params.getCapabilities)
@@ -1321,63 +1355,68 @@ object MetalsEnrichments
 
   }
 
-  implicit class XtensionPromise[T](promise: Promise[T]) {
+  extension [T](promise: Promise[T]) {
     def cancel(): Unit =
       promise.tryFailure(new CancellationException())
   }
 
-  implicit class OptionFutureTransformer[A](state: Future[Option[A]]) {
+  extension [A](state: Future[Option[A]]) {
     def flatMapOption[B](
         f: A => Future[Option[B]]
-    )(implicit ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.flatMap(_.fold(Future.successful(Option.empty[B]))(f))
 
     def mapOption[B](
         f: A => Future[B]
-    )(implicit ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.flatMap(
         _.fold(Future.successful(Option.empty[B]))(f(_).liftOption)
       )
 
     def mapOptionInside[B](
         f: A => B
-    )(implicit ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.map(_.map(f))
 
     def flatMapOptionInside[B](
         f: A => Option[B]
-    )(implicit ec: ExecutionContext): Future[Option[B]] =
+    )(using ExecutionContext): Future[Option[B]] =
       state.map(_.flatMap(f))
   }
 
-  implicit class XtensionTreeTokenStream(tree: Tree) {
-    import scala.meta.*
+  extension (tree: Tree) {
 
-    def leadingTokens: Iterator[Token] =
+    def leadingTokens: Iterator[scala.meta.Token] = {
+      import scala.meta.*
       tree.origin match {
         case Origin.Parsed(parsed, start, _) =>
           val tokens = parsed.dialect(parsed.input).tokenize.get
           tokens.slice(0, start - 1).reverseIterator
         case _ => Iterator.empty
       }
+    }
 
-    def trailingTokens: Iterator[Token] =
+    def trailingTokens: Iterator[scala.meta.Token] = {
+      import scala.meta.*
       tree.origin match {
         case Origin.Parsed(parsed, _, end) =>
           val tokens = parsed.dialect(parsed.input).tokenize.get
           tokens.slice(end, tokens.length).iterator
         case _ => Iterator.empty
       }
+    }
 
-    def findFirstLeading(predicate: Token => Boolean): Option[Token] =
+    def findFirstLeading(
+        predicate: scala.meta.Token => Boolean
+    ): Option[scala.meta.Token] =
       leadingTokens.find(predicate)
 
-    def findFirstTrailing(predicate: Token => Boolean): Option[Token] =
+    def findFirstTrailing(
+        predicate: scala.meta.Token => Boolean
+    ): Option[scala.meta.Token] =
       trailingTokens.find(predicate)
   }
-  implicit class XtensionScheduledExecutorService(
-      sh: ScheduledExecutorService
-  ) {
+  extension (sh: ScheduledExecutorService) {
     def sleep(duration: FiniteDuration): Future[Unit] = {
       val promise = Promise[Unit]()
       sh.schedule(
@@ -1391,7 +1430,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionTreeBraceHandler(stat: Tree) {
+  extension (stat: Tree) {
 
     /**
      * Check if it's possible to use braceless syntax and whether
@@ -1435,15 +1474,13 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionSourceBreakpoint(
-      breakpoint: l.debug.SourceBreakpoint
-  ) {
+  extension (breakpoint: l.debug.SourceBreakpoint) {
 
     // LSP Position is 0-based, while breakpoints are 1-based
     def toLsp = new l.Position(breakpoint.getLine() - 1, breakpoint.getColumn())
   }
 
-  implicit class XtensionWorkspaceEdits(edits: Seq[l.WorkspaceEdit]) {
+  extension (edits: Seq[l.WorkspaceEdit]) {
     def mergeChanges: l.WorkspaceEdit = {
       val changes = edits.view
         .flatMap(e => Option(e.getChanges()).map(_.asScala))
@@ -1457,7 +1494,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionLocation(location: l.Location) {
+  extension (location: l.Location) {
     def toTextDocumentPositionParams =
       new l.TextDocumentPositionParams(
         new l.TextDocumentIdentifier(location.getUri()),
@@ -1465,9 +1502,7 @@ object MetalsEnrichments
       )
   }
 
-  implicit class XtensionTextDocumentPositionParams(
-      params: l.TextDocumentPositionParams
-  ) {
+  extension (params: l.TextDocumentPositionParams) {
     def printed(buffers: Buffers): String = {
       val absolutePath = params.getTextDocument().getUri().toAbsolutePath
       val input = absolutePath.toInputFromBuffers(buffers)
@@ -1485,7 +1520,7 @@ object MetalsEnrichments
     }
   }
 
-  implicit class XtensionDebugSessionParams(params: b.DebugSessionParams) {
+  extension (params: b.DebugSessionParams) {
     def asScalaMainClass(): Either[String, b.ScalaMainClass] = {
       lazy val className = "ScalaMainClass"
       params.getDataKind() match {
@@ -1536,8 +1571,8 @@ object MetalsEnrichments
       toExec: List[IsCancelled => Future[T]],
       batchSize: Int,
       isCancelled: IsCancelled,
-  )(implicit
-      ec: ExecutionContext
+  )(using
+      ExecutionContext
   ): Future[List[T]] = {
     toExec
       .grouped(batchSize)

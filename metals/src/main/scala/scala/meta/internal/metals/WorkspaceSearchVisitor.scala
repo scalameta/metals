@@ -35,7 +35,7 @@ class WorkspaceSearchVisitor(
     saveClassFileToDisk: Boolean,
     mtags: Mtags,
     resultOrdering: Ordering[AbsolutePath] = DefaultSymbolDefinitionOrdering,
-)(implicit rc: ReportContext)
+)(using ReportContext)
     extends SymbolSearchVisitor {
   private val fromWorkspace = new ConcurrentLinkedQueue[l.SymbolInformation]()
   private val fromClasspath = new ConcurrentLinkedQueue[l.SymbolInformation]()

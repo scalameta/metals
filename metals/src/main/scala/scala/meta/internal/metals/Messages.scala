@@ -96,6 +96,17 @@ object Messages {
     s"Metals is unable to start ${buildTool}. Please try to connect after starting it manually.",
   )
 
+  val noScalafixRules: MessageParams = new MessageParams(
+    MessageType.Warning,
+    "No Scalafix rules to run. Add a `.scalafix.conf` file with `rules = [ ... ]` to the workspace root or set `metals.scalafixConfigPath`.",
+  )
+
+  def scalafixFailed(scalafixError: String): MessageParams =
+    new MessageParams(
+      MessageType.Error,
+      s"Scalafix failed: $scalafixError",
+    )
+
   def unknownScalafixRules(unknownRuleMessage: String): MessageParams = {
     // To match: "Rule not found 'ARuleName'"
     val regex = ".*'(.*)'.*".r

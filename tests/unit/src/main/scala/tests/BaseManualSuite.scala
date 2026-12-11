@@ -10,7 +10,8 @@ import scala.concurrent.duration.Duration
 import scala.util.Try
 
 import scala.meta.internal.metals.Buffers
-import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePathBuffers
+import scala.meta.internal.metals.MetalsEnrichments.delete
+import scala.meta.internal.metals.MetalsEnrichments.deleteRecursively
 import scala.meta.internal.metals.MetalsServerConfig
 import scala.meta.internal.metals.StatisticsConfig
 import scala.meta.internal.metals.Testing
@@ -22,7 +23,7 @@ abstract class BaseManualSuite extends munit.FunSuite {
   Testing.enable()
   Testing.disableFileWatching()
 
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   private val sh = Executors.newSingleThreadScheduledExecutor()
   override def afterAll(): Unit = {

@@ -35,7 +35,7 @@ import org.eclipse.lsp4j.debug.VariablesResponse
  * by hiding the implementation details of how to build the
  * request arguments
  */
-final class Debugger(server: RemoteServer)(implicit ec: ExecutionContext) {
+final class Debugger(server: RemoteServer)(using ExecutionContext) {
 
   def initialize: Future[Capabilities] = {
     val arguments = new InitializeRequestArguments

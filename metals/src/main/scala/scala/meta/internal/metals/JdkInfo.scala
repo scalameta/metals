@@ -5,7 +5,7 @@ import scala.concurrent.ExecutionContext
 object JavaInfo {
   def getInfo(
       userJavaHome: Option[String]
-  )(implicit ec: ExecutionContext): Option[JavaInfo] =
+  )(using ExecutionContext): Option[JavaInfo] =
     for {
       home <- JdkSources.defaultJavaHome(userJavaHome).headOption
       version <- JdkVersion.maybeJdkVersionFromJavaHome(Some(home))

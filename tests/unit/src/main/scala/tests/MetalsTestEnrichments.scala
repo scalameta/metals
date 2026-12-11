@@ -57,14 +57,14 @@ object MetalsTestEnrichments {
     )(using EmptyReportContext)
   }
 
-  def orderly(lst: Iterable[() => Future[Unit]])(implicit
-      ec: ExecutionContext
+  def orderly(lst: Iterable[() => Future[Unit]])(using
+      ExecutionContext
   ): Future[Unit] =
     lst.foldLeft(Future.unit) { (acc, next) =>
       acc.flatMap(_ => next())
     }
 
-  implicit class XtensionTestAbsolutePath(path: AbsolutePath) {
+  extension (path: AbsolutePath) {
     def text: String = try Files.readAllLines(path.toNIO).asScala.mkString("\n")
     catch {
       case _: MalformedInputException =>
@@ -73,7 +73,7 @@ object MetalsTestEnrichments {
     }
   }
 
-  implicit class XtensionTestClasspath(classpath: Classpath) {
+  extension (classpath: Classpath) {
     def bytesSize: String = {
       val bytes = classpath.entries.foldLeft(0L) { (a, b) =>
         a + Files.size(b.toNIO)
@@ -81,7 +81,7 @@ object MetalsTestEnrichments {
       Memory.approx(bytes)
     }
   }
-  implicit class XtensionTestBuildTargets(wsp: WorkspaceSymbolProvider) {
+  extension (wsp: WorkspaceSymbolProvider) {
     def indexWorkspace(dialect: m.Dialect): Unit = {
       val files = new WorkspaceSources(wsp.workspace)
       for {
@@ -164,7 +164,7 @@ object MetalsTestEnrichments {
       wsp.buildTargets.addData(data0)
     }
   }
-  implicit class XtensionMetaToken(token: m.Token) {
+  extension (token: m.Token) {
     def isIdentifier: Boolean =
       token match {
         case _: m.Token.Ident | _: m.Token.Interpolation.Id => true
@@ -180,7 +180,7 @@ object MetalsTestEnrichments {
 
   }
 
-  implicit class XtensionDocumentSymbolOccurrence(info: l.SymbolInformation) {
+  extension (info: l.SymbolInformation) {
     def fullPath: String = s"${info.getContainerName}${info.getName}"
     def toSymbolOccurrence: s.SymbolOccurrence = {
       val startRange = info.getLocation.getRange.getStart

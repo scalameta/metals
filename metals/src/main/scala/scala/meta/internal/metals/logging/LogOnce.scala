@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object LogOnce {
   private val messages = new ConcurrentHashMap[LogOnceMessage, LogOnceMessage]()
-  def info(message: LogOnceMessage)(implicit
+  def info(message: LogOnceMessage)(using
       pkg: sourcecode.Pkg,
       fileName: sourcecode.FileName,
       name: sourcecode.Name,
@@ -14,7 +14,7 @@ object LogOnce {
     log(scribe.Level.Info, message)
   }
 
-  def warn(message: LogOnceMessage)(implicit
+  def warn(message: LogOnceMessage)(using
       pkg: sourcecode.Pkg,
       fileName: sourcecode.FileName,
       name: sourcecode.Name,
@@ -24,7 +24,7 @@ object LogOnce {
     log(scribe.Level.Warn, message)
   }
 
-  def error(message: LogOnceMessage)(implicit
+  def error(message: LogOnceMessage)(using
       pkg: sourcecode.Pkg,
       fileName: sourcecode.FileName,
       name: sourcecode.Name,
@@ -34,7 +34,7 @@ object LogOnce {
     log(scribe.Level.Error, message)
   }
 
-  def log(level: scribe.Level, message: LogOnceMessage)(implicit
+  def log(level: scribe.Level, message: LogOnceMessage)(using
       pkg: sourcecode.Pkg,
       fileName: sourcecode.FileName,
       name: sourcecode.Name,

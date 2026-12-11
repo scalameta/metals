@@ -34,7 +34,7 @@ object JarSourcesProvider {
 
   def fetchSources(
       jars: Seq[String]
-  )(implicit ec: ExecutionContext): Future[Seq[String]] = {
+  )(using ExecutionContext): Future[Seq[String]] = {
     def sourcesPath(jar: String) = s"${jar.stripSuffix(".jar")}-sources.jar"
 
     val (haveSources, toDownload) = jars.partition { jar =>
@@ -140,7 +140,7 @@ object JarSourcesProvider {
 
   def fetchDependencySources(
       dependency: Dependency
-  )(implicit ec: ExecutionContext): Future[List[Path]] = {
+  )(using ExecutionContext): Future[List[Path]] = {
     val repositories =
       List(Repositories.central, sbtMaven)
     Fetch()
