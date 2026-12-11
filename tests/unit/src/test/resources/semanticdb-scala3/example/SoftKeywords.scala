@@ -19,7 +19,7 @@ class InfixExample/*example.InfixExample#*/:
   infix def combine/*example.InfixExample#combine().*/(other/*example.InfixExample#combine().(other)*/: InfixExample/*example.InfixExample#*/): InfixExample/*example.InfixExample#*/ = this
 
 // derives clause
-case class Point/*example.Point#*/(x/*example.Point#x.*/: Int/*scala.Int#*/, y/*example.Point#y.*/: Int/*scala.Int#*/) derives CanEqual
+case class Point/*example.Point#*/(x/*example.Point#x.*//*example.Point#`<init>`().(x)*/: Int/*scala.Int#*/, y/*example.Point#y.*//*example.Point#`<init>`().(y)*/: Int/*scala.Int#*/) derives CanEqual
 
 // as in import rename
 import scala.collection.mutable.ListBuffer/*scala.collection.mutable.ListBuffer.*//*scala.collection.mutable.ListBuffer#*/ as MutableList
