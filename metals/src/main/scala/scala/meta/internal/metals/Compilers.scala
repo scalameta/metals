@@ -38,6 +38,7 @@ import scala.meta.internal.metals.mbt.MbtWorkspaceSymbolProvider
 import scala.meta.internal.metals.mbt.ProtoGeneratedJavaFiles
 import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.parsing.Trees
+import scala.meta.internal.pc.CompletionItemData
 import scala.meta.internal.pc.LogMessages
 import scala.meta.internal.pc.PcSymbolInformation
 import scala.meta.internal.protopc.ProtoPresentationCompiler
@@ -725,7 +726,18 @@ class Compilers(
   ): Future[CompletionItem] = {
     for {
       data <- item.data
-      compiler <- buildTargetPCFromCache(new BuildTargetIdentifier(data.target))
+      target = new BuildTargetIdentifier(data.target)
+      compiler <-
+        if (data.kind == CompletionItemData.JavaKind) {
+          // files without a build target are served by the default Java compiler
+          val key =
+            if (data.target == CompilerConfiguration.StandaloneJavaTarget)
+              PresentationCompilerKey.Default(s.Language.JAVA)
+            else PresentationCompilerKey.JavaBuildTarget(target)
+          cache.get(key).collect {
+            case lazyPc if lazyPc != null => lazyPc.await
+          }
+        } else buildTargetPCFromCache(target)
     } yield compiler.completionItemResolve(item, data.symbol).asScala
   }.getOrElse(Future.successful(item))
 

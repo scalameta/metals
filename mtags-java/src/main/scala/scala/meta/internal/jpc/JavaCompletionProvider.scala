@@ -16,6 +16,7 @@ import scala.jdk.CollectionConverters._
 import scala.meta.internal.metals.CompilerVirtualFileParams
 import scala.meta.internal.mtags.CommonMtagsEnrichments._
 import scala.meta.internal.pc.CompletionFuzzy
+import scala.meta.internal.pc.CompletionItemData
 import scala.meta.pc.OffsetParams
 
 import com.sun.source.tree.ClassTree
@@ -567,6 +568,17 @@ class JavaCompletionProvider(
     }
 
     item.setDetail(detail)
+
+    // locals have no documentation, so there is nothing to resolve
+    if (!SemanticdbSymbol.isLocalVariable(element))
+      item.setData(
+        CompletionItemData(
+          SemanticdbSymbol
+            .fromElement(element, filterPrivateConstructors = true),
+          compiler.buildTargetId,
+          kind = CompletionItemData.JavaKind
+        ).toJson
+      )
 
     item
   }

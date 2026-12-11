@@ -168,7 +168,7 @@ class CompilerConfiguration(
     private val pc =
       configure(JavaPresentationCompiler(), search, completionItemPriority)
         .newInstance(
-          "default-java",
+          CompilerConfiguration.StandaloneJavaTarget,
           classpath.asJava,
           List.empty[String].asJava,
         )
@@ -683,6 +683,15 @@ class CompilerConfiguration(
 }
 
 object CompilerConfiguration {
+
+  /**
+   * Target id of the Java presentation compiler used for files without a build
+   * target. It carries a random suffix so that it can't be mistaken for the id
+   * of a real build target, which a build server is free to name anything.
+   */
+  val StandaloneJavaTarget: String =
+    s"default-java-${java.util.UUID.randomUUID()}"
+
   private val excludedJavaPcOptionPrefixes = List(
     "-J", "@", "-Xplugin:", "-Xep", "-proc:",
   )
