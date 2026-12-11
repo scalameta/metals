@@ -87,7 +87,7 @@ class ScalafixLlmRuleProvider(
   ): Either[String, String] = {
 
     val stats = parsed match {
-      case Source(List(Pkg(_, stats))) => stats
+      case Source(List(Pkg.After_4_9_9(_, Pkg.Body(stats)))) => stats
       case Source(stats) => stats
     }
     stats.collectFirst { case cls: Defn.Class =>
@@ -102,7 +102,7 @@ class ScalafixLlmRuleProvider(
 
   private def packageNameFromSource(parsed: Source): String =
     parsed match {
-      case Source(List(Pkg(name, _))) =>
+      case Source(List(Pkg.After_4_9_9(name, _))) =>
         name.syntax + "."
       case _ =>
         ""

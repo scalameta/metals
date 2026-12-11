@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.util.ServiceLoader
 
+import scala.annotation.nowarn
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContextExecutor
@@ -282,7 +283,10 @@ object Embedded {
     }
 
   private def credentials(auth: Authentication): coursierapi.Credentials =
-    coursierapi.Credentials.of(auth.user, auth.passwordOpt.getOrElse(""))
+    coursierapi.Credentials.of(
+      auth.userOpt.getOrElse(""),
+      auth.passwordOpt.getOrElse(""),
+    )
 
   extension (params: ResolutionParams) {
 
@@ -296,7 +300,7 @@ object Embedded {
     ): ResolutionParams =
       params.withForceVersion(versions.map { (module, version) =>
         module -> version.asString
-      })
+      }): @nowarn("cat=deprecation")
   }
 
   private[Embedded] def scala3CompilerDependencies(version: String) = List(
@@ -412,7 +416,7 @@ object Embedded {
   ): Dependency =
     Dependency(
       coursier.Module(Organization(organization), ModuleName(module)),
-      version,
+      VersionConstraint(version),
     )
 
   private def scala3PresentationCompilerDependency(
@@ -882,7 +886,7 @@ object Embedded {
         path = Paths.get(dir).resolve(app0)
         if Files.isExecutable(path) && !Files.isDirectory(path)
       } yield path
-      matches.toStream.headOption
+      matches.to(LazyList).headOption
     }
   }
 

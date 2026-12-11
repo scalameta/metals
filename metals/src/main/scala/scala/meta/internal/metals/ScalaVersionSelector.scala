@@ -96,7 +96,6 @@ class ScalaVersionSelector(
         )
         dialect
           .withAllowToplevelTerms(true)
-          .withToplevelSeparator("")
       case _ => fallbackDialect()
     }
   }

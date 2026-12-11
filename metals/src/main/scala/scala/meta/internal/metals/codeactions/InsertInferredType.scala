@@ -100,7 +100,7 @@ class InsertInferredType(
               Some(insertTypeToPattern)
           }
           .getOrElse(None)
-      case Defn.Def(_, _, _, _, tpe, _) if tpe.isEmpty =>
+      case Defn.Def.After_4_7_3(_, _, _, tpe, _) if tpe.isEmpty =>
         Some(insertType)
       case Term.Param(_, _, tpe, _) if tpe.isEmpty =>
         Some(insertType)
@@ -116,13 +116,14 @@ class InsertInferredType(
     } yield insertInferTypeAction(title)
 
     def typedDefnTreePos(tree: Defn): Option[l.Range] = tree match {
-      case Defn.Def(_, name, _, _, tpe, _) if tpe.isDefined =>
+      case Defn.Def.After_4_7_3(_, name, _, tpe, _) if tpe.isDefined =>
         Some(name.pos.toLsp)
-      case Defn.GivenAlias(_, name, _, _, _, _) =>
+      case Defn.GivenAlias.After_4_12_0(_, name, _, _, _) =>
         Some(name.pos.toLsp)
       case Defn.Val(_, List(Pat.Var(name)), tpe, _) if tpe.isDefined =>
         Some(name.pos.toLsp)
-      case Defn.Var(_, List(Pat.Var(name)), tpe, _) if tpe.isDefined =>
+      case Defn.Var.After_4_7_2(_, List(Pat.Var(name)), tpe, _)
+          if tpe.isDefined =>
         Some(name.pos.toLsp)
       case _ =>
         None

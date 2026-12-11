@@ -67,11 +67,10 @@ class TestMcpStdioClient(
       params: tools.jackson.databind.node.ObjectNode,
   ): Future[List[String]] = {
     val callToolRequest =
-      new CallToolRequest(
-        jsonMapper,
-        toolName,
-        objectMapper.writeValueAsString(params),
-      )
+      CallToolRequest
+        .builder(toolName)
+        .arguments(jsonMapper, objectMapper.writeValueAsString(params))
+        .build()
     client
       .callTool(callToolRequest)
       .toFuture()

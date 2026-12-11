@@ -2,7 +2,7 @@ package tests
 
 import scala.meta.internal.inputs.XtensionInput
 
-import munit.diff.Diffs
+import munit.diff.Diff
 
 case class WorkspaceSymbolReferences(
     references: Seq[SymbolReference],
@@ -28,6 +28,6 @@ case class WorkspaceSymbolReferences(
       .mkString("\n")
   def referencesFormat: String = format(references)
   def definitionFormat: String = format(definition)
-  def diff: String = Diffs.unifiedDiff(referencesFormat, definitionFormat)
+  def diff: String = new Diff(referencesFormat, definitionFormat).unifiedDiff
 
 }

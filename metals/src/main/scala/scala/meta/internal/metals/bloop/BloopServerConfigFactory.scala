@@ -33,7 +33,11 @@ class BloopServerConfigFactory(
     )
 
     val config = BloopRifleConfig
-      .default(addr, BloopServers.fetchBloop _, bloopWorkingDir.toNIO.toFile)
+      .default(
+        addr,
+        version => BloopServers.fetchBloop(version).map(_.map(_.toPath)),
+        bloopWorkingDir.toNIO,
+      )
       .copy(
         bspSocketOrPort = Some { () =>
           val pid =

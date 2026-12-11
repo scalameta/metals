@@ -135,7 +135,7 @@ class InlineValueCodeAction(
     ): List[Tree] =
       t match {
         case b: Term.Block => b.stats
-        case t: Template => t.stats
+        case t: Template => t.body.stats
         case _ => List()
       }
 

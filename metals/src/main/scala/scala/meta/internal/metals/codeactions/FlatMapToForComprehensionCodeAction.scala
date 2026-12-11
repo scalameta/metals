@@ -52,7 +52,7 @@ class FlatMapToForComprehensionCodeAction(
     val maybeChainedCodeAction = for {
       document <- buffers.get(path)
       termApply <- maybeTree
-      termApplyArg <- termApply.args.headOption
+      termApplyArg <- termApply.argClause.values.headOption
       // the termApply itself might be too outdented in the first line.
       // the position of the arg which falls on the subsequent lines
       // gives the right indentation
@@ -164,7 +164,7 @@ class FlatMapToForComprehensionCodeAction(
         lastValidTermApply
       case _: Term.Select =>
         currentTermApply.parent.flatMap(_.parent) match {
-          case Some(next @ Term.Apply(_: Term.Select, _)) =>
+          case Some(next @ Term.Apply.After_4_6_0(_: Term.Select, _)) =>
             findOuterMostApply(next, Some(currentTermApply))
           case _ => Some(currentTermApply)
         }
@@ -218,7 +218,8 @@ class FlatMapToForComprehensionCodeAction(
         allowedToGetInsideApply: Boolean,
     ): Term =
       tree match {
-        case apply @ Term.Apply(fun, args) if allowedToGetInsideApply =>
+        case apply @ Term.Apply.After_4_6_0(fun, Term.ArgClause(args, _))
+            if allowedToGetInsideApply =>
           val newFun = replacePlaceHolder(fun, newName, allowedToGetInsideApply)
           val newArgs = args.map(
             replacePlaceHolder(_, newName, allowedToGetInsideApply = false)
@@ -227,7 +228,7 @@ class FlatMapToForComprehensionCodeAction(
 
         case Term.Eta(expr) if allowedToGetInsideApply =>
           replacementTimes += 1
-          Term.Apply(expr, List(newName))
+          Term.Apply(expr, Term.ArgClause(List(newName)))
 
         case Term.ApplyUnary(op, arg) if allowedToGetInsideApply =>
           Term.ApplyUnary(
@@ -235,15 +236,20 @@ class FlatMapToForComprehensionCodeAction(
             replacePlaceHolder(arg, newName, allowedToGetInsideApply),
           )
 
-        case apply @ Term.ApplyUsing(fun, args) if allowedToGetInsideApply =>
+        case apply @ Term.ApplyUsing.After_4_6_0(fun, Term.ArgClause(args, _))
+            if allowedToGetInsideApply =>
           val newFun = replacePlaceHolder(fun, newName, allowedToGetInsideApply)
           val newArgs = args.map(
             replacePlaceHolder(_, newName, allowedToGetInsideApply = false)
           )
           Term.ApplyUsing(newFun, Term.ArgClause(newArgs, apply.argClause.mod))
 
-        case apply @ Term.ApplyInfix(lhs, op, targs, args)
-            if allowedToGetInsideApply =>
+        case apply @ Term.ApplyInfix.After_4_6_0(
+              lhs,
+              op,
+              targs,
+              Term.ArgClause(args, _),
+            ) if allowedToGetInsideApply =>
           val newLHS =
             replacePlaceHolder(lhs, newName, allowedToGetInsideApply)
           val newArgs = args
@@ -251,7 +257,7 @@ class FlatMapToForComprehensionCodeAction(
           Term.ApplyInfix(
             newLHS,
             op,
-            Type.ArgClause(targs),
+            targs,
             Term.ArgClause(newArgs, apply.argClause.mod),
           )
 
@@ -291,11 +297,11 @@ class FlatMapToForComprehensionCodeAction(
       nameGenerator: MetalsNames,
   ): Option[(Pat, Term)] = {
     tree match {
-      case Term.Function(List(param), term)
+      case Term.Function.After_4_6_0(Term.ParamClause(List(param), _), term)
           if param.name.is[Name.Placeholder] =>
         val newName = nameGenerator.createNewName()
         Some(Pat.Var(Term.Name(newName)), term)
-      case Term.Function(List(param), term) =>
+      case Term.Function.After_4_6_0(Term.ParamClause(List(param), _), term) =>
         Some(Pat.Var(Term.Name(param.name.value)), term)
       case Term.AnonymousFunction(term) =>
         replacePlaceHolderInTermWithNewName(term, nameGenerator)
@@ -307,16 +313,19 @@ class FlatMapToForComprehensionCodeAction(
         Some(pat, body)
       case Term.PartialFunction(cases) =>
         val newName = nameGenerator.createNewName()
-        Some(Pat.Var(Term.Name(newName)), Term.Match(Term.Name(newName), cases))
+        Some(
+          Pat.Var(Term.Name(newName)),
+          Term.Match(Term.Name(newName), Term.CasesBlock(cases)),
+        )
       case term: Term =>
         val newName = nameGenerator.createNewName()
         Some(
           Pat.Var(Term.Name(newName)),
-          Term.Apply(term, List(Term.Name(newName))),
+          Term.Apply(term, Term.ArgClause(List(Term.Name(newName)))),
         )
         Some(
           Pat.Var(Term.Name(newName)),
-          Term.Apply(term, List(Term.Name(newName))),
+          Term.Apply(term, Term.ArgClause(List(Term.Name(newName)))),
         )
       case _ => None
     }
@@ -505,21 +514,26 @@ class FlatMapToForComprehensionCodeAction(
     pat match {
       // None is returned, when it does not make sense to
       // put the Term on the left side of an assignment
-      case Pat.Extract(fun, args) =>
+      case Pat.Extract.After_4_6_0(fun, Pat.ArgClause(args)) =>
         val termArgs = args.map(turnPatToTerm)
         if (termArgs.forall(_.isDefined))
-          Some(Term.Apply(fun, termArgs.flatten))
+          Some(Term.Apply(fun, Term.ArgClause(termArgs.flatten)))
         else None
-      case Pat.ExtractInfix(
+      case Pat.ExtractInfix.After_4_6_0(
             pat,
             name,
-            value,
+            Pat.ArgClause(value),
           ) =>
         val patTerm = turnPatToTerm(pat)
         val valueTerms = value.map(turnPatToTerm)
         if (patTerm.isDefined && valueTerms.forall(_.isDefined))
           Some(
-            Term.ApplyInfix(patTerm.get, name, List.empty, valueTerms.flatten)
+            Term.ApplyInfix(
+              patTerm.get,
+              name,
+              Type.ArgClause(Nil),
+              Term.ArgClause(valueTerms.flatten),
+            )
           )
         else None
       case Pat.Interpolate(prefix, parts, args) =>
@@ -599,12 +613,13 @@ class FlatMapToForComprehensionCodeAction(
       termApply: Term.Apply,
       nameGenerator: MetalsNames,
   ): (List[Enumerator], Option[Term]) = {
-    val perhapsValueNameAndNextQual = termApply.args.headOption.flatMap {
-      processPatAndNextQual(
-        _,
-        nameGenerator,
-      )
-    }
+    val perhapsValueNameAndNextQual =
+      termApply.argClause.values.headOption.flatMap {
+        processPatAndNextQual(
+          _,
+          nameGenerator,
+        )
+      }
 
     termApply.fun match {
       case termSelect: Term.Select

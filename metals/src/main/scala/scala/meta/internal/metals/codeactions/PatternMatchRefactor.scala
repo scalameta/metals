@@ -22,7 +22,11 @@ class PatternMatchRefactor(trees: Trees) extends CodeAction {
       patternMatch: Term.Match,
       path: AbsolutePath,
   ): Seq[l.CodeAction] = patternMatch match {
-    case Term.Match(Term.Placeholder(), head :: _) =>
+    case Term.Match.After_4_9_9(
+          Term.Placeholder(),
+          Term.CasesBlock(head :: _),
+          _,
+        ) =>
       val lines = block.pos.input.text.split("\n")
       val patternMatchStartAtBlockLine =
         block.pos.startLine == patternMatch.pos.startLine
@@ -56,7 +60,7 @@ class PatternMatchRefactor(trees: Trees) extends CodeAction {
         (firstLine ++ nestedLines).mkString("\n")
       }
 
-      val cases = patternMatch.cases
+      val cases = patternMatch.casesBlock.cases
         .map(indentCase)
         .mkString("\n")
 
@@ -89,7 +93,7 @@ class PatternMatchRefactor(trees: Trees) extends CodeAction {
     val range = params.getRange()
 
     val isAnonymousFunctionWithMatch: Term.AnonymousFunction => Boolean = {
-      case Term.AnonymousFunction(Term.Match(_)) => true
+      case Term.AnonymousFunction(_: Term.Match) => true
       case _ => false
     }
 

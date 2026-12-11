@@ -97,17 +97,17 @@ class ConvertToNamedArguments(
     }
   }
 
-  private def methodName(t: Tree, isFirst: Boolean = false): String = {
+  private def methodName(t: Tree, isFirst: Boolean): String = {
     t match {
       // a.foo(a)
       case Term.Select(_, name) =>
         name.value
       // foo(a)(b@@)
-      case Term.Apply(fun, _) if isFirst =>
-        methodName(fun) + "(...)"
+      case Term.Apply.After_4_6_0(fun, _) if isFirst =>
+        methodName(fun, isFirst = false) + "(...)"
       // foo(a@@)(b)
       case appl: Term.Apply =>
-        methodName(appl.fun) + "()"
+        methodName(appl.fun, isFirst = false) + "()"
       // foo(a)
       case Term.Name(name) =>
         name
@@ -126,7 +126,7 @@ class ConvertToNamedArguments(
     val range = params.getRange()
     def predicate(t: Tree): Boolean =
       t match {
-        case Term.Apply(fun, _) => !fun.pos.encloses(range)
+        case Term.Apply.After_4_6_0(fun, _) => !fun.pos.encloses(range)
         case _: Init => true
         case _ => false
       }

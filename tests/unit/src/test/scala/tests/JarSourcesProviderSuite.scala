@@ -10,6 +10,7 @@ import coursier.core.Dependency
 import coursier.core.Module
 import coursier.core.ModuleName
 import coursier.core.Organization
+import coursier.version.VersionConstraint
 
 class JarSourcesProviderSuite extends BaseSuite {
 
@@ -37,7 +38,7 @@ class JarSourcesProviderSuite extends BaseSuite {
       ModuleName("sbt-debug-adapter"),
       attributes,
     )
-    Dependency(module, "3.1.4")
+    Dependency(module, VersionConstraint("3.1.4"))
   }
 
   private val metalsSbt = {
@@ -47,7 +48,7 @@ class JarSourcesProviderSuite extends BaseSuite {
       ModuleName("sbt-metals"),
       attributes,
     )
-    Dependency(module, "1.1.0")
+    Dependency(module, VersionConstraint("1.1.0"))
   }
 
   test("download-sbt-plugins") {

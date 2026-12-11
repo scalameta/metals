@@ -2,6 +2,8 @@ package scala.meta.internal.metals.debug
 
 import java.net.URI
 
+import scala.annotation.nowarn
+
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.Directories
@@ -31,7 +33,9 @@ private[debug] final class SourcePathAdapter(
         dependencySource <- sourcePath.toRelativeInside(dependencies)
         dependencyFolder <- dependencySource.toNIO.iterator.asScala.headOption
         jarName = dependencyFolder.toString
-        jarFile <- buildTargets.sourceJarFile(jarName)
+        jarFile <- buildTargets.sourceJarFile(jarName): @nowarn(
+          "cat=deprecation"
+        )
         relativePath <- sourcePath.toRelativeInside(
           dependencies.resolve(jarName)
         )

@@ -232,7 +232,6 @@ commands ++= Seq(
 // https://github.com/scala/bug/issues/10448
 def lintingOptions(scalaVersion: String) = {
   val unused213 = "-Wunused"
-  val unused3 = "-Wunused:all"
   val common = List(
     "-Xsource:3",
     // desugaring of for yield caused pattern var to complain
@@ -255,9 +254,11 @@ def lintingOptions(scalaVersion: String) = {
   crossSetting(
     scalaVersion,
     if213 = unused213 :: common,
+    // -Wall is not used, because in 3.3 it also enables the init checker, which crashes on Metals sources
     if3 = List(
-      unused3,
-      "-Winfer-union",
+      "-deprecation", "-feature", "-unchecked", "-Wunused:all",
+      "-Wenum-comment-discard", "-Winfer-union", "-Wrecurse-with-default",
+      "-Wwrong-arrow",
       // branches that end in a statement of another type are inferred as `Unit | T`
       "-Wconf:msg=(?s)inferred to be union type (Unit \\||.*\\| Unit( \\||\\n)):silent",
     ),

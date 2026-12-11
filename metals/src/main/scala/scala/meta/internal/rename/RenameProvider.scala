@@ -216,7 +216,7 @@ final class RenameProvider(
             occurence <- symbolOccurrence
             text <- buffers.get(source).toList
             definitionLoc <-
-              definition.locations.asScala.headOption.toIterable
+              definition.locations.asScala.headOption.toList
             definitionPath = definitionLoc.getUri().toAbsolutePath
             if canRenameSymbol(occurence.symbol, Option(newName)) &&
               isWorkspaceSymbol(occurence.symbol, definitionPath) &&
@@ -501,7 +501,7 @@ final class RenameProvider(
       newName: String,
   ): Future[List[ReferencesResult]] = {
     val results = for {
-      companionSymbol <- companion(sym).toIterable
+      companionSymbol <- companion(sym).toList
       loc <-
         definitionProvider
           .fromSymbol(companionSymbol, Some(source))
@@ -605,7 +605,7 @@ final class RenameProvider(
               isCorrectSymbolOcccurrence(rename) =>
           Some(rename)
         case other =>
-          other.children.toIterable.flatMap { child =>
+          other.children.toList.flatMap { child =>
             findRename(child)
           }.headOption
       }
