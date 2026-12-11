@@ -64,7 +64,7 @@ inThisBuild(
 )
 
 Global / onLoad ~= { old =>
-  if (!scala.util.Properties.isWin) {
+  if (!scala.util.Properties.isWin) try {
     import java.nio.file._
     val prePush = Paths.get(".git", "hooks", "pre-push")
     Files.createDirectories(prePush.getParent)
@@ -77,6 +77,9 @@ Global / onLoad ~= { old =>
         |""".stripMargin.getBytes(),
     )
     prePush.toFile.setExecutable(true)
+  } catch {
+    case e: Exception =>
+      println("Error creating pre-push hook: " + e.getMessage)
   }
   old
 }

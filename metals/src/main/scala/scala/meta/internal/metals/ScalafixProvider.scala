@@ -25,6 +25,7 @@ import scala.meta.internal.metals.clients.language.MetalsStatusParams
 import scala.meta.internal.metals.mcp.ScalafixLlmRuleProvider
 import scala.meta.internal.mtags.SemanticdbClasspath
 import scala.meta.internal.semanticdb.TextDocuments
+import scala.meta.internal.semver.SemVer
 import scala.meta.io.AbsolutePath
 
 import com.typesafe.config.ConfigFactory
@@ -697,8 +698,7 @@ case class ScalafixProvider(
     val canRemoveUnused = !isScala3 ||
       // https://github.com/scala/scala3/pull/17835
       // https://github.com/scala/scala3/pull/20315
-      Seq("3.0", "3.1", "3.2", "3.3.0", "3.3.1", "3.3.2", "3.3.3")
-        .forall(v => !scalaVersion.startsWith(v))
+      SemVer.isCompatibleVersion("3.3.4", scalaVersion)
     val confFile = scalafixConf(isScala3Dialect, canRemoveUnused)
     confFile match {
       case Some(path)
