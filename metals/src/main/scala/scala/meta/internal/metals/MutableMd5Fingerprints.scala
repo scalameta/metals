@@ -3,7 +3,8 @@ package scala.meta.internal.metals
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
+
+import scala.collection.immutable.VectorMap
 
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.jdk.CollectionConverters.*
@@ -13,12 +14,12 @@ import scala.meta.io.AbsolutePath
 
 final class MutableMd5Fingerprints extends Md5Fingerprints {
   private val fingerprints =
-    new ConcurrentHashMap[AbsolutePath, ConcurrentLinkedQueue[Fingerprint]]()
+    new ConcurrentHashMap[AbsolutePath, VectorMap[String, Fingerprint]]()
 
   def getAllFingerprints(): Map[AbsolutePath, List[Fingerprint]] = {
-    fingerprints.asScala.toMap.map { (path, queue) =>
-      path -> queue.asScala.toList
-    }
+    fingerprints.asScala.map { (path, snapshots) =>
+      path -> snapshots.values.toList
+    }.toMap
   }
 
   def addAll(fingerprints: Map[AbsolutePath, List[Fingerprint]]): Unit = {
@@ -43,27 +44,28 @@ final class MutableMd5Fingerprints extends Md5Fingerprints {
       path: AbsolutePath,
       fingerprint: Fingerprint,
   ): Unit = {
-    val value = fingerprints.computeIfAbsent(
+    fingerprints.compute(
       path,
-      { _ =>
-        new ConcurrentLinkedQueue()
+      { (_, previous) =>
+        val snapshots =
+          Option(previous).getOrElse(VectorMap.empty[String, Fingerprint])
+        if (snapshots.contains(fingerprint.md5)) snapshots
+        else snapshots.updated(fingerprint.md5, fingerprint)
       },
     )
-    value.add(fingerprint)
+    ()
   }
 
   override def lookupText(path: AbsolutePath, md5: String): Option[String] = {
-    val currentLookup = for {
-      prints <- Option(fingerprints.get(path))
-      fingerprint <- prints.asScala.find(_.md5 == md5)
-    } yield {
-      // clear older fingerprints that no longer correspond to the semanticDB hash
-      prints.clear()
-      prints.add(fingerprint)
-      fingerprint.text
-    }
-
-    currentLookup.orElse {
+    var matched = Option.empty[Fingerprint]
+    fingerprints.computeIfPresent(
+      path,
+      { (_, snapshots) =>
+        matched = snapshots.get(md5)
+        matched.fold(snapshots)(fingerprint => VectorMap(md5 -> fingerprint))
+      },
+    )
+    matched.map(_.text).orElse {
       val text = FileIO.slurp(path, StandardCharsets.UTF_8)
       val currentMD5 = MD5.compute(text)
       if (md5 == currentMD5) {
