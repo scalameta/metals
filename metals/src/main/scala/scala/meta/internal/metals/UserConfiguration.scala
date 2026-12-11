@@ -623,6 +623,8 @@ object UserConfiguration {
            |notebook (`Metals: Install Jupyter kernel for notebook`). Almond's own
            |supported Scala version matrix varies by release, so override this if
            |the bundled default doesn't support your project's Scala version.
+           |Notebook cells see the Almond API (`kernel`, `publish`, `Html`, ...)
+           |only with Almond 0.16.0 or later.
            |""".stripMargin,
         defaultDescription = Some("Metals' own bundled default."),
       ),

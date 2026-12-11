@@ -1,0 +1,106 @@
+package scala.meta.internal.metals.notebook
+
+import java.nio.file.Path
+
+import scala.collection.concurrent.TrieMap
+import scala.util.control.NonFatal
+
+import scala.meta.internal.metals.Embedded
+import scala.meta.internal.semver.SemVer
+
+/**
+ * The API an Almond kernel exposes to notebook cells without any import
+ * (`kernel`, `publish`, `Html`, `Markdown`, `Input`, ...), see
+ * https://almond.sh/docs/api-jupyter. The kernel isn't running while Metals
+ * typechecks cells, so [[resolve]] downloads the jar that defines this API
+ * and [[prelude]] declares the bindings the kernel would otherwise provide.
+ *
+ * Since Almond 0.16.0 that whole API (`almond.api.JupyterApi`,
+ * `almond.display`, `almond.input`, `almond.interpreter.api` and
+ * `jupyter.Displayers`) lives in the single `sh.almond::api` module, which
+ * depends on nothing but the Scala library. It is fetched intransitively, so
+ * the Scala library the build target uses stays the only one on the
+ * classpath. Older Almond versions spread this API over other modules and
+ * aren't supported.
+ */
+object AlmondApi {
+
+  final case class Jars(classpath: List[Path], sources: List[Path])
+
+  val minimumVersion = "0.16.0"
+
+  private val resolved = TrieMap.empty[(String, String), Option[Jars]]
+
+  def isSupported(almondVersion: String): Boolean =
+    try SemVer.isCompatibleVersion(minimumVersion, almondVersion)
+    catch { case NonFatal(_) => false }
+
+  /**
+   * Blocking, it may download the jar. None if `almondVersion` predates
+   * [[minimumVersion]] or if the jar can't be fetched, in which case cells
+   * are typechecked without the Almond API. Remembered either way, so a
+   * failure isn't retried on every cell edit.
+   */
+  def resolve(
+      almondVersion: String,
+      scalaBinaryVersion: String,
+  ): Option[Jars] =
+    if (!isSupported(almondVersion)) None
+    else
+      resolved.getOrElseUpdate(
+        (almondVersion, scalaBinaryVersion),
+        fetch(almondVersion, scalaBinaryVersion),
+      )
+
+  /** What [[resolve]] would return, if it doesn't need to fetch anything. */
+  def resolvedNow(
+      almondVersion: String,
+      scalaBinaryVersion: String,
+  ): Option[Option[Jars]] =
+    if (!isSupported(almondVersion)) Some(None)
+    else resolved.get((almondVersion, scalaBinaryVersion))
+
+  private def fetch(
+      almondVersion: String,
+      scalaBinaryVersion: String,
+  ): Option[Jars] = {
+    val dep = Embedded
+      .dependencyOf("sh.almond", s"api_$scalaBinaryVersion", almondVersion)
+      .withTransitive(false)
+    def download(classifiers: Seq[String]) =
+      try Embedded.downloadDependency(dep, classifiers = classifiers)
+      catch { case NonFatal(_) => Nil }
+    val classpath = download(Nil).filterNot(isSourcesJar)
+    if (classpath.isEmpty) {
+      scribe.warn(
+        s"Could not fetch the Almond $almondVersion API for Scala $scalaBinaryVersion, notebook cells won't see it"
+      )
+      None
+    } else
+      // Only for hover docs and go to definition, cells typecheck without it.
+      Some(Jars(classpath, download(Seq("sources")).filter(isSourcesJar)))
+  }
+
+  private def isSourcesJar(path: Path): Boolean =
+    path.getFileName.toString.endsWith("-sources.jar")
+
+  /**
+   * Mirrors the imports Almond's `AmmInterpreter` adds to every cell, plus
+   * the `kernel` bridge it binds. `PrettyPrint` is left out, it's defined in
+   * `scala-kernel-api`, which pulls in Ammonite and a Scala compiler.
+   *
+   * Placed above the object that wraps the cells, so a cell defining its own
+   * `kernel`, `html` and so on shadows these instead of clashing with them,
+   * like it would in the kernel.
+   */
+  val prelude: String =
+    """|object MetalsAlmondPrelude { implicit val kernel: _root_.almond.api.JupyterApi = ??? }
+       |import MetalsAlmondPrelude.kernel
+       |import kernel.{publish, commHandler}
+       |import kernel.publish.display
+       |import _root_.almond.display.{Data, Display, FileLink, Html, IFrame, Image, Javascript, Json, Latex, Markdown, Math, ProgressBar, Svg, Text, TextDisplay, UpdatableDisplay}
+       |import _root_.almond.display.Display.{html, js, latex, markdown, svg, text}
+       |import _root_.almond.interpreter.api.DisplayData.DisplayDataSyntax
+       |import _root_.almond.input.Input
+       |""".stripMargin
+}

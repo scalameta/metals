@@ -149,7 +149,7 @@ final class AlmondKernelInstaller private[notebook] (
 
 object AlmondKernelInstaller {
 
-  val defaultAlmondVersion = "0.15.0"
+  val defaultAlmondVersion = "0.16.0"
 
   private val extraClassPath = "--extra-class-path"
   private val launcherClasspaths = TrieMap.empty[String, List[Path]]

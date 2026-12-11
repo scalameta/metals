@@ -10,6 +10,7 @@ import scala.meta.internal.metals.HoverExtParams
 import scala.meta.internal.metals.MetalsEnrichments._
 import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.notebook.NotebookProvider
+import scala.meta.internal.metals.{BuildInfo => V}
 import scala.meta.io.AbsolutePath
 
 import org.eclipse.{lsp4j => l}
@@ -935,6 +936,131 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
       Seq.empty,
       "c1 must re-associate with b (which also has circe) once a is gone, " +
         "not stay silently pinned to the removed a",
+    )
+  }
+
+  // https://almond.sh/docs/api-jupyter: what the kernel provides every cell
+  // without an import.
+  private val almondApiCells = Seq(
+    "c1" -> "Html(\"<b>bold</b>\")",
+    "c2" -> "kernel.publish.html(\"<p>hi</p>\")",
+    "c3" -> "markdown(\"# Title\")",
+    "c4" -> "val bar = ProgressBar(0, 100).withLabel(\"step\")",
+    "c5" -> "val name = Input().withPrompt(\"Name: \").request()",
+    "c6" -> "\"<i>x</i>\".asHtml",
+    "c7" -> "publish.display(almond.interpreter.api.DisplayData.text(\"t\"))",
+    "c8" -> "implicitly[almond.api.JupyterApi].silent(true)",
+  )
+
+  private def checkAlmondApi(name: String, scalaVersion: Option[String])(
+      implicit loc: munit.Location
+  ): Unit =
+    test(name) {
+      cleanWorkspace()
+      val target = scalaVersion.fold("{}")(v => s"""{"scalaVersion": "$v"}""")
+      for {
+        _ <- initialize(
+          s"""|/metals.json
+              |{
+              |  "a": $target
+              |}
+              |/$notebookPath
+              |{}
+              |""".stripMargin
+        )
+        _ = openNotebook(almondApiCells: _*)
+        // The API is fetched in the background, cells are typechecked
+        // again once it's there.
+        _ <- nextCellDiagnostics(
+          cellPath("c1"),
+          _ =>
+            almondApiCells.forall { case (id, _) =>
+              client.diagnostics.getOrElse(cellPath(id), Seq.empty).isEmpty
+            },
+        )
+      } yield
+        for ((id, _) <- almondApiCells)
+          assertEquals(
+            client.diagnostics.getOrElse(cellPath(id), Seq.empty),
+            Seq.empty,
+            s"cell $id",
+          )
+    }
+
+  checkAlmondApi("almond-api-is-in-scope", scalaVersion = None)
+  checkAlmondApi("almond-api-is-in-scope-scala3", Some(V.scala3))
+
+  test("cells-can-shadow-the-almond-api") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = openNotebook(
+        "c1" -> "Html(\"<b>bold</b>\")",
+        "c2" -> "val kernel = 1\ndef html(i: Int): Int = i",
+        "c3" -> "val two: Int = html(kernel + 1)",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c3"),
+        _ =>
+          Seq("c1", "c2", "c3").forall { id =>
+            client.diagnostics.getOrElse(cellPath(id), Seq.empty).isEmpty
+          },
+      )
+    } yield
+      for (id <- Seq("c1", "c2", "c3"))
+        assertEquals(
+          client.diagnostics.getOrElse(cellPath(id), Seq.empty),
+          Seq.empty,
+          s"cell $id",
+        )
+  }
+
+  test("almond-api-hover-and-completion") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = openNotebook(
+        "c1" -> "val h = Html(\"<b>bold</b>\")",
+        "c2" -> "kernel.publish.updateHt",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c1"),
+        _ => client.diagnostics.getOrElse(cellPath("c1"), Seq.empty).isEmpty,
+      )
+      hover <- hoverAt("c1", 0, 5, "val h = Html(\"<b>bold</b>\")")
+      _ = assertNoDiff(
+        hover,
+        """|```scala
+           |val h: Html
+           |```""".stripMargin,
+      )
+      apiHover <- hoverAt("c1", 0, 10, "val h = Html(\"<b>bold</b>\")")
+      _ = assertNoDiff(
+        apiHover,
+        """|```scala
+           |def apply(content: String): Html
+           |```""".stripMargin,
+      )
+      completions <- completionAt("c2", 0, 23)
+    } yield assert(
+      completions.getItems.asScala.exists(_.getLabel.startsWith("updateHtml")),
+      s"expected updateHtml among: ${completions.getItems.asScala.map(_.getLabel)}",
     )
   }
 
