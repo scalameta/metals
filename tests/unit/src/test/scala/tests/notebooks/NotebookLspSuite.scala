@@ -1096,8 +1096,8 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
       // Otherwise the cells use the target's own compiler, and this test
       // wouldn't exercise the notebook's.
       _ = assertEquals(
-        client.diagnostics.getOrElse(cellPath("c1"), Seq.empty),
-        Seq.empty,
+        client.diagnostics.get(cellPath("c1")),
+        Some(Seq.empty),
         "the Almond API should be available",
       )
       _ = assert(
