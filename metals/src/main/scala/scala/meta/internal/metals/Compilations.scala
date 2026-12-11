@@ -69,6 +69,18 @@ final class Compilations(
   private val isCompiling = TrieMap.empty[b.BuildTargetIdentifier, Boolean]
   private var lastCompile: collection.Set[b.BuildTargetIdentifier] = Set.empty
 
+  /**
+   * Targets successfully compiled at least once on the current build server
+   * connection. The build server (e.g. Bloop) might populate the classes
+   * directory of a new connection during the first compilation of a target
+   * without sending `build/taskFinish` if it's a no-op.
+   */
+  private val compiledOnCurrentConnection =
+    TrieMap.empty[b.BuildTargetIdentifier, Unit]
+
+  def wasCompiledOnCurrentConnection(target: b.BuildTargetIdentifier): Boolean =
+    compiledOnCurrentConnection.contains(target)
+
   def currentlyCompiling: Iterable[b.BuildTargetIdentifier] = isCompiling.keys
   def isCurrentlyCompiling(buildTarget: b.BuildTargetIdentifier): Boolean =
     isCompiling.contains(buildTarget)
@@ -160,6 +172,7 @@ final class Compilations(
   def cancel(): Unit = {
     isCompiling.clear()
     lastCompile = Set.empty
+    compiledOnCurrentConnection.clear()
     cascadeBatch.cancelAll()
     compileBatch.cancelAll()
   }
@@ -277,6 +290,11 @@ final class Compilations(
     val result = compilation.asScala
       .andThen { case result =>
         updateCompiledTargetState(result)
+        result match {
+          case Success(res) if res.getStatusCode == b.StatusCode.OK =>
+            targets.foreach(compiledOnCurrentConnection.put(_, ()))
+          case _ =>
+        }
         afterSuccessfulCompilation()
 
         // See https://github.com/scalacenter/bloop/issues/1067

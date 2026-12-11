@@ -1030,7 +1030,10 @@ abstract class MetalsLspService(
           Future
             .sequence(
               List(
-                compilations.compileFile(path, assumeDidNotChange = true),
+                compileFileAndRestartIfFirst(
+                  path,
+                  assumeDidNotChange = true,
+                ),
                 compilers.load(List(path)),
                 parser,
                 buildTargetClassesReady.flatMap(_ => testProvider.didOpen(path)),
@@ -1145,8 +1148,7 @@ abstract class MetalsLspService(
       buildTargets.inverseSources(path) match {
         case Some(target)
             if userConfig.buildOnFocus && prevBuildTarget != target =>
-          compilations
-            .compileFile(path)
+          compileFileAndRestartIfFirst(path)
             .map(_ => DidFocusResult.Compiled)
         case _ if userConfig.buildOnFocus && path.isWorksheet =>
           compilations
@@ -1158,6 +1160,32 @@ abstract class MetalsLspService(
           Future.successful(DidFocusResult.NoBuildTarget)
       }
     }
+  }
+
+  /**
+   * Compile the file and, if its target was not compiled before on the current
+   * build server connection, restart the presentation compiler. The build server
+   * (e.g. Bloop) might populate the classes directory of a new connection during
+   * that compilation without sending `build/taskFinish` if it's a no-op, so the
+   * presentation compiler created in the meantime wouldn't see the classes.
+   */
+  private def compileFileAndRestartIfFirst(
+      path: AbsolutePath,
+      assumeDidNotChange: Boolean = false,
+  ): Future[b.CompileResult] = {
+    val firstCompile = buildTargets
+      .inverseSources(path)
+      .filterNot(compilations.wasCompiledOnCurrentConnection)
+    compilations
+      .compileFile(path, assumeDidNotChange = assumeDidNotChange)
+      .flatMap { result =>
+        firstCompile match {
+          case Some(target) if result.getStatusCode == b.StatusCode.OK =>
+            compilers.restartPresentationCompilers(target)
+            compilers.didFocus(path).map(_ => result)
+          case _ => Future.successful(result)
+        }
+      }
   }
 
   override def didChange(
