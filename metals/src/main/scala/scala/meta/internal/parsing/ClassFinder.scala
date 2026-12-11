@@ -16,6 +16,7 @@ import scala.meta.internal.metals.MetalsEnrichments._
 import scala.meta.internal.parsing.Trees
 import scala.meta.internal.parsing.finder.ClassKind
 import scala.meta.internal.parsing.finder.MangledClassName
+import scala.meta.internal.parsing.finder.NameEncoder
 import scala.meta.internal.parsing.finder.ShortClassName
 import scala.meta.io.AbsolutePath
 
@@ -187,8 +188,11 @@ class ClassFinder(trees: Trees) {
           val packageObject = fileName.stripSuffix(".scala") + "$package"
           if (searchGranularity.isTasty)
             (symbol + delimeter + packageObject, true)
-          else
-            (symbol + delimeter + packageObject + "$" + name + "$", true)
+          else {
+            // class files use the encoded name, e.g. `foo-bar` -> `foo$minusbar`
+            val encodedPackageObject = NameEncoder.encode(packageObject)
+            (symbol + delimeter + encodedPackageObject + "$" + name + "$", true)
+          }
 
         case obj: Defn.Object =>
           val name = obj.name.toString()
