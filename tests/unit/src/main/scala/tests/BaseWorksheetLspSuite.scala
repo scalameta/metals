@@ -206,6 +206,34 @@ abstract class BaseWorksheetLspSuite(
     } yield ()
   }
 
+  // https://github.com/scalameta/metals/issues/5680
+  test("user-defined-res") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""
+           |/metals.json
+           |{"a": {"scalaVersion": "$scalaVersion"}}
+           |/a/src/main/scala/Main.worksheet.sc
+           |1 + 1
+           |2 + 2
+           |val res2 = 3
+           |res2 + 1
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/Main.worksheet.sc")
+      _ = assertNoDiagnostics()
+      _ <- server.assertInlayHints(
+        "a/src/main/scala/Main.worksheet.sc",
+        """|1 + 1/* // : Int = 2*/
+           |2 + 2/* // : Int = 4*/
+           |val res2 = 3/* // : Int = 3*/
+           |res2 + 1/* // : Int = 4*/
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
   test("cancel") {
     cleanWorkspace()
     val cancelled = Promise[Unit]()
