@@ -11,7 +11,13 @@ import scala.meta.internal.metals.ServerCommands
 import scala.meta.io.AbsolutePath
 
 import bill._
+import ch.epfl.scala.bsp4j.BuildTargetIdentifier
+import ch.epfl.scala.bsp4j.CompileTask
 import ch.epfl.scala.bsp4j.StatusCode
+import ch.epfl.scala.bsp4j.TaskId
+import ch.epfl.scala.bsp4j.TaskStartDataKind
+import ch.epfl.scala.bsp4j.TaskStartParams
+import com.google.gson.Gson
 import org.eclipse.lsp4j.WorkDoneProgressBegin
 import org.eclipse.lsp4j.WorkDoneProgressCancelParams
 
@@ -347,6 +353,43 @@ class BillLspSuite extends BaseLspSuite("bill") {
       )
       result <- pendingCompilation
       _ = assertEquals(result.getStatusCode(), StatusCode.CANCELLED)
+    } yield ()
+  }
+
+  test("unexpected-disconnect-ends-compile-progress") {
+    cleanWorkspace()
+    Bill.installWorkspace(workspace)
+    def ongoing = client.ongoingCompilations
+    for {
+      _ <- initialize(
+        """|/src/com/App.scala
+           |object App {}
+           |""".stripMargin
+      )
+      // Simulate a compile task not initiated via `Compilations.compile`
+      // (e.g. triggered by `buildTarget/run` or an external Bloop client).
+      _ = {
+        val taskStart = new TaskStartParams(new TaskId("external-compile"))
+        taskStart.setMessage("Compiling id")
+        taskStart.setDataKind(TaskStartDataKind.COMPILE_TASK)
+        taskStart.setData(
+          new Gson().toJsonTree(
+            new CompileTask(new BuildTargetIdentifier("id"))
+          )
+        )
+        server.server.buildClient.buildTaskStart(taskStart)
+      }
+      _ = pollUntil(ongoing.nonEmpty)
+      _ = assertEquals(ongoing, List("Compiling id"))
+      // Kill the Bill subprocess directly without invoking DisconnectBuildServer
+      // so reconnect runs through `BuildServerConnection.reconnect()`.
+      _ = server.server.bspSession.get.main.cancel()
+      _ = pollUntil(ongoing.isEmpty)
+      _ = assertEquals(
+        ongoing,
+        Nil,
+        "every 'Compiling' progress must end when the build server disconnects unexpectedly",
+      )
     } yield ()
   }
 

@@ -9,6 +9,7 @@ import scala.concurrent.Future
 import scala.util.control.NonFatal
 
 import scala.meta.internal.builds.BspErrorHandler
+import scala.meta.internal.metals.BuildServerConnection
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.Cancelable
 import scala.meta.internal.metals.ClientConfiguration
@@ -128,6 +129,17 @@ final class ForwardingMetalsBuildClient(
     } {
       compilation.end()
     }
+  }
+
+  /** Ends any "Compiling" progress started by a disconnected build server. */
+  override def onBuildServerDisconnect(
+      connection: BuildServerConnection
+  ): Unit = {
+    for {
+      (target, compilation) <- compilationProgress.readOnlySnapshot()
+      if buildTargets.buildServerOf(target).forall(_ eq connection)
+      if compilationProgress.remove(target, compilation)
+    } compilation.end()
   }
 
   /**

@@ -6,11 +6,14 @@ import java.net.URI
 import java.util.Collections
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+import scala.annotation.tailrec
 import scala.build.bsp.WrappedSourcesItem
 import scala.build.bsp.WrappedSourcesParams
 import scala.build.bsp.WrappedSourcesResult
@@ -51,6 +54,7 @@ class BuildServerConnection private (
       BuildServerConnection.LauncherConnection
     ],
     initialConnection: BuildServerConnection.LauncherConnection,
+    localClient: MetalsBuildClient,
     languageClient: ConfiguredLanguageClient,
     reconnectNotification: DismissedNotifications#Notification,
     requestTimeOutNotification: DismissedNotifications#Notification,
@@ -65,7 +69,8 @@ class BuildServerConnection private (
     Timeout.default(FiniteDuration(minutes, TimeUnit.MINUTES))
   )
 
-  @volatile private var connection = Future.successful(initialConnection)
+  private val initialConnectionFuture = Future.successful(initialConnection)
+  @volatile private var connection = initialConnectionFuture
   private def reestablishConnection(
       original: Future[BuildServerConnection.LauncherConnection]
   ) = {
@@ -95,7 +100,9 @@ class BuildServerConnection private (
   private def capabilities: BuildServerCapabilities =
     initialConnection.capabilities
 
-  initialConnection.setReconnect(() => reconnect().ignoreValue)
+  initialConnection.setReconnect(() =>
+    reconnect(initialConnectionFuture).ignoreValue
+  )
 
   def isBloop: Boolean = name == BloopServers.name
 
@@ -189,6 +196,7 @@ class BuildServerConnection private (
           conn.optLivenessMonitor.foreach(_.shutdown())
           // Cancel pending compilations on our side, this is not needed for Bloop.
           cancel()
+          localClient.onBuildServerDisconnect(this)
           // Destroy the BSP process so a cancelled or replaced connect cannot
           // leave mill --bsp running and auto-reconnecting.
           Cancelable.cancelAll(conn.cancelables)
@@ -502,32 +510,39 @@ class BuildServerConnection private (
               reestablishConnection(original)
             case response if response == Messages.DisconnectedServer.notNow =>
               reconnectNotification.dismiss(5, TimeUnit.MINUTES)
-              connection
+              original
             case _ =>
-              connection
+              original
           }
       } else {
-        connection
+        original
       }
     } else {
       reestablishConnection(original)
     }
   }
 
-  private def reconnect(): Future[BuildServerConnection.LauncherConnection] = {
-    val original = connection
+  private def reconnect(
+      expected: Future[BuildServerConnection.LauncherConnection]
+  ): Future[BuildServerConnection.LauncherConnection] = {
     if (!isShuttingDown.get()) {
       synchronized {
         // if the future is different then the connection is already being reestablished
-        if (connection eq original) {
-          connection = askUser(original).map { conn =>
+        if (connection eq expected) {
+          localClient.onBuildServerDisconnect(this)
+          val nextConnection = askUser(expected).map { conn =>
             // version can change when reconnecting
             _version.set(conn.version)
             requestRegistry.addOngoingRequest(conn.cancelables)
-            conn.setReconnect(() => reconnect().ignoreValue)
             conn
           }
-          connection.foreach(_ => onReconnection.get()(this))
+          connection = nextConnection
+          nextConnection.foreach { conn =>
+            if (!expected.value.flatMap(_.toOption).exists(_ eq conn)) {
+              conn.setReconnect(() => reconnect(nextConnection).ignoreValue)
+              onReconnection.get()(this)
+            }
+          }
         }
         connection
       }
@@ -544,65 +559,90 @@ class BuildServerConnection private (
       restartByDefault: Boolean = false,
   ): CompletableFuture[T] = {
     val localCancelable = new MutableCancelable()
+    val isRequestCancelled = new AtomicBoolean(false)
     def runWithCanceling(
         launcherConnection: BuildServerConnection.LauncherConnection
     ): Future[T] = {
-      val CancelableFuture(result, cancelable) = requestRegistry.register(
-        action = () => action(launcherConnection.server),
-        timeout = timeout,
-        cancelByDefault = restartByDefault,
-      )
-      localCancelable.add(cancelable)
-      result.onComplete(_ => localCancelable.remove(cancelable))
-      result
+      if (isRequestCancelled.get()) {
+        Future.failed(new CancellationException())
+      } else {
+        val CancelableFuture(result, cancelable) = requestRegistry.register(
+          action = () => action(launcherConnection.server),
+          timeout = timeout,
+          cancelByDefault = restartByDefault,
+        )
+        localCancelable.add(cancelable)
+        if (isRequestCancelled.get()) {
+          localCancelable.cancel()
+        }
+        result.onComplete(_ => localCancelable.remove(cancelable))
+        result
+      }
     }
-
-    val original = connection
-    val actionFuture = original
-      .flatMap { launcherConnection =>
-        runWithCanceling(launcherConnection)
-      }
-      .recoverWith {
-        case io: JsonRpcException if io.getCause.isInstanceOf[IOException] =>
-          synchronized {
-            reconnect().flatMap(conn => runWithCanceling(conn))
-          }
-        case t
-            if implicitly[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
-          val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
-          val message = onFail
-            .map { case (_, msg) => msg }
-            .getOrElse(s"Failed to run request with params ${name}")
-
-          t match {
-            case _: CancellationException =>
-              scribe.info(message)
-            case issue: MessageIssueException =>
-              scribe.info(issue.getRpcMessage().toString())
-            case _ =>
-              scribe.info(message, t)
-          }
-          onFail
-            .map { case (defaultResult, _) =>
-              Future.successful(defaultResult)
-            }
-            .getOrElse({
-              Future.failed(new MetalsBspException(name, t))
-            })
-      }
 
     CancelTokens.future { token =>
       token.onCancel().asScala.onComplete {
-        case Success(java.lang.Boolean.TRUE) => localCancelable.cancel()
+        case Success(java.lang.Boolean.TRUE) =>
+          isRequestCancelled.set(true)
+          localCancelable.cancel()
         case _ =>
       }
-      actionFuture
+
+      val original = connection
+      val activeConnection =
+        if (original.value.exists(_.isFailure)) reconnect(original)
+        else original
+      activeConnection
+        .flatMap { launcherConnection =>
+          runWithCanceling(launcherConnection).recoverWith {
+            case io: JsonRpcException
+                if !isRequestCancelled.get() && io.getCause
+                  .isInstanceOf[IOException] =>
+              reconnect(activeConnection)
+                .flatMap(conn => runWithCanceling(conn))
+          }
+        }
+        .recoverWith {
+          case t
+              if implicitly[
+                ClassTag[T]
+              ].runtimeClass.getSimpleName != "Object" =>
+            val name = implicitly[ClassTag[T]].runtimeClass.getSimpleName
+            val message = onFail
+              .map { case (_, msg) => msg }
+              .getOrElse(s"Failed to run request with params ${name}")
+
+            t match {
+              case _: CancellationException =>
+                scribe.info(message)
+              case issue: MessageIssueException =>
+                scribe.info(issue.getRpcMessage().toString())
+              case _ =>
+                scribe.info(message, t)
+            }
+            onFail
+              .map { case (defaultResult, _) =>
+                Future.successful(defaultResult)
+              }
+              .getOrElse({
+                Future.failed(new MetalsBspException(name, t))
+              })
+        }
     }
   }
 
 }
 
 object BuildServerConnection {
+
+  @tailrec
+  private def unwrapError(error: Throwable): Throwable =
+    error match {
+      case e @ (_: ExecutionException | _: CompletionException |
+          _: JsonRpcException) if e.getCause != null && (e.getCause ne e) =>
+        unwrapError(e.getCause)
+      case other => other
+    }
 
   /**
    * What to do after an attempt to connect to the build server has failed.
@@ -630,7 +670,7 @@ object BuildServerConnection {
         retriesLeft: Int,
         alreadyRecovered: Boolean,
     ): RecoverConnectAction =
-      error match {
+      unwrapError(error) match {
         case (_: TimeoutException | _: IOException)
             if retriesLeft > 0 && !alreadyRecovered =>
           RecoverAndRetry
@@ -699,10 +739,20 @@ object BuildServerConnection {
               userConfiguration,
             )
           } catch {
-            case e: TimeoutException =>
+            case NonFatal(e) =>
               conn.cancelables.foreach(_.cancel())
               stopListening.cancel()
-              scribe.error("Timeout waiting for 'build/initialize' response")
+              e match {
+                case _: TimeoutException =>
+                  scribe.error(
+                    "Timeout waiting for 'build/initialize' response"
+                  )
+                case _ =>
+                  scribe.error(
+                    "Error waiting for 'build/initialize' response",
+                    e,
+                  )
+              }
               throw e
           }
 
@@ -771,6 +821,7 @@ object BuildServerConnection {
       new BuildServerConnection(
         () => setupServerWithRecovery(retry, alreadyRecovered = false),
         connection,
+        localClient,
         languageClient,
         requestTimeOutNotification,
         reconnectNotification,
