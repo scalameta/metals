@@ -176,6 +176,22 @@ class Compilers(
       case lazyPc if lazyPc != null => lazyPc.await
     }
 
+  /**
+   * The target's own compiler and those of notebooks associated with it,
+   * which see the same classfiles, so a compile has to restart them all.
+   */
+  private def targetPCsFromCache(
+      id: BuildTargetIdentifier
+  ): List[PresentationCompiler] =
+    cache.toList.collect {
+      case (PresentationCompilerKey.ScalaBuildTarget(`id`), lazyPc)
+          if lazyPc != null =>
+        lazyPc.await
+      case (PresentationCompilerKey.ScalaNotebookTarget(`id`, _), lazyPc)
+          if lazyPc != null =>
+        lazyPc.await
+    }
+
   private val worksheetsCache = jworksheetsCache.asScala
 
   // The "fallback" compiler is used for source files that don't belong to a build target.
@@ -387,16 +403,14 @@ class Compilers(
         .scalaTarget(report.getTarget)
         .map(_.isBestEffort)
         .getOrElse(false)
-    buildTargetPCFromCache(report.getTarget).foreach { pc =>
-      if (
-        outlineFilesProvider.shouldRestartPc(
-          report.getTarget,
-          DidCompile(isSuccessful),
-        )
-      ) {
-        pc.restart()
-      }
-    }
+    val compiled = targetPCsFromCache(report.getTarget)
+    if (
+      compiled.nonEmpty &&
+      outlineFilesProvider.shouldRestartPc(
+        report.getTarget,
+        DidCompile(isSuccessful),
+      )
+    ) compiled.foreach(_.restart())
 
     outlineFilesProvider.onDidCompile(report.getTarget(), isSuccessful)
 
@@ -407,7 +421,7 @@ class Compilers(
         target <- buildTargets.allInverseDependencies(report.getTarget)
         if target != report.getTarget
         if outlineFilesProvider.shouldRestartPc(target, InverseDependency)
-        compiler <- buildTargetPCFromCache(target)
+        compiler <- targetPCsFromCache(target)
       } {
         compiler.restart()
       }

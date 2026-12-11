@@ -271,6 +271,12 @@ final class NotebookProvider(
         AlmondApi.resolvedNow(version, binary) match {
           case Some(jars) => update(jars)
           case None =>
+            // Until the download finishes, cells fall back to the new
+            // target's plain compiler, not the previous target's API.
+            if (
+              almondApis.get(ipynbPath).exists(api => !target.contains(api._1))
+            )
+              update(None)
             Future(AlmondApi.resolve(version, binary)).foreach { jars =>
               // Skip it if the notebook was closed or moved to another
               // target in the meantime, that call refreshes it itself.
@@ -426,16 +432,22 @@ final class NotebookProvider(
   private def combine(
       ipynbPath: AbsolutePath,
       cellPaths: Vector[AbsolutePath],
-  ): CombinedScript =
-    combinedCache.getOrElseUpdate(
-      ipynbPath, {
+  ): CombinedScript = {
+    // Checked on every read, not only when the API changes: a script built
+    // concurrently with that change could otherwise be cached with the
+    // wrong header after the change invalidated the cache.
+    val withPrelude = almondApis.contains(ipynbPath)
+    combinedCache.get(ipynbPath).filter(_.hasPrelude == withPrelude) match {
+      case Some(cached) => cached
+      case None =>
         val header =
-          if (almondApis.contains(ipynbPath))
-            AlmondApi.prelude + wrapperHeader
+          if (withPrelude) AlmondApi.prelude + wrapperHeader
           else wrapperHeader
-        computeCombined(header, cellPaths)
-      },
-    )
+        val combined = computeCombined(header, cellPaths, withPrelude)
+        combinedCache.put(ipynbPath, combined)
+        combined
+    }
+  }
 
   /**
    * A bare expression statement (`xs`, `xs.length`, `println(xs)`, ...) —
@@ -459,6 +471,7 @@ final class NotebookProvider(
   private def computeCombined(
       header: String,
       cellPaths: Vector[AbsolutePath],
+      hasPrelude: Boolean,
   ): CombinedScript = {
     var line = header.count(_ == '\n')
     val offsets = Vector.newBuilder[Int]
@@ -472,7 +485,7 @@ final class NotebookProvider(
       line += text.count(_ == '\n') + 1
     }
     sb.append(wrapperFooter)
-    CombinedScript(sb.toString, offsets.result())
+    CombinedScript(sb.toString, offsets.result(), hasPrelude)
   }
 
   /**
@@ -601,7 +614,11 @@ object NotebookProvider {
   }
 
   private final case class CellRef(ipynbPath: AbsolutePath, uri: String)
-  private final case class CombinedScript(text: String, offsets: Vector[Int])
+  private final case class CombinedScript(
+      text: String,
+      offsets: Vector[Int],
+      hasPrelude: Boolean,
+  )
 
   /**
    * The cell paths a [[didOpen]]/[[didChange]]/[[didClose]] call newly
