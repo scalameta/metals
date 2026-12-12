@@ -27,24 +27,29 @@ object AlmondApi {
 
   final case class Jars(classpath: List[Path], sources: List[Path])
 
+  /**
+   * The outcome of resolving Almond API: None if this Almond version has none
+   * (it predates [[minimumVersion]]) or its jar couldn't be fetched.
+   */
+  private[notebook] type AlmondJarResolution = Option[Jars]
+
   val minimumVersion = "0.16.0"
 
-  private val resolved = TrieMap.empty[(String, String), Option[Jars]]
+  private val resolved = TrieMap.empty[(String, String), AlmondJarResolution]
 
   def isSupported(almondVersion: String): Boolean =
     try SemVer.isCompatibleVersion(minimumVersion, almondVersion)
     catch { case NonFatal(_) => false }
 
   /**
-   * Blocking, it may download the jar. None if `almondVersion` predates
-   * [[minimumVersion]] or if the jar can't be fetched, in which case cells
-   * are typechecked without the Almond API. Remembered either way, so a
-   * failure isn't retried on every cell edit.
+   * Blocking, it may download the jar. Without a jar, cells are typechecked
+   * without the Almond API. Remembered either way, so a failure isn't
+   * retried on every cell edit.
    */
   def resolve(
       almondVersion: String,
       scalaBinaryVersion: String,
-  ): Option[Jars] =
+  ): AlmondJarResolution =
     if (!isSupported(almondVersion)) None
     else
       resolved.getOrElseUpdate(
@@ -52,18 +57,21 @@ object AlmondApi {
         fetch(almondVersion, scalaBinaryVersion),
       )
 
-  /** What [[resolve]] would return, if it doesn't need to fetch anything. */
+  /**
+   * What [[resolve]] would return, without blocking: None if the jar hasn't
+   * been fetched yet, so only [[resolve]] can tell.
+   */
   def resolvedNow(
       almondVersion: String,
       scalaBinaryVersion: String,
-  ): Option[Option[Jars]] =
+  ): Option[AlmondJarResolution] =
     if (!isSupported(almondVersion)) Some(None)
     else resolved.get((almondVersion, scalaBinaryVersion))
 
   private def fetch(
       almondVersion: String,
       scalaBinaryVersion: String,
-  ): Option[Jars] = {
+  ): AlmondJarResolution = {
     val dep = Embedded
       .dependencyOf("sh.almond", s"api_$scalaBinaryVersion", almondVersion)
       .withTransitive(false)

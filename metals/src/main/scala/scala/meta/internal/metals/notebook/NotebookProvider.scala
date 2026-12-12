@@ -249,7 +249,7 @@ final class NotebookProvider(
       scalaTarget.scalaVersion
     )
 
-    def update(jars: Option[AlmondApi.Jars]): Boolean = {
+    def update(jars: AlmondApi.AlmondJarResolution): Boolean = {
       val next = for {
         id <- target
         jars <- jars
