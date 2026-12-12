@@ -38,7 +38,9 @@ final class McpCompiler(
       }
   }
 
-  def compileFile(path: AbsolutePath): Future[Either[String, String]] =
+  def compileFile(
+      path: AbsolutePath
+  ): Future[Either[String, McpCompiler.FileReport]] =
     if (!path.exists)
       Future.successful(Left(s"Error: File not found: $path"))
     else
@@ -49,7 +51,7 @@ final class McpCompiler(
               s"Error: no build target for $path, try running `import-build`."
             )
           case Some(buildTarget) =>
-            Right(
+            val message =
               fileReport(path)
                 .orElse(
                   moduleReport(buildTarget)(issues =>
@@ -58,6 +60,11 @@ final class McpCompiler(
                 )
                 .orElse(upstreamErrors(buildTarget, "file"))
                 .getOrElse(noIssues(compileResult))
+            Right(
+              McpCompiler.FileReport(
+                compileResult.getStatusCode == StatusCode.OK,
+                message,
+              )
             )
         }
       }
@@ -125,7 +132,13 @@ final class McpCompiler(
     if (hasErrors) "errors" else "warnings"
 
   private def noIssues(compileResult: CompileResult): String =
-    if (compileResult.getStatusCode == StatusCode.CANCELLED)
-      "Compilation cancelled."
-    else "Compilation successful."
+    compileResult.getStatusCode match {
+      case StatusCode.OK => "Compilation successful."
+      case StatusCode.CANCELLED => "Compilation cancelled."
+      case StatusCode.ERROR => "Compilation failed."
+    }
+}
+
+object McpCompiler {
+  final case class FileReport(compiled: Boolean, message: String)
 }
