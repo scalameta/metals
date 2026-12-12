@@ -33,11 +33,11 @@ object AlmondApi {
    */
   private[notebook] type AlmondJarResolution = Option[Jars]
 
-  val minimumVersion = "0.16.0"
+  private val minimumVersion = "0.16.0"
 
   private val resolved = TrieMap.empty[(String, String), AlmondJarResolution]
 
-  def isSupported(almondVersion: String): Boolean =
+  private def isSupported(almondVersion: String): Boolean =
     try SemVer.isCompatibleVersion(minimumVersion, almondVersion)
     catch { case NonFatal(_) => false }
 
@@ -46,7 +46,7 @@ object AlmondApi {
    * without the Almond API. Remembered either way, so a failure isn't
    * retried on every cell edit.
    */
-  def resolve(
+  private[notebook] def resolve(
       almondVersion: String,
       scalaBinaryVersion: String,
   ): AlmondJarResolution =
@@ -61,7 +61,7 @@ object AlmondApi {
    * What [[resolve]] would return, without blocking: None if the jar hasn't
    * been fetched yet, so only [[resolve]] can tell.
    */
-  def resolvedNow(
+  private[notebook] def resolvedNow(
       almondVersion: String,
       scalaBinaryVersion: String,
   ): Option[AlmondJarResolution] =
@@ -101,7 +101,7 @@ object AlmondApi {
    * `kernel`, `html` and so on shadows these instead of clashing with them,
    * like it would in the kernel.
    */
-  val prelude: String =
+  private[notebook] val prelude: String =
     """|object MetalsAlmondPrelude { implicit val kernel: _root_.almond.api.JupyterApi = ??? }
        |import MetalsAlmondPrelude.kernel
        |import kernel.{publish, commHandler}
