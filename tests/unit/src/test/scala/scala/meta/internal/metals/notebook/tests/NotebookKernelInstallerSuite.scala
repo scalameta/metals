@@ -11,6 +11,7 @@ import scala.meta.internal.metals.Buffers
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.Messages
 import scala.meta.internal.metals.RecursivelyDelete
+import scala.meta.internal.metals.UserConfiguration
 import scala.meta.internal.metals.notebook.AlmondKernelInstaller
 import scala.meta.internal.metals.notebook.NotebookKernelInstaller
 import scala.meta.internal.metals.notebook.NotebookKernelInstaller.NotebookKernel
@@ -84,7 +85,7 @@ class NotebookKernelInstallerSuite extends BaseSuite {
         client,
         () => ???,
         buildTargets,
-        () => AlmondKernelInstaller.defaultAlmondVersion,
+        () => UserConfiguration(),
       )
     val installer = new NotebookKernelInstaller(
       provider,

@@ -233,11 +233,7 @@ abstract class MetalsLspService(
     languageClient,
     () => compilers,
     buildTargets,
-    // The same version `notebookKernelInstaller` installs the kernel with.
-    () =>
-      userConfig.notebookAlmondVersion.getOrElse(
-        AlmondKernelInstaller.defaultAlmondVersion
-      ),
+    () => userConfig,
   )(using ec)
 
   val notebookKernelInstaller = new NotebookKernelInstaller(

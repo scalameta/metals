@@ -20,6 +20,7 @@ import scala.meta.internal.metals.MetalsEnrichments._
 import scala.meta.internal.metals.ScalaVersions
 import scala.meta.internal.metals.TargetData
 import scala.meta.internal.metals.TextEdits
+import scala.meta.internal.metals.UserConfiguration
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
 import scala.meta.io.AbsolutePath
 
@@ -61,9 +62,15 @@ final class NotebookProvider(
     languageClient: MetalsLanguageClient,
     compilers: () => Compilers,
     buildTargets: BuildTargets,
-    almondVersion: () => String,
+    userConfig: () => UserConfiguration,
 )(implicit ec: ExecutionContext) {
   import NotebookProvider._
+
+  // The same version `NotebookKernelInstaller` installs the kernel with.
+  private def almondVersion(): String =
+    userConfig().notebookAlmondVersion.getOrElse(
+      AlmondKernelInstaller.defaultAlmondVersion
+    )
 
   private val notebooks = TrieMap.empty[AbsolutePath, Vector[AbsolutePath]]
   private val cells = TrieMap.empty[AbsolutePath, CellRef]
