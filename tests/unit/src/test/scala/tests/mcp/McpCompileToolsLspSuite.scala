@@ -1,21 +1,49 @@
 package tests.mcp
 
 import java.nio.file.Paths
+import java.util.{Map => JMap}
 
+import scala.concurrent.Future
+
+import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
+import io.modelcontextprotocol.spec.McpSchema.TextContent
 import tests.BaseLspSuite
 
 class McpCompileToolsLspSuite
     extends BaseLspSuite("mcp-compile-tools")
     with McpTestUtils {
 
+  private def checkCompileFile(
+      client: TestMcpClient,
+      path: String,
+      compiled: Option[Boolean],
+  ): Future[String] =
+    client
+      .callTool(
+        new CallToolRequest("compile-file", JMap.of("fileInFocus", path))
+      )
+      .map { result =>
+        assertEquals(result.isError.booleanValue, compiled.isEmpty)
+        assertEquals(
+          Option(result.structuredContent),
+          compiled.map(value => JMap.of("compiled", Boolean.box(value))),
+        )
+        result.content.get(0).asInstanceOf[TextContent].text
+      }
+
   test("compile-file") {
     cleanWorkspace()
+    val path = "a/src/main/scala/com/example/Hello.scala"
+    val sibling = "a/src/main/scala/com/example/Sibling.scala"
     for {
       _ <- initialize(
         s"""
            |/metals.json
            |{"a": {}}
-           |/a/src/main/scala/com/example/Hello.scala
+           |/$sibling
+           |package com.example
+           |object Sibling
+           |/$path
            |package com.example
            |
            |object Hello {
@@ -26,32 +54,28 @@ class McpCompileToolsLspSuite
            |}
            |""".stripMargin
       )
-      _ <- server.didOpen("a/src/main/scala/com/example/Hello.scala")
+      _ <- server.didOpen(path)
       client <- startMcpServer()
       // Test compiling file with errors
-      result1 <- client.compileFile("a/src/main/scala/com/example/Hello.scala")
+      result1 <- checkCompileFile(client, path, Some(false))
       _ = assert(result1.contains("Found errors in"), result1)
-      _ = assert(
-        result1.contains {
-          if (isWindows) "a\\src\\main\\scala\\com\\example\\Hello.scala"
-          else "a/src/main/scala/com/example/Hello.scala"
-        },
-        result1,
-      )
+      _ = assert(result1.contains(Paths.get(path).toString), result1)
       _ = assert(result1.contains("type mismatch"), result1)
+      moduleErrors <- checkCompileFile(client, sibling, Some(false))
+      _ = assert(moduleErrors.contains("No issues in the file"), moduleErrors)
 
       // Fix the error
-      _ <- server.didChange("a/src/main/scala/com/example/Hello.scala")(
+      _ <- server.didChange(path)(
         _.replace("val x: String = 42", "val x: Int = 42")
       )
-      _ <- server.didSave("a/src/main/scala/com/example/Hello.scala")
+      _ <- server.didSave(path)
 
       // Test compiling fixed file
-      result2 <- client.compileFile("a/src/main/scala/com/example/Hello.scala")
+      result2 <- checkCompileFile(client, path, Some(true))
       _ = assert(result2 == "Compilation successful.", result2)
 
       // Test compiling non-existent file
-      result3 <- client.compileFile("non-existent.scala")
+      result3 <- checkCompileFile(client, "non-existent.scala", None)
       _ = assert(result3.contains("Error: File not found"), result3)
 
       _ <- client.shutdown()
@@ -73,7 +97,7 @@ class McpCompileToolsLspSuite
            |""".stripMargin
       )
       client <- startMcpServer()
-      result <- client.compileFile("Outside.scala")
+      result <- checkCompileFile(client, "Outside.scala", None)
       _ = assert(result.contains("no build target for"), result)
       _ = assert(result.contains("`import-build`"), result)
       _ <- client.shutdown()
@@ -145,7 +169,11 @@ class McpCompileToolsLspSuite
       _ <- server.didOpen("a/src/main/scala/com/example/Hello.scala")
       client <- startMcpServer()
       // Test compiling file with warnings
-      result1 <- client.compileFile("a/src/main/scala/com/example/Hello.scala")
+      result1 <- checkCompileFile(
+        client,
+        "a/src/main/scala/com/example/Hello.scala",
+        Some(true),
+      )
       _ = assertNoDiff(
         result1,
         s"""|Found warnings in ${workspace.resolve("a/src/main/scala/com/example/Hello.scala")}:

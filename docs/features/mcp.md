@@ -122,6 +122,12 @@ Metals provides a comprehensive set of tools through MCP:
 | `compile-module` | Compile a chosen build target/module by name.                                                           |
 | `compile-full`   | Compile the entire Scala project.                                                                       |
 
+For `compile-file`, check `isError` first. If it is `true` (for example, the
+file does not exist), there is no compilation result. Otherwise read
+`structuredContent.compiled`: `true` means the build server reported success
+(warnings are allowed); `false` means compilation failed or was cancelled.
+The usual human-readable report is still in `content`.
+
 ### Testing
 
 | Tool   | Description                                                                                                                                            |
