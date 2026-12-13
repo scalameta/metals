@@ -304,6 +304,95 @@ class JavaExtractValueSuite extends BaseJavaPCSuite {
        |""".stripMargin,
   )
 
+  checkNone(
+    "evaluated-after-side-effect",
+    """|class A {
+       |  int n = 0;
+       |  int next() { return ++n; }
+       |  void main() {
+       |    System.out.println(next() - <<next()>>);
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkNone(
+    "evaluated-after-field-read",
+    """|class A {
+       |  int n = 0;
+       |  int next() { return ++n; }
+       |  void main() {
+       |    System.out.println(n - <<next()>>);
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkNone(
+    "narrowed-constant",
+    """|class A {
+       |  void main() {
+       |    byte b = <<1>>;
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkNone(
+    "super-qualifier",
+    """|class A {
+       |  int f() {
+       |    return <<super>>.hashCode();
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkNone(
+    "before-qualified-super-call",
+    """|class Outer {
+       |  class Inner {
+       |    Inner(int i) {}
+       |  }
+       |}
+       |class A extends Outer.Inner {
+       |  static int f() { return 1; }
+       |  A(Outer o) {
+       |    o.super(<<f()>>);
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkNone(
+    "anonymous-type-argument",
+    """|class A {
+       |  void main() {
+       |    System.out.println(<<java.util.List.of(new Object() {})>>);
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
+  checkEdit(
+    "shadowed-by-local-class",
+    """|class A {
+       |  void main() {
+       |    class String {}
+       |    System.out.println(<<java.lang.String.valueOf(1)>>);
+       |  }
+       |}
+       |""".stripMargin,
+    """|class A {
+       |  void main() {
+       |    class String {}
+       |    java.lang.String valueOf = java.lang.String.valueOf(1);
+       |    System.out.println(valueOf);
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
   def checkEdit(
       name: TestOptions,
       original: String,

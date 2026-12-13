@@ -1,8 +1,15 @@
 package scala.meta.internal.jpc
 
+import javax.lang.model.`type`.ArrayType
+import javax.lang.model.`type`.DeclaredType
 import javax.lang.model.`type`.TypeKind
+import javax.lang.model.`type`.TypeMirror
+import javax.lang.model.`type`.WildcardType
+import javax.lang.model.element.ElementKind
+import javax.lang.model.element.Modifier
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.VariableElement
 
 import scala.annotation.tailrec
 import scala.collection.mutable
@@ -62,6 +69,10 @@ final class JavaExtractValueProvider(
       if !introducesBinding(exprPath.getLeaf)
       tpe <- Option(trees.getTypeMirror(exprPath))
       if isValueType(tpe.getKind)
+      if isDenotable(tpe)
+      // `byte b = 1` compiles only while `1` stays a constant in place
+      if targetType(exprPath).forall(isAssignableFromVariable(tpe, _))
+      if keepsOrder(statementPath, exprPath)
       shortener = JavaTypeShortener.forPath(
         cu,
         exprPath,
@@ -85,6 +96,119 @@ final class JavaExtractValueProvider(
     } yield JavaAutoImportEditor
       .imports(text, shortener.newImports)
       .toList :+ edit
+
+    // javac keeps the constant value in the type of `1`, which a variable loses
+    private def isAssignableFromVariable(
+        tpe: TypeMirror,
+        target: TypeMirror
+    ): Boolean = {
+      val types = compilation.task.getTypes
+      val variableType =
+        if (tpe.getKind.isPrimitive) types.getPrimitiveType(tpe.getKind)
+        else tpe
+      types.isAssignable(variableType, target)
+    }
+
+    /** The declared type the expression has to be assignable to, if any. */
+    private def targetType(path: TreePath): Option[TypeMirror] = {
+      val parentPath = path.getParentPath
+      val leaf = path.getLeaf
+      parentPath.getLeaf match {
+        case _: ParenthesizedTree | _: ConditionalExpressionTree =>
+          targetType(parentPath)
+        case variable: VariableTree if variable.getInitializer eq leaf =>
+          Option(trees.getTypeMirror(parentPath))
+        case assign: AssignmentTree if assign.getExpression eq leaf =>
+          Option(
+            trees.getTypeMirror(new TreePath(parentPath, assign.getVariable))
+          )
+        case array: NewArrayTree =>
+          trees.getTypeMirror(parentPath) match {
+            case tpe: ArrayType
+                if array.getInitializers != null &&
+                  array.getInitializers.asScala.exists(_ eq leaf) =>
+              Some(tpe.getComponentType)
+            case _ => None
+          }
+        case _: ReturnTree => returnType(parentPath)
+        case _ => None
+      }
+    }
+
+    @tailrec
+    private def returnType(path: TreePath): Option[TypeMirror] =
+      if (path == null) None
+      else
+        path.getLeaf match {
+          case method: MethodTree if method.getReturnType != null =>
+            Option(
+              trees.getTypeMirror(new TreePath(path, method.getReturnType))
+            )
+          case _: LambdaExpressionTree => None
+          case _ => returnType(path.getParentPath)
+        }
+
+    /**
+     * Moving the expression before the statement also moves it before whatever
+     * the statement evaluates first, which has to be unaffected by that.
+     */
+    private def keepsOrder(
+        statementPath: TreePath,
+        exprPath: TreePath
+    ): Boolean = {
+      val exprStart = startOf(exprPath.getLeaf)
+      val movesEffects = hasEffects(exprPath.getLeaf)
+      var safe = true
+      new TreePathScanner[Void, Void] {
+        override def scan(tree: Tree, p: Void): Void = {
+          if (safe && tree != null && startOf(tree) < exprStart) {
+            val evaluatedFirst = endOf(tree) <= exprStart
+            if (evaluatedFirst && isEffect(tree)) safe = false
+            else if (
+              evaluatedFirst && movesEffects &&
+              isMutableRead(new TreePath(getCurrentPath, tree))
+            ) safe = false
+            else super.scan(tree, p)
+          }
+          null
+        }
+      }.scan(statementPath, null)
+      safe
+    }
+
+    private def isEffect(tree: Tree): Boolean =
+      tree match {
+        case _: MethodInvocationTree | _: NewClassTree | _: AssignmentTree |
+            _: CompoundAssignmentTree =>
+          true
+        case unary: UnaryTree => isIncrementOrDecrement(unary)
+        case _ => false
+      }
+
+    private def hasEffects(expr: Tree): Boolean = {
+      var found = false
+      new TreeScanner[Void, Void] {
+        override def scan(tree: Tree, p: Void): Void = {
+          if (tree != null && isEffect(tree)) found = true
+          super.scan(tree, p)
+        }
+      }.scan(expr, null)
+      found
+    }
+
+    // a field or array element that a method call could change
+    private def isMutableRead(path: TreePath): Boolean =
+      path.getLeaf match {
+        case _: ArrayAccessTree => true
+        case _: IdentifierTree | _: MemberSelectTree =>
+          trees.getElement(path) match {
+            case variable: VariableElement =>
+              variable.getKind == ElementKind.FIELD &&
+              !variable.getModifiers.contains(Modifier.FINAL)
+            case _ => false
+          }
+        case _ => false
+      }
 
     private def selectedExpression(): Option[TreePath] =
       selection.flatMap(offsets) match {
@@ -133,6 +257,15 @@ final class JavaExtractValueProvider(
       !isCallee && !isVariable && !isTypeOrPackage(path)
     }
 
+    // `super` is only valid as the qualifier of a member
+    private def isSuper(tree: Tree): Boolean =
+      tree match {
+        case id: IdentifierTree => id.getName.toString == "super"
+        case select: MemberSelectTree =>
+          select.getIdentifier.toString == "super"
+        case _ => false
+      }
+
     private def isTypeOrPackage(path: TreePath): Boolean =
       path.getLeaf match {
         case _: IdentifierTree | _: MemberSelectTree =>
@@ -148,7 +281,7 @@ final class JavaExtractValueProvider(
      * expression there evaluates it at the same point and exactly once.
      */
     private def enclosingStatement(exprPath: TreePath): Option[TreePath] =
-      if (isTypeOrPackage(exprPath)) None
+      if (isTypeOrPackage(exprPath) || isSuper(exprPath.getLeaf)) None
       else climb(exprPath.getLeaf, exprPath)
 
     @tailrec
@@ -180,19 +313,21 @@ final class JavaExtractValueProvider(
           binary.getLeftOperand eq leaf
         case assign: AssignmentTree => assign.getVariable ne leaf
         case assign: CompoundAssignmentTree => assign.getVariable ne leaf
-        case unary: UnaryTree =>
-          !Set(
-            Tree.Kind.PREFIX_INCREMENT,
-            Tree.Kind.PREFIX_DECREMENT,
-            Tree.Kind.POSTFIX_INCREMENT,
-            Tree.Kind.POSTFIX_DECREMENT
-          ).contains(unary.getKind)
+        case unary: UnaryTree => !isIncrementOrDecrement(unary)
         case switch: SwitchExpressionTree => switch.getExpression eq leaf
         case newClass: NewClassTree => newClass.getClassBody ne leaf
         case _: LambdaExpressionTree | _: ClassTree | _: MethodTree |
             _: CaseTree =>
           false
         case _ => true
+      }
+
+    private def isIncrementOrDecrement(unary: UnaryTree): Boolean =
+      unary.getKind match {
+        case Tree.Kind.PREFIX_INCREMENT | Tree.Kind.PREFIX_DECREMENT |
+            Tree.Kind.POSTFIX_INCREMENT | Tree.Kind.POSTFIX_DECREMENT =>
+          true
+        case _ => false
       }
 
     private def isInsertionPoint(
@@ -231,10 +366,8 @@ final class JavaExtractValueProvider(
       expr match {
         case call: MethodInvocationTree =>
           call.getMethodSelect match {
-            case id: IdentifierTree =>
-              val name = id.getName.toString
-              name == "this" || name == "super"
-            case _ => false
+            case id: IdentifierTree if id.getName.toString == "this" => true
+            case select => isSuper(select)
           }
         case _ => false
       }
@@ -352,6 +485,19 @@ final class JavaExtractValueProvider(
           TypeKind.PACKAGE | TypeKind.EXECUTABLE | TypeKind.OTHER |
           TypeKind.MODULE | TypeKind.INTERSECTION | TypeKind.UNION =>
         false
+      case _ => true
+    }
+
+  // anonymous types are rendered as an empty string, leaving `List<>` behind
+  private def isDenotable(tpe: TypeMirror): Boolean =
+    tpe match {
+      case declared: DeclaredType =>
+        declared.asElement.getSimpleName.length > 0 &&
+        declared.getTypeArguments.asScala.forall(isDenotable)
+      case array: ArrayType => isDenotable(array.getComponentType)
+      case wildcard: WildcardType =>
+        Option(wildcard.getExtendsBound).forall(isDenotable) &&
+        Option(wildcard.getSuperBound).forall(isDenotable)
       case _ => true
     }
 
