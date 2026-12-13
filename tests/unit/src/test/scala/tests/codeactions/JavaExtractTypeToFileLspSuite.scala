@@ -293,4 +293,31 @@ class JavaExtractTypeToFileLspSuite
     fileName = "Example.java",
     filterAction = isExtract,
   )
+
+  check(
+    "comment-opener-in-string-before-javadoc",
+    """|package a;
+       |
+       |public class Example { String marker = "/**"; }
+       |
+       |/** Helper docs. */
+       |class <<Helper>> {}
+       |""".stripMargin,
+    s"""|${JavaExtractTypeToFile.title("Helper")}
+        |""".stripMargin,
+    """|package a;
+       |
+       |public class Example { String marker = "/**"; }
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = isExtract,
+    extraOperations = assertFile(
+      "Helper.java",
+      """|package a;
+         |
+         |/** Helper docs. */
+         |class Helper {}
+         |""".stripMargin,
+    ),
+  )
 }

@@ -34,18 +34,18 @@ class JavaExtractTypeToFile(javaTrees: JavaTrees, buffers: Buffers)
   )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = Future {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()
-    val types = javaTrees.topLevelTypes(path)
-    val hasSealed = javaTrees.hasSealedWithoutPermits(path)
     for {
       text <- buffers.get(path).orElse(path.readTextOpt).toSeq
-      if types.length > 1 && !hasSealed
+      // the edits are based on offsets, so the tree has to match this text
+      cu <- javaTrees.parseSnapshot(path, text).toSeq
+      types = javaTrees.topLevelTypes(cu, text)
+      if types.length > 1 && !javaTrees.hasSealedWithoutPermits(cu)
       tpe <- types
       if tpe.name != path.filename.stripSuffix(".java")
       target = path.parent.resolve(s"${tpe.name}.java")
       if !target.exists
       if isOnDeclarationName(text, tpe, range)
-      cu <- javaTrees.get(path).toSeq
-      start = startWithJavadoc(text, tpe.startOffset)
+      start = startWithJavadoc(text, tpe)
       newContent = newFileContent(
         Option(cu.getPackageName()).map(_.toString()),
         cu.getImports().asScala.map(_.toString().trim).toList,
@@ -109,14 +109,16 @@ object JavaExtractTypeToFile {
       .overlapsWith(range)
 
   /** Includes a Javadoc right above the declaration. */
-  private def startWithJavadoc(text: String, start: Int): Int = {
+  private def startWithJavadoc(text: String, tpe: JavaTopLevelType): Int = {
+    val start = tpe.startOffset
     val before = text.substring(0, start).stripTrailing()
     if (before.endsWith("*/")) {
       // comments don't nest, so the one ending here starts at the first `/*`
-      // after the previous comment end
-      val previousEnd = before.lastIndexOf("*/", before.length - 3)
-      val open =
-        before.indexOf("/*", if (previousEnd < 0) 0 else previousEnd + 2)
+      // after the previous comment end. Searching after the previous
+      // declaration keeps string literals out.
+      val previousComment = before.lastIndexOf("*/", before.length - 3)
+      val from = math.max(tpe.previousEnd, previousComment + 2)
+      val open = before.indexOf("/*", from)
       if (open >= 0 && before.startsWith("/**", open)) open else start
     } else start
   }

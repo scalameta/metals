@@ -52,59 +52,79 @@ class JavaTrees(buffers: Buffers) {
   }
 
   /**
+   * Parses `text` without the cache, so that the offsets of the tree are known
+   * to match it.
+   */
+  def parseSnapshot(
+      source: AbsolutePath,
+      text: String,
+  ): Option[CompilationUnitTree] =
+    parse(source, text).map(_.tree)
+
+  /**
    * Top-level type declarations of the file, with the offsets of the whole
    * declaration (modifiers and annotations included, a leading Javadoc is not)
    * and of its header, e.g. `class Foo`.
    */
-  def topLevelTypes(source: AbsolutePath): List[JavaTopLevelType] = (for {
-    text <- text(source)
-    cu <- get(source)
-    positions = new TreePositions(cu)
-  } yield cu
-    .getTypeDecls()
-    .asScala
-    .toList
-    .collect { case cls: ClassTree =>
-      val start = positions.startPos(cls)
-      val end = positions.endPos(cls)
-      // annotations are part of the modifiers, so the name is searched after them
-      val modifiersEnd = math.max(positions.endPos(cls.getModifiers()), start)
-      for {
-        nameStart <- Positions.findNameOffset(
-          text,
-          modifiersEnd,
+  def topLevelTypes(
+      cu: CompilationUnitTree,
+      text: String,
+  ): List[JavaTopLevelType] = {
+    val positions = new TreePositions(cu)
+    val declarations =
+      Option(cu.getPackage()).toList ++
+        cu.getImports().asScala ++
+        cu.getTypeDecls().asScala
+    cu.getTypeDecls()
+      .asScala
+      .toList
+      .collect { case cls: ClassTree =>
+        val start = positions.startPos(cls)
+        val previousEnd = declarations.iterator
+          .map(positions.endPos)
+          .filter(_ <= start)
+          .maxOption
+          .getOrElse(0)
+        val end = positions.endPos(cls)
+        // annotations are part of the modifiers, so the name is searched after them
+        val modifiersEnd = math.max(positions.endPos(cls.getModifiers()), start)
+        for {
+          nameStart <- Positions.findNameOffset(
+            text,
+            modifiersEnd,
+            end,
+            cls.getSimpleName().toString(),
+          )
+          headerStart = text.indexWhere(!_.isWhitespace, modifiersEnd)
+        } yield JavaTopLevelType(
+          cls,
+          start,
           end,
-          cls.getSimpleName().toString(),
+          headerStart = math.min(headerStart, nameStart),
+          nameEnd = nameStart + cls.getSimpleName().length(),
+          previousEnd = previousEnd,
         )
-        headerStart = text.indexWhere(!_.isWhitespace, modifiersEnd)
-      } yield JavaTopLevelType(
-        cls,
-        start,
-        end,
-        headerStart = math.min(headerStart, nameStart),
-        nameEnd = nameStart + cls.getSimpleName().length(),
-      )
-    }
-    .flatten).getOrElse(Nil)
+      }
+      .flatten
+  }
 
   /**
    * A sealed type without a `permits` clause infers its subtypes from the
    * file, so they have to stay in it. Nested types are taken into account.
    */
-  def hasSealedWithoutPermits(source: AbsolutePath): Boolean =
-    get(source).exists { cu =>
-      var found = false
-      new TreeScanner[Unit, Unit] {
-        override def visitClass(node: ClassTree, p: Unit): Unit = {
-          if (
-            node.getModifiers().getFlags().contains(Modifier.SEALED) &&
-            node.getPermitsClause().isEmpty()
-          ) found = true
-          super.visitClass(node, p)
-        }
-      }.scan(cu, ())
-      found
-    }
+  def hasSealedWithoutPermits(cu: CompilationUnitTree): Boolean = {
+    var found = false
+    new TreeScanner[Unit, Unit] {
+      override def visitClass(node: ClassTree, p: Unit): Unit = {
+        if (
+          node.getModifiers().getFlags().contains(Modifier.SEALED) &&
+          node.getPermitsClause().isEmpty()
+        ) found = true
+        super.visitClass(node, p)
+      }
+    }.scan(cu, ())
+    found
+  }
 
   def findEnclosingJavaClass(
       source: AbsolutePath,
@@ -865,6 +885,7 @@ case class JavaTopLevelType(
     endOffset: Int,
     headerStart: Int,
     nameEnd: Int,
+    previousEnd: Int,
 ) {
   def name: String = tree.getSimpleName().toString()
 }
