@@ -1,8 +1,12 @@
 package scala.meta.internal.jpc
 
+import java.lang.annotation.ElementType
+import java.lang.annotation.Target
 import javax.lang.model.`type`.TypeKind
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.ExecutableElement
+
+import scala.jdk.CollectionConverters._
 
 import scala.meta.pc.OffsetParams
 
@@ -20,6 +24,8 @@ import com.sun.source.tree.TypeCastTree
 import com.sun.source.tree.VariableTree
 import com.sun.source.util.TreePath
 import com.sun.source.util.Trees
+import com.sun.tools.javac.api.BasicJavacTask
+import com.sun.tools.javac.code.Source
 import org.eclipse.{lsp4j => l}
 
 /**
@@ -66,8 +72,12 @@ final class JavaReplaceTypeWithVarProvider(
     val name = variable.getName.toString
     for {
       init <- Option(variable.getInitializer)
+      if supportsVar(compilation)
       if typeStart >= 0 && typeEnd > typeStart && varEnd <= text.length
       if text.substring(typeStart, typeEnd) != "var"
+      // annotations inside the type would be lost
+      if !text.substring(typeStart, typeEnd).contains("@")
+      if !hasTypeOnlyAnnotation(path, trees)
       if isLocal(trees.getElement(path))
       if isSingleDeclarator(path)
       nameOffset <- Positions.findNameOffset(text, typeEnd, varEnd, name)
@@ -84,6 +94,29 @@ final class JavaReplaceTypeWithVarProvider(
     } yield {
       val range = Positions.toLspRange(cu.getLineMap, typeStart, typeEnd, text)
       new l.TextEdit(range, "var")
+    }
+  }
+
+  private def supportsVar(compilation: JavaSourceCompile): Boolean = {
+    val context = compilation.task.asInstanceOf[BasicJavacTask].getContext
+    Source.instance(context).compareTo(Source.JDK10) >= 0
+  }
+
+  // a `TYPE_USE` only annotation applies to the type, which `var` can't carry
+  private def hasTypeOnlyAnnotation(path: TreePath, trees: Trees): Boolean = {
+    val modifiers = path.getLeaf.asInstanceOf[VariableTree].getModifiers
+    val modifiersPath = new TreePath(path, modifiers)
+    modifiers.getAnnotations.asScala.exists { annotation =>
+      val annotationPath = new TreePath(modifiersPath, annotation)
+      val typePath =
+        new TreePath(annotationPath, annotation.getAnnotationType)
+      Option(trees.getElement(typePath))
+        .flatMap(element => Option(element.getAnnotation(classOf[Target])))
+        .exists { target =>
+          val kinds = target.value.toList
+          kinds.contains(ElementType.TYPE_USE) &&
+          !kinds.contains(ElementType.LOCAL_VARIABLE)
+        }
     }
   }
 

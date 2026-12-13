@@ -12,8 +12,10 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 
+import com.sun.source.tree.BlockTree
 import com.sun.source.tree.ClassTree
 import com.sun.source.tree.CompilationUnitTree
+import com.sun.source.tree.MethodTree
 import com.sun.source.util.TreePath
 
 /**
@@ -39,7 +41,9 @@ class JavaTypeShortener(
     existingImports: Map[String, String],
     declaredTypeNames: Set[String],
     wildcardImports: Set[String],
-    elements: Elements
+    elements: Elements,
+    // type parameters and local classes, which hide any other type of that name
+    shadowedNames: Set[String] = Set.empty
 ) extends JavaTypeVisitor {
   // simpleName -> fully qualified name that the simple name currently resolves to
   private val claimed = mutable.Map.empty[String, String] ++ existingImports
@@ -95,7 +99,8 @@ class JavaTypeShortener(
     val simpleName = element.getSimpleName().toString()
     val pkg =
       if (fqn.contains(".")) fqn.substring(0, fqn.lastIndexOf('.')) else ""
-    if (pkg == "java.lang" || pkg == currentPackage) {
+    if (shadowedNames.contains(simpleName)) fqn
+    else if (pkg == "java.lang" || pkg == currentPackage) {
       // Accessible without an import, but still claim the name so that a
       // later type with the same simple name stays fully qualified.
       claimed.getOrElseUpdate(simpleName, fqn)
@@ -190,9 +195,33 @@ object JavaTypeShortener {
       existingImports,
       topLevelTypeNames ++ memberTypeNames,
       wildcardImports,
-      elements
+      elements,
+      collectShadowedNames(path)
     )
   }
+
+  @tailrec
+  private def collectShadowedNames(
+      path: TreePath,
+      names: Set[String] = Set.empty
+  ): Set[String] =
+    if (path == null) names
+    else {
+      val declared = path.getLeaf() match {
+        case cls: ClassTree => cls.getTypeParameters().asScala.map(_.getName())
+        case method: MethodTree =>
+          method.getTypeParameters().asScala.map(_.getName())
+        case block: BlockTree =>
+          block.getStatements().asScala.collect { case cls: ClassTree =>
+            cls.getSimpleName()
+          }
+        case _ => Nil
+      }
+      collectShadowedNames(
+        path.getParentPath(),
+        names ++ declared.map(_.toString())
+      )
+    }
 
   private def collectMemberTypeNames(classTree: ClassTree): Set[String] =
     classTree

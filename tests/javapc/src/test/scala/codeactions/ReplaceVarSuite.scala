@@ -116,4 +116,52 @@ class ReplaceVarSuite extends BaseJavaPCSuite {
        |}
        |""".stripMargin,
   )
+
+  check(
+    "lambda-parameter",
+    """|class A {
+       |    void run() {
+       |        var result = java.util.stream.Stream.of("a").map((var x@@) -> x).toList();
+       |    }
+       |}
+       |""".stripMargin,
+    """|class A {
+       |    void run() {
+       |        var result = java.util.stream.Stream.of("a").map((var x) -> x).toList();
+       |    }
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "anonymous-type-argument",
+    """|class A {
+       |    void run() {
+       |        var xs@@ = java.util.List.of(new Object() {});
+       |    }
+       |}
+       |""".stripMargin,
+    """|class A {
+       |    void run() {
+       |        var xs = java.util.List.of(new Object() {});
+       |    }
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "shadowed-by-type-parameter",
+    """|class A<String> {
+       |    void run() {
+       |        var x@@ = "a";
+       |    }
+       |}
+       |""".stripMargin,
+    """|class A<String> {
+       |    void run() {
+       |        java.lang.String x = "a";
+       |    }
+       |}
+       |""".stripMargin,
+  )
 }

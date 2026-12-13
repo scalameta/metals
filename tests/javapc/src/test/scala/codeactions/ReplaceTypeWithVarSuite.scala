@@ -109,4 +109,24 @@ class ReplaceTypeWithVarSuite extends BaseJavaPCSuite {
        |}
        |""".stripMargin,
   )
+
+  checkNone(
+    "compound-in-case",
+    method(
+      """switch (1) { case 0: int a@@ = 1, b = 2; break; default: break; }"""
+    ),
+  )
+
+  checkNone(
+    "type-use-annotation",
+    """|class A {
+       |    @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)
+       |    @interface T {}
+       |
+       |    void run() {
+       |        @T String x@@ = "a";
+       |    }
+       |}
+       |""".stripMargin,
+  )
 }

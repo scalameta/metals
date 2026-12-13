@@ -1,6 +1,12 @@
 package scala.meta.internal.jpc
 
+import javax.lang.model.`type`.ArrayType
+import javax.lang.model.`type`.DeclaredType
 import javax.lang.model.`type`.TypeKind
+import javax.lang.model.`type`.TypeMirror
+import javax.lang.model.`type`.WildcardType
+
+import scala.jdk.CollectionConverters._
 
 import scala.meta.pc.OffsetParams
 
@@ -52,6 +58,7 @@ final class JavaReplaceVarProvider(
       element <- Option(trees.getElement(path))
       tpe = element.asType()
       if isWritable(tpe.getKind)
+      if isDenotable(tpe)
       shortener = JavaTypeShortener.forPath(
         cu,
         path,
@@ -93,9 +100,11 @@ final class JavaReplaceVarProvider(
     if (path == null) None
     else
       path.getLeaf match {
-        case _: VariableTree
-            if !path.getParentPath.getLeaf.isInstanceOf[LambdaExpressionTree] =>
-          Some(path)
+        // stop here, the enclosing declaration is not what was asked about
+        case _: VariableTree =>
+          Option.when(
+            !path.getParentPath.getLeaf.isInstanceOf[LambdaExpressionTree]
+          )(path)
         case _ => enclosingVariable(path.getParentPath)
       }
 
@@ -104,6 +113,19 @@ final class JavaReplaceVarProvider(
       case TypeKind.ERROR | TypeKind.INTERSECTION | TypeKind.NONE |
           TypeKind.NULL | TypeKind.VOID =>
         false
+      case _ => true
+    }
+
+  // anonymous types are rendered as an empty string, leaving `List<>` behind
+  private def isDenotable(tpe: TypeMirror): Boolean =
+    tpe match {
+      case declared: DeclaredType =>
+        declared.asElement.getSimpleName.length > 0 &&
+        declared.getTypeArguments.asScala.forall(isDenotable)
+      case array: ArrayType => isDenotable(array.getComponentType)
+      case wildcard: WildcardType =>
+        Option(wildcard.getExtendsBound).forall(isDenotable) &&
+        Option(wildcard.getSuperBound).forall(isDenotable)
       case _ => true
     }
 
