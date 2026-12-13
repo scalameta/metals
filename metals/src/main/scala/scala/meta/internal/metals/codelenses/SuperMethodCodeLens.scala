@@ -24,7 +24,7 @@ final class SuperMethodCodeLens(
     userConfig: () => UserConfiguration,
     scalaVersionSelector: ScalaVersionSelector,
     clientConfig: ClientConfiguration,
-)(implicit val ec: ExecutionContext)
+)(using val ec: ExecutionContext)
     extends CodeLens {
 
   override def isEnabled: Boolean = userConfig().superMethodLensesEnabled
@@ -49,7 +49,7 @@ final class SuperMethodCodeLens(
         search,
         textDocument,
         path,
-      ).toIterable
+      ).toList
       range <-
         occurrence.range
           .flatMap(r => distance.toRevisedStrict(r).map(_.toLsp))

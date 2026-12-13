@@ -10,6 +10,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+import scala.annotation.nowarn
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.Await
 import scala.concurrent.ExecutionContext
@@ -74,7 +75,7 @@ class WorksheetProvider(
     compilations: Compilations,
     scalaVersionSelector: ScalaVersionSelector,
     clientConfig: ClientConfiguration,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends Cancelable {
   private val serverConfig: MetalsServerConfig = clientConfig.initialConfig
 
@@ -373,7 +374,8 @@ class WorksheetProvider(
       def run(): Unit = {
         if (thread.isAlive()) {
           scribe.warn(s"thread stop: ${thread.getName()}")
-          thread.stop()
+          // Thread.stop() throws UnsupportedOperationException on JDK 20+
+          thread.stop(): @nowarn("cat=deprecation")
         }
       }
     }
@@ -455,7 +457,7 @@ class WorksheetProvider(
       EvaluatedWorksheetSnapshot(evaluatedWorksheet, input.value)
     promise.trySuccess(worksheetSnapshot)
 
-    val oldDigest = worksheetPcData.get(path).getOrElse("")
+    val oldDigest = worksheetPcData.get(path).map(_.digest).getOrElse("")
     val classpath = evaluatedWorksheet.classpath().asScala.toList
     val newDigest = calculateDigest(classpath)
     if (oldDigest != newDigest) {

@@ -32,13 +32,13 @@ object DapJsonParser {
     )
     .create
 
-  implicit class XtensionSerializedJson(string: String) {
+  extension (string: String) {
     def parseJson: JsonElement = {
       com.google.gson.JsonParser.parseString(string)
     }
   }
 
-  implicit class XtensionSerializableToJson(data: Any) {
+  extension (data: Any) {
     def toJson: JsonElement = {
       gson.toJsonTree(data)
     }
@@ -48,7 +48,7 @@ object DapJsonParser {
     }
   }
 
-  implicit class XtensionSerializedAsJson(json: JsonElement) {
+  extension (json: JsonElement) {
     def as[A: ClassTag]: Try[A] = {
       val targetType = classTag[A].runtimeClass.asInstanceOf[Class[A]]
       Try(gson.fromJson(json, targetType))

@@ -70,7 +70,7 @@ class BaseScalaCLIActionSuite(name: String)
       expectError: Boolean = false,
       filterAction: CodeAction => Boolean = _ => true,
       retryAction: Int = 0,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
 
     val path = toPath(fileName)
     val layout = Some(

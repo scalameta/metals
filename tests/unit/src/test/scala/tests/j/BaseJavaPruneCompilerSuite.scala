@@ -100,7 +100,7 @@ abstract class BaseJavaPruneCompilerSuite extends munit.FunSuite {
       mainPath: String,
       options: List[String] = Nil,
       classpath: List[Path] = Nil,
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     test(name) {
       val withPlugin =
         compileFilesWithFormattedDiagnostics(
@@ -118,7 +118,7 @@ abstract class BaseJavaPruneCompilerSuite extends munit.FunSuite {
       layout: String,
       mainPath: String,
       expectedDiagnostics: String,
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     test(name) {
       assertNoDiff(
         compileFilesWithFormattedDiagnostics(layout, mainPath),

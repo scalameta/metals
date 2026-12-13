@@ -47,7 +47,7 @@ final class BuildTargetClasses(
     mbt: () => Option[MbtWorkspaceSymbolProvider] = () => None,
     workDoneProgress: BaseWorkDoneProgress = EmptyWorkDoneProgress,
     shouldDiscoverMbtClasses: () => Boolean = () => true,
-)(implicit
+)(using
     val ec: ExecutionContext
 ) extends SemanticdbFeatureProvider {
   private val index = TrieMap.empty[b.BuildTargetIdentifier, Classes]

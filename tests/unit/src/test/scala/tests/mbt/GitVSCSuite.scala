@@ -18,7 +18,7 @@ class GitVSCSuite extends munit.FunSuite {
     GitVCS.lsFilesStage(workspace(), _ => true).toList.sortBy(_.path)
   }
 
-  def assertLsFiles(expected: String)(implicit loc: munit.Location): Unit = {
+  def assertLsFiles(expected: String)(using munit.Location): Unit = {
     assertNoDiff(lsFilesStage().map(_.path).mkString("\n"), expected)
   }
 

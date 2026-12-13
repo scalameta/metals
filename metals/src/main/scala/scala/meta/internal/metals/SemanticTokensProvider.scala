@@ -34,7 +34,7 @@ object SemanticTokensProvider {
 
   def getTokens(isScala3: Boolean, text: String): Tokens = {
     if (isScala3) {
-      implicit val dialect = scala.meta.dialects.Scala3
+      given dialect: scala.meta.Dialect = scala.meta.dialects.Scala3
       text.safeTokenize.get
     } else {
       text.safeTokenize.get
@@ -84,7 +84,7 @@ object SemanticTokensProvider {
       isScala3: Boolean,
       trees: Trees,
       adjust: AdjustLspData,
-  )(implicit rc: ReportContext): SemanticTokens = {
+  )(using ReportContext): SemanticTokens = {
     if (path.isJava) {
       // A reimplementation of how we map `Node` to LSP semantic tokens that
       // should be easier to reason about and have faster performance.
@@ -132,7 +132,7 @@ object SemanticTokensProvider {
       path: AbsolutePath,
       isScala3: Boolean,
       trees: Trees,
-  )(implicit rc: ReportContext): List[Integer] = {
+  )(using rc: ReportContext): List[Integer] = {
     // no semantic data was available, we can revert to default highlighting
     if (nodes.isEmpty) {
       if (params.uri().toString().isScalaFilename)

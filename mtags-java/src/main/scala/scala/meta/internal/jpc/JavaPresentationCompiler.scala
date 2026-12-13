@@ -26,6 +26,7 @@ import scala.meta.internal.metals.PcQueryContext
 import scala.meta.internal.metals.ReportContext
 import scala.meta.internal.metals.ReportLevel
 import scala.meta.internal.metals.StdReportContext
+import scala.meta.internal.mtags.CommonMtagsEnrichments._
 import scala.meta.internal.pc.DefinitionResultImpl
 import scala.meta.internal.pc.EmptySymbolSearch
 import scala.meta.internal.pc.JavaDocumentHighlightProvider
@@ -42,6 +43,7 @@ import scala.meta.pc.InlayHintsParams
 import scala.meta.pc.JavaFileManagerFactory
 import scala.meta.pc.Node
 import scala.meta.pc.OffsetParams
+import scala.meta.pc.ParentSymbols
 import scala.meta.pc.PresentationCompiler
 import scala.meta.pc.PresentationCompilerConfig
 import scala.meta.pc.ProgressBars
@@ -84,6 +86,9 @@ case class JavaPresentationCompiler(
 
   override def supportsBatchSemanticdbTextDocuments(): Boolean = true
 
+  private lazy val supportedOptions: List[String] =
+    JavacOptions.dropUnsupported(options, logger)
+
   private val compiler = new JavaPresentationCompilerAccess(
     logger,
     config,
@@ -99,7 +104,7 @@ case class JavaPresentationCompiler(
           javaFileManagerFactory,
           config,
           classpath,
-          options,
+          supportedOptions,
           progressBars,
           sh
         )
@@ -141,7 +146,23 @@ case class JavaPresentationCompiler(
       item: CompletionItem,
       symbol: String
   ): CompletableFuture[CompletionItem] =
-    CompletableFuture.completedFuture(item)
+    CompletableFuture.completedFuture {
+      val docstring =
+        if (symbol.isEmpty || !config.isCompletionItemDocumentationEnabled)
+          ""
+        else
+          search
+            .documentation(symbol, JavaPresentationCompiler.noParents)
+            .map[String](_.docstring())
+            .orElse("")
+      if (docstring.nonEmpty)
+        item.setDocumentation(
+          docstring.toMarkupContent(
+            config.hoverContentType()
+          )
+        )
+      item
+    }
 
   override def signatureHelp(
       params: OffsetParams
@@ -497,10 +518,10 @@ case class JavaPresentationCompiler(
           .compileOptions(
             PruneJavaFile.simple(lastParams) :: Nil,
             classpath,
-            options
+            supportedOptions
           )
       )
-        .getOrElse(options)
+        .getOrElse(supportedOptions)
     s"""|Scala version: $scalaVersion
         |Classpath:
         |${debugClasspath}
@@ -508,4 +529,8 @@ case class JavaPresentationCompiler(
         |${debugOptions.mkString(" ")}
         |""".stripMargin
   }
+}
+
+object JavaPresentationCompiler {
+  private val noParents: ParentSymbols = () => ju.Collections.emptyList()
 }

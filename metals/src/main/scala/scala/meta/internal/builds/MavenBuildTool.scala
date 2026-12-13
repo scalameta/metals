@@ -29,7 +29,7 @@ case class MavenBuildTool(
     override val projectRoot: AbsolutePath,
     shellRunner: ShellRunner,
     ec: ExecutionContext,
-) extends MavenMbtImporter(projectRoot, shellRunner, userConfig)(ec)
+) extends MavenMbtImporter(projectRoot, shellRunner, userConfig)(using ec)
     with BuildTool
     with BloopInstallProvider
     with VersionRecommendation

@@ -64,7 +64,7 @@ object ScalafmtConfig {
     def withUpdatedVersion(content: String, v: String): String = {
       val doc = docFrom(content)
       if (doc.hasPath("version"))
-        doc.withValueText("version", '"' + v + '"').render
+        doc.withValueText("version", s"\"$v\"").render
       else {
         // prepend to the beggining of file
         val sb = new StringBuilder
@@ -159,7 +159,7 @@ object ScalafmtConfig {
           val (langs, globs) =
             keys.toList
               .flatMap { key =>
-                val quotedKey = '"' + key + '"'
+                val quotedKey = s"\"$key\""
                 val dialect =
                   try {
                     val innerCfg = asConfig.getConfig(quotedKey)

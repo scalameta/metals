@@ -11,13 +11,13 @@ import com.google.gson.JsonObject
 object JsonParser {
   private val gson = new Gson()
 
-  implicit class XtensionSerializedJson(string: String) {
+  extension (string: String) {
     def parseJson: JsonElement = {
       com.google.gson.JsonParser.parseString(string)
     }
   }
 
-  implicit class XtensionSerializableToJson(data: Any) {
+  extension (data: Any) {
     def toJson: JsonElement = {
       gson.toJsonTree(data)
     }
@@ -27,14 +27,14 @@ object JsonParser {
     }
   }
 
-  implicit class XtensionSerializedAsJson(json: JsonElement) {
+  extension (json: JsonElement) {
     def as[A: ClassTag]: Try[A] = {
       val targetType = classTag[A].runtimeClass.asInstanceOf[Class[A]]
       Try(gson.fromJson(json, targetType))
     }
   }
 
-  implicit class XtensionSerializedAsOption(json: JsonObject) {
+  extension (json: JsonObject) {
     def getStringOption(key: String): Option[String] = {
       Try(json.get(key).getAsString()).toOption
     }

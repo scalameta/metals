@@ -382,7 +382,7 @@ class DocumentLinksProviderSuite extends BaseSuite {
     val path = workspace.resolve("A.scala")
     val trees =
       new Trees(buffers, TreeUtils.getScalaVersionSelector(Some(V.scala3)))(
-        EmptyReportContext
+        using EmptyReportContext
       )
     val provider = new DocumentLinksProvider(buffers, trees, None)
     buffers.put(
@@ -540,7 +540,7 @@ object DocumentLinksProviderSuite {
 
   def newProvider(buffers: Buffers): DocumentLinksProvider = {
     val trees = new Trees(buffers, TreeUtils.getScalaVersionSelector(None))(
-      EmptyReportContext
+      using EmptyReportContext
     )
     new DocumentLinksProvider(buffers, trees, None)
   }

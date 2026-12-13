@@ -8,7 +8,7 @@ import scala.meta.Term
 import scala.meta.Tree
 import scala.meta.XtensionSyntax
 import scala.meta.internal.metals.Compilers
-import scala.meta.internal.metals.JsonParser.XtensionSerializableToJson
+import scala.meta.internal.metals.JsonParser.toJsonObject
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.codeactions.CodeAction
 import scala.meta.internal.metals.codeactions.CodeActionBuilder
@@ -33,7 +33,7 @@ class ConvertToNamedArguments(
   override val kind: String = l.CodeActionKind.RefactorRewrite
 
   override def resolveCodeAction(codeAction: l.CodeAction, token: CancelToken)(
-      implicit ec: ExecutionContext
+      using ExecutionContext
   ): Option[Future[l.CodeAction]] = {
     parseData[ConvertToNamedArgsData](codeAction) match {
       case Some(data) =>
@@ -97,17 +97,17 @@ class ConvertToNamedArguments(
     }
   }
 
-  private def methodName(t: Tree, isFirst: Boolean = false): String = {
+  private def methodName(t: Tree, isFirst: Boolean): String = {
     t match {
       // a.foo(a)
       case Term.Select(_, name) =>
         name.value
       // foo(a)(b@@)
-      case Term.Apply(fun, _) if isFirst =>
-        methodName(fun) + "(...)"
+      case Term.Apply.After_4_6_0(fun, _) if isFirst =>
+        methodName(fun, isFirst = false) + "(...)"
       // foo(a@@)(b)
       case appl: Term.Apply =>
-        methodName(appl.fun) + "()"
+        methodName(appl.fun, isFirst = false) + "()"
       // foo(a)
       case Term.Name(name) =>
         name
@@ -118,15 +118,15 @@ class ConvertToNamedArguments(
     }
   }
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
 
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()
     def predicate(t: Tree): Boolean =
       t match {
-        case Term.Apply(fun, _) => !fun.pos.encloses(range)
+        case Term.Apply.After_4_6_0(fun, _) => !fun.pos.encloses(range)
         case _: Init => true
         case _ => false
       }

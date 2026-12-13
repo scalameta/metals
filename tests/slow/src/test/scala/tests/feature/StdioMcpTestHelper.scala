@@ -37,15 +37,15 @@ trait StdioMcpTestHelper extends WorkspaceHelper { self: munit.FunSuite =>
 
   protected def withStdioClient[T](
       name: String
-  )(f: TestMcpStdioClient => Future[T])(implicit
-      ec: ExecutionContext
+  )(f: TestMcpStdioClient => Future[T])(using
+      ExecutionContext
   ): Future[T] =
     withStdioWorkspace(name)((client, _) => f(client))
 
   protected def withStdioWorkspace[T](
       name: String
-  )(f: (TestMcpStdioClient, AbsolutePath) => Future[T])(implicit
-      ec: ExecutionContext
+  )(f: (TestMcpStdioClient, AbsolutePath) => Future[T])(using
+      ExecutionContext
   ): Future[T] = {
     val workspacePath = createTestWorkspace(name)
     val client = TestMcpStdioClient(workspacePath.toNIO)

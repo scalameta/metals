@@ -25,7 +25,7 @@ class ChangeVariableType(
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val requestRange = params.getRange()
 

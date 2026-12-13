@@ -40,7 +40,7 @@ object SystemProcess {
       propagateError: Boolean = false,
       discardInput: Boolean = true,
       threadNamePrefix: String = "",
-  )(implicit ec: ExecutionContext): SystemProcess = {
+  )(using ExecutionContext): SystemProcess = {
 
     try {
       val builder = new ProcessBuilder(cmd.asJava)
@@ -77,7 +77,7 @@ object SystemProcess {
       processErr: Option[String => Unit],
       discardInput: Boolean,
       threadNamePrefix: String,
-  )(implicit ec: ExecutionContext): SystemProcess = {
+  )(using ExecutionContext): SystemProcess = {
     def spawnReader(name: String)(body: => Unit): Thread = {
       val thread = new Thread {
         override def run(): Unit =
@@ -111,7 +111,7 @@ object SystemProcess {
         out: OutputStream,
     ): Thread = {
       // `out` is caller-owned, so it is released by flushing
-      implicit val flushSink: Releasable[OutputStream] = _.flush()
+      given flushSink: Releasable[OutputStream] = _.flush()
       spawnReader(name)(
         Using.resource(stream)(in => Using.resource(out)(in.transferTo))
       )

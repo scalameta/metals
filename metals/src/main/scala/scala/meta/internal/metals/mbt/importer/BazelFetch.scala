@@ -47,7 +47,7 @@ object BazelFetch {
       labels: Set[String],
       env: BazelQuery.Env,
       mbtJavaHome: Option[String] = None,
-  )(implicit ec: ExecutionContext): Future[Unit] =
+  )(using ExecutionContext): Future[Unit] =
     if (labels.isEmpty) Future.unit
     else {
       val all = batches(labels)
@@ -63,7 +63,7 @@ object BazelFetch {
       labels: List[String],
       env: BazelQuery.Env,
       mbtJavaHome: Option[String],
-  )(implicit ec: ExecutionContext): Future[Unit] =
+  )(using ExecutionContext): Future[Unit] =
     env.shellRunner
       .run(
         "bazel-mbt-fetch",

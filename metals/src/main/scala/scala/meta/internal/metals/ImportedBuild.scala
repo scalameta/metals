@@ -77,7 +77,7 @@ object ImportedBuild {
 
   def fromConnection(
       conn: BuildServerConnection
-  )(implicit ec: ExecutionContext): Future[ImportedBuild] =
+  )(using ExecutionContext): Future[ImportedBuild] =
     for {
       allBuildTargets <- conn.workspaceBuildTargets()
       workspaceBuildTargets = relevantBuildTargets(allBuildTargets)
@@ -134,7 +134,7 @@ object ImportedBuild {
       javacOptions: JavacOptionsResult,
       scalacOptions: ScalacOptionsResult,
       shouldResolveClasspathLazily: Boolean,
-  )(implicit ec: ExecutionContext): Future[DependencySourcesResult] =
+  )(using ExecutionContext): Future[DependencySourcesResult] =
     // we don't want to resolve dependencies eagerly if the build tools supports lazy classpath resolution
     if (!shouldResolveClasspathLazily) {
       val dependencySourcesItems = dependencySources.getItems().asScala.toList

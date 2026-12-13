@@ -11,7 +11,7 @@ import scala.meta.internal.metals.CancelableFuture
 
 class BatchedFunctionSuite extends BaseSuite {
   test("batch") {
-    implicit val ec = ExecutionContext.global
+    given ec: ExecutionContext = ExecutionContext.global
 
     val lock = new Object
     val mkString = BatchedFunction.fromFuture[String, String](
@@ -46,7 +46,7 @@ class BatchedFunctionSuite extends BaseSuite {
     }
   }
 
-  implicit val ec: ExecutionContext = new ExecutionContext {
+  given ec: ExecutionContext = new ExecutionContext {
     def execute(runnable: Runnable): Unit = runnable.run()
     def reportFailure(cause: Throwable): Unit = cause.printStackTrace()
   }
@@ -86,7 +86,7 @@ class BatchedFunctionSuite extends BaseSuite {
         },
         "stuck example",
         default = Some("default"),
-      )(ec2)
+      )(using ec2)
     val cancelled = stuckExample("loop")
     assertEquals(i, 1)
     assert(cancelled.value.isEmpty)

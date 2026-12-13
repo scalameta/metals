@@ -52,8 +52,8 @@ object Main extends SupportedScalaVersions {
     val systemOut = System.out
     val exec = Executors.newCachedThreadPool()
     val ec = ExecutionContext.fromExecutorService(exec)
-    MetalsLogger.redirectSystemOut(Trace.metalsLog(ec))
-    val tracePrinter = Trace.setupTracePrinter("LSP")(ec)
+    MetalsLogger.redirectSystemOut(Trace.metalsLog(using ec))
+    val tracePrinter = Trace.setupTracePrinter("LSP")(using ec)
     val sh = Executors.newSingleThreadScheduledExecutor()
     val server = new MetalsLanguageServer(ec, sh)
     try {

@@ -50,7 +50,7 @@ object MbtTestClassVerifier {
   ): Boolean = {
     val doc =
       if (path.isScala) mtags.ScalaMtags.index(path.toInput, Scala3).index()
-      else new mtags.JavacMtags(path.toInput)(EmptyReportContext).index()
+      else new mtags.JavacMtags(path.toInput)(using EmptyReportContext).index()
     val testClassSymbol =
       mtags.Symbol.fromToplevelClassName(testClass.className)
     doc.symbols.find { symbol =>

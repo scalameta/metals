@@ -3,6 +3,7 @@ package tests
 import java.nio.file.Files
 import java.util.concurrent.Executors
 
+import scala.compiletime.uninitialized
 import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContextExecutorService
 import scala.concurrent.Future
@@ -70,13 +71,13 @@ abstract class BaseLspSuite(
   def telemetryConfig: TelemetryConfig = new TelemetryConfig("disabled")
   def serverConfig: MetalsServerConfig = MetalsServerConfig.default
   def time: Time = Time.system
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   private val sh = Executors.newSingleThreadScheduledExecutor()
   def bspGlobalDirectories: List[AbsolutePath] = Nil
-  var server: TestingServer = _
-  var client: TestingClient = _
-  var workspace: AbsolutePath = _
+  var server: TestingServer = uninitialized
+  var client: TestingClient = uninitialized
+  var workspace: AbsolutePath = uninitialized
   var onStartCompilation: () => Unit = () => ()
   def clientName: String = "Visual Studio Code"
 
@@ -119,7 +120,7 @@ abstract class BaseLspSuite(
                   logDapTraces()
                   exception
                 case Success(value) => value
-              }(munitExecutionContext)
+              }(using munitExecutionContext)
           )
         },
       )
@@ -201,7 +202,7 @@ abstract class BaseLspSuite(
 
   def assertConnectedToBuildServer(
       expectedName: String
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val obtained =
       server.server.bspSession.get.mainConnection.name
     assertNoDiff(obtained, expectedName)
@@ -213,7 +214,7 @@ abstract class BaseLspSuite(
       maxRetry: Int = 0,
   )(
       fn: => Future[Unit]
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     testLSP(testOpts, withoutVirtualDocs, maxRetry)(fn)
   }
 
@@ -229,7 +230,7 @@ abstract class BaseLspSuite(
       maxRetry: Int = 0,
   )(
       fn: => Future[Unit]
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     def functionRetry(retry: Int): Future[Unit] = {
       fn.recoverWith {
         case _ if retry > 0 =>
@@ -283,7 +284,7 @@ abstract class BaseLspSuite(
       mtagsResolver = mtagsResolver,
       clientName = clientName,
       onStartCompilation = onStartCompilation,
-    )(
+    )(using
       ex
     )
   }
@@ -319,8 +320,8 @@ abstract class BaseLspSuite(
     path
   }
 
-  def assertNoDiagnostics()(implicit
-      loc: Location
+  def assertNoDiagnostics()(using
+      Location
   ): Unit = {
     assertNoDiff(client.workspaceDiagnostics, "")
   }

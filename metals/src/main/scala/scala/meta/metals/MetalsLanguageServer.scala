@@ -79,7 +79,7 @@ class MetalsLanguageServer(
   ThreadPools.discardRejectedRunnables("MetalsLanguageServer.sh", sh)
   ThreadPools.discardRejectedRunnables("MetalsLanguageServer.ec", ec)
 
-  private implicit val executionContext: ExecutionContextExecutorService = ec
+  private given executionContext: ExecutionContextExecutorService = ec
 
   private val serverState =
     new AtomicReference[ServerState](ServerState.Started)

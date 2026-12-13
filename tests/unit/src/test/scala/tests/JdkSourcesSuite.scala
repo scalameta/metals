@@ -182,11 +182,11 @@ class JdkSourcesSuite extends BaseSuite {
   }
 
   test("src.zip") {
-    JdkSources().right.get
+    JdkSources().toOption.get
   }
 
   test("index-src.zip") {
-    val jdk = JdkSources().right.get
+    val jdk = JdkSources().toOption.get
     val symbolIndex = OnDemandSymbolIndex.empty()
 
     symbolIndex.addSourceJar(jdk, dialects.Scala213)

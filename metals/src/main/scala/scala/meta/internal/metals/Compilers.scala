@@ -8,7 +8,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-import scala.annotation.nowarn
 import scala.annotation.unused
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContextExecutorService
@@ -39,6 +38,7 @@ import scala.meta.internal.metals.mbt.MbtWorkspaceSymbolProvider
 import scala.meta.internal.metals.mbt.ProtoGeneratedJavaFiles
 import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.parsing.Trees
+import scala.meta.internal.pc.CompletionItemData
 import scala.meta.internal.pc.LogMessages
 import scala.meta.internal.pc.PcSymbolInformation
 import scala.meta.internal.protopc.ProtoPresentationCompiler
@@ -128,7 +128,7 @@ class Compilers(
     featureFlags: FeatureFlagProvider,
     mbtBuild: () => MbtBuild,
     mbtWorkspaceSymbolProvider: MbtWorkspaceSymbolProvider,
-)(implicit ec: ExecutionContextExecutorService, rc: ReportContext)
+)(using ec: ExecutionContextExecutorService, rc: ReportContext)
     extends Cancelable {
 
   val compilerConfiguration = new CompilerConfiguration(
@@ -726,7 +726,18 @@ class Compilers(
   ): Future[CompletionItem] = {
     for {
       data <- item.data
-      compiler <- buildTargetPCFromCache(new BuildTargetIdentifier(data.target))
+      target = new BuildTargetIdentifier(data.target)
+      compiler <-
+        if (data.kind == CompletionItemData.JavaKind) {
+          // files without a build target are served by the default Java compiler
+          val key =
+            if (data.target == CompilerConfiguration.StandaloneJavaTarget)
+              PresentationCompilerKey.Default(s.Language.JAVA)
+            else PresentationCompilerKey.JavaBuildTarget(target)
+          cache.get(key).collect {
+            case lazyPc if lazyPc != null => lazyPc.await
+          }
+        } else buildTargetPCFromCache(target)
     } yield compiler.completionItemResolve(item, data.symbol).asScala
   }.getOrElse(Future.successful(item))
 
@@ -1770,7 +1781,7 @@ class Compilers(
       }
     }
 
-    if (path.isProtoFilename) loadProtoCompiler(path)
+    if (path.isProtoFilename) loadProtoCompiler()
     else if (!path.isScalaFilename && !path.isJavaFilename) None
     else if (path.isWorksheet)
       loadWorksheetCompiler(path).orElse(fromBuildTarget)
@@ -1917,10 +1928,7 @@ class Compilers(
     )
   }
 
-  private def loadProtoCompiler(
-      @nowarn("cat=unused-params")
-      path: AbsolutePath
-  ): Option[PresentationCompiler] = {
+  private def loadProtoCompiler(): Option[PresentationCompiler] = {
     Some(protoCompiler)
   }
 

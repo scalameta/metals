@@ -32,7 +32,7 @@ class TestingSymbolSearch(
     classpath: ClasspathSearch = ClasspathSearch.empty,
     docs: Docstrings = Docstrings.empty(mtags = () => Mtags.testingSingleton),
     workspace: TestingWorkspaceSearch =
-      TestingWorkspaceSearch.empty(EmptyReportContext),
+      TestingWorkspaceSearch.empty(using EmptyReportContext),
     index: GlobalSymbolIndex = OnDemandSymbolIndex.empty(
       mtags = () => Mtags.testingSingleton
     )

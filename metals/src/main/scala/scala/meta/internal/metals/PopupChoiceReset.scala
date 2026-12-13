@@ -20,7 +20,7 @@ class PopupChoiceReset(
 ) {
   import PopupChoiceReset.*
 
-  def reset(value: String)(implicit ec: ExecutionContext): Future[Unit] = {
+  def reset(value: String)(using ExecutionContext): Future[Unit] = {
     val result = if (value == BuildTool || value == All) {
       scribe.info("Resetting build tool selection.")
       tables.buildTool.reset()
@@ -38,7 +38,7 @@ class PopupChoiceReset(
     result.ignoreValue
   }
 
-  def interactiveReset()(implicit ec: ExecutionContext): Future[Unit] = {
+  def interactiveReset()(using ExecutionContext): Future[Unit] = {
     def choicesParams(): ShowMessageRequestParams = {
       val params = new ShowMessageRequestParams()
       params.setMessage(

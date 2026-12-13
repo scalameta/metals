@@ -5,7 +5,8 @@ import java.nio.file.Paths
 import scala.meta.inputs.Input
 import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.EmptyCancelToken
-import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePathBuffers
+import scala.meta.internal.metals.MetalsEnrichments.XtensionAbsolutePath
+import scala.meta.internal.metals.MetalsEnrichments.toTextDocumentIdentifier
 import scala.meta.internal.metals.codeactions.ExtractRenameMember
 import scala.meta.internal.mtags.MtagsEnrichments.XtensionMetaPosition
 import scala.meta.io.AbsolutePath
@@ -414,7 +415,7 @@ class ExtractRenameMemberLspSuite
       newFile: (String, String),
       selectedActionIndex: Int = 0,
       fileName: String = "A.scala",
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     check(
       name,
       input,
@@ -440,7 +441,7 @@ class ExtractRenameMemberLspSuite
       expectedActions: String,
       newFileName: String,
       selectedActionIndex: Int = 0,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val renamedPath = testedFilePath(newFileName)
     check(
       name,
@@ -466,7 +467,7 @@ class ExtractRenameMemberLspSuite
       codeActionExpected: Boolean = true,
       scalaVersion: String = V.scala213,
       fileName: String = "A.scala",
-  )(implicit loc: munit.Location): Unit =
+  )(using munit.Location): Unit =
     test(name) {
       val (buffers, trees) = TreeUtils.getTrees(scalaVersion)
       val filename = fileName

@@ -53,7 +53,7 @@ object TurbineCompiler {
       toSourceFile: T => Seq[SourceFile],
       classpath: Seq[Path],
       progressBars: ProgressBars,
-  )(implicit rc: ReportContext): TurbineCompileResult = {
+  )(using ReportContext): TurbineCompileResult = {
     val bar =
       progressBars.start(new ProgressBars.StartProgressBarParams("Outlining"))
     try {
@@ -138,7 +138,7 @@ class TurbineCompiler[T](
     onNewProjectClasspath: ClassPath => Unit,
     turbineCache: Option[TurbineCache] = None,
     getDirtyJavaFiles: () => Seq[(String, JavaFileObject)] = () => Seq.empty,
-)(implicit ec: ExecutionContext, rc: ReportContext) {
+)(using ExecutionContext, ReportContext) {
   private val sourcepathByPackageName =
     TrieMap.empty[String, ju.concurrent.ConcurrentLinkedDeque[
       SourcepathJavaFileObject

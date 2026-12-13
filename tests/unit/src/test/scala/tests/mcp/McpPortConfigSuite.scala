@@ -42,7 +42,7 @@ class McpPortConfigSuite extends BaseLspSuite("mcp-port-config") {
     val port = Random.nextInt(55535) + 10000
     McpConfig.writeConfig(port, "root", workspace, NoClient, Set.empty)
 
-    val waitForMessage = Promise[Unit]
+    val waitForMessage = Promise[Unit]()
     client.showMessageHandler = {
       case message: MessageParams
           if message

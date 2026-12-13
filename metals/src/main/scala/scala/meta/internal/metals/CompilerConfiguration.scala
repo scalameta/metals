@@ -62,7 +62,7 @@ class CompilerConfiguration(
     mbtBuild: () => MbtBuild,
     mtags: () => Mtags,
     mbtWorkspaceSymbolProvider: MbtWorkspaceSymbolProvider,
-)(implicit ec: ExecutionContextExecutorService, rc: ReportContext) {
+)(using ec: ExecutionContextExecutorService, rc: ReportContext) {
 
   private val plugins = new CompilerPlugins()
   val fallbackClasspaths = new FallbackClasspaths(
@@ -168,12 +168,12 @@ class CompilerConfiguration(
     private val pc =
       configure(JavaPresentationCompiler(), search, completionItemPriority)
         .newInstance(
-          "default-java",
+          CompilerConfiguration.StandaloneJavaTarget,
           classpath.asJava,
           List.empty[String].asJava,
         )
     protected def awaitCompiler: PresentationCompiler = pc
-    def shutdown(): Unit = pc.shutdown()
+    export pc.shutdown
   }
   case class StandaloneCompiler(
       scalaVersion: String,
@@ -215,7 +215,7 @@ class CompilerConfiguration(
       )
     }
 
-    def shutdown(): Unit = standalone.shutdown()
+    export standalone.shutdown
     protected def awaitCompiler: PresentationCompiler = standalone
   }
 
@@ -683,6 +683,15 @@ class CompilerConfiguration(
 }
 
 object CompilerConfiguration {
+
+  /**
+   * Target id of the Java presentation compiler used for files without a build
+   * target. It carries a random suffix so that it can't be mistaken for the id
+   * of a real build target, which a build server is free to name anything.
+   */
+  val StandaloneJavaTarget: String =
+    s"default-java-${java.util.UUID.randomUUID()}"
+
   private val excludedJavaPcOptionPrefixes = List(
     "-J", "@", "-Xplugin:", "-Xep", "-proc:",
   )

@@ -106,7 +106,7 @@ class JavaDefinitionSuite extends BaseLspSuite("java-definition") {
       dependencies: List[String] = Nil,
       withoutVirtualDocs: Boolean = false,
       useWorkspaceFolders: Boolean = false,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name, withoutVirtualDocs) {
       val parsed = FileLayout.mapFromString(input)
       assert(parsed.size == 1, "Input should have only one dep source file")

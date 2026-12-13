@@ -36,8 +36,8 @@ class InlineValueCodeAction(
 
   override def isJava: Boolean = true
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     // `contribute` runs on every cursor movement, so it must stay cheap: it
     // only decides *whether* to offer the action (syntactically). The actual
@@ -102,14 +102,10 @@ class InlineValueCodeAction(
       path: AbsolutePath,
       position: l.Position,
   ): Boolean = {
+    javaTrees.findEnclosingIdentifier(path, position).isDefined ||
     javaTrees
-      .findEnclosingIdentifier(path, position)
-      .orElse {
-        javaTrees.findEnclosingJavaVariable(path, position).filter { v =>
-          v.tree.getInitializer() != null
-        }
-      }
-      .isDefined
+      .findEnclosingJavaVariable(path, position)
+      .exists(_.tree.getInitializer() != null)
   }
 
   private def isLocal(definition: Tree): Boolean =
@@ -139,7 +135,7 @@ class InlineValueCodeAction(
     ): List[Tree] =
       t match {
         case b: Term.Block => b.stats
-        case t: Template => t.stats
+        case t: Template => t.body.stats
         case _ => List()
       }
 
@@ -165,7 +161,7 @@ class InlineValueCodeAction(
   override def handleCommand(
       params: l.TextDocumentPositionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Unit] =
+  )(using ExecutionContext): Future[Unit] =
     compilers
       .inlineEdits(params, token)
       .map { edits =>

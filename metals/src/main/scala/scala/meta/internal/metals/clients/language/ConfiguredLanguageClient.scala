@@ -44,7 +44,7 @@ final class ConfiguredLanguageClient(
     initial: MetalsLanguageClient,
     clientConfig: ClientConfiguration,
     service: Option[WorkspaceLspService],
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends DelegatingLanguageClient(initial) {
 
   private val requestMap: ConcurrentHashMap[String, Set[Promise[Unit]]] =
@@ -98,7 +98,10 @@ final class ConfiguredLanguageClient(
           underlying.showMessageRequest(requestParams).asScala.map {
             case `action` =>
               val execCommandParams =
-                new ExecuteCommandParams(params.command, List.empty.asJava)
+                new ExecuteCommandParams(
+                  params.command,
+                  List.empty[Object].asJava,
+                )
               service match {
                 case Some(service)
                     if ServerCommands.allIds.contains(params.command) =>

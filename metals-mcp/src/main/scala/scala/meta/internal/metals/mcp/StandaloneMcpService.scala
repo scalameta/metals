@@ -40,7 +40,7 @@ class StandaloneMcpService(
     scheduledExecutor: ScheduledExecutorService,
     client: Client = NoClient,
     initialUserConfig: Option[UserConfiguration] = None,
-)(implicit ec: ExecutionContextExecutorService)
+)(using ec: ExecutionContextExecutorService)
     extends Cancelable {
   if (transport == Transport.Http) {
     port match {

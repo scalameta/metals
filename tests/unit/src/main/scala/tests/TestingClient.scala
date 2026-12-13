@@ -63,7 +63,7 @@ import org.eclipse.lsp4j.WorkDoneProgressCancelParams
 import org.eclipse.lsp4j.WorkDoneProgressCreateParams
 import org.eclipse.lsp4j.WorkspaceEdit
 import org.eclipse.lsp4j.jsonrpc.CompletableFutures
-import tests.TestOrderings.*
+import tests.TestOrderings.given
 import tests.TestingClient.normalizeData
 
 /**
@@ -616,7 +616,7 @@ class TestingClient(workspace: AbsolutePath, val buffers: Buffers)
       selectedActionIndex: Int,
       codeActions: List[CodeAction],
       server: TestingServer,
-  )(implicit ec: ExecutionContext): Future[Any] = {
+  )(using ExecutionContext): Future[Any] = {
     if (codeActions.nonEmpty) {
       if (selectedActionIndex >= codeActions.length) {
         Assertions.fail(

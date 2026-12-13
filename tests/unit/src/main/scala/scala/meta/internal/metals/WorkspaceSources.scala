@@ -33,6 +33,6 @@ final class WorkspaceSources(workspace: AbsolutePath) {
   private def gitLsFiles(): Generator[AbsolutePath] = {
     val text = Process(List("git", "ls-files"), cwd = workspace.toFile).!!
     if (text.isEmpty) throw new IllegalArgumentException
-    Generator.from(text.linesIterator.map(AbsolutePath(_)(workspace)))
+    Generator.from(text.linesIterator.map(AbsolutePath(_)(using workspace)))
   }
 }

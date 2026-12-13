@@ -63,7 +63,7 @@ class JavaTreesLineMapRaceSuite extends BaseSuite {
     val (javaTrees, path) = newCachedTrees()
     val threads = 4
     val pool = Executors.newFixedThreadPool(threads)
-    implicit val ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
+    given ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
     val highLoadDuration = 2.seconds
     val highLoadStartBarrier = new CyclicBarrier(threads)
     try {

@@ -6,7 +6,7 @@ import scala.concurrent.Future
 import io.modelcontextprotocol.spec.McpSchema.InitializeResult
 import tools.jackson.databind.ObjectMapper
 
-abstract class TestMcpBaseClient(implicit protected val ec: ExecutionContext) {
+abstract class TestMcpBaseClient(using protected val ec: ExecutionContext) {
 
   protected val objectMapper: ObjectMapper = new ObjectMapper()
 
@@ -48,16 +48,34 @@ abstract class TestMcpBaseClient(implicit protected val ec: ExecutionContext) {
     callTool("compile-full", params).map(_.mkString)
   }
 
+  def globSearch(query: String): Future[String] = {
+    val params = objectMapper.createObjectNode()
+    params.put("query", query)
+    callTool("glob-search", params).map(_.mkString)
+  }
+
   def listModules(): Future[String] = {
     val params = objectMapper.createObjectNode()
     callTool("list-modules", params).map(_.mkString)
   }
 
-  def formatFile(filePath: String): Future[String] = {
+  def formatWithSelectors(
+      files: Option[List[String]] = None,
+      all: Boolean = false,
+  ): Future[String] = {
     val params = objectMapper.createObjectNode()
-    params.put("fileInFocus", filePath)
+    files.foreach { filePaths =>
+      val array = params.putArray("files")
+      filePaths.foreach(filePath => array.add(filePath))
+    }
+    if (all) params.put("all", true)
     callTool("format-file", params).map(_.mkString)
   }
+
+  def formatFiles(filePaths: List[String]): Future[String] =
+    formatWithSelectors(files = Some(filePaths))
+
+  def formatAll(): Future[String] = formatWithSelectors(all = true)
 
   def generateScalafixRule(
       ruleImplementation: String,

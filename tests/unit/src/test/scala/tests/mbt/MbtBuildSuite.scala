@@ -4,7 +4,7 @@ import java.nio.file.Files
 import java.nio.file.Paths
 
 import scala.meta.internal.metals.BuildInfo
-import scala.meta.internal.metals.JsonParser.XtensionSerializableToJson
+import scala.meta.internal.metals.JsonParser.toJsonObject
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.ScalaVersionSelector
 import scala.meta.internal.metals.mbt.MbtBuild
@@ -300,7 +300,7 @@ class MbtBuildSuite extends tests.BaseSuite {
         () => build,
         ScalaVersionSelector.default,
         debugStarter = None,
-      )(scala.concurrent.ExecutionContext.global)
+      )(using scala.concurrent.ExecutionContext.global)
     val targets = build.mbtTargets
     val result =
       server
@@ -428,7 +428,7 @@ class MbtBuildSuite extends tests.BaseSuite {
         () => build,
         ScalaVersionSelector.default,
         debugStarter = None,
-      )(scala.concurrent.ExecutionContext.global)
+      )(using scala.concurrent.ExecutionContext.global)
     val classNames = server
       .buildTargetScalaMainClasses(
         new ScalaMainClassesParams(List(target.id).asJava)

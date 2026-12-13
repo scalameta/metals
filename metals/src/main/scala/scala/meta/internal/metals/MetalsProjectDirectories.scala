@@ -22,8 +22,8 @@ object MetalsProjectDirectories {
       organization: String,
       application: String,
       silent: Boolean,
-  )(implicit
-      ec: ExecutionContext
+  )(using
+      ExecutionContext
   ): Option[ProjectDirectories] =
     wrap(silent) { () =>
       ProjectDirectories.from(
@@ -34,8 +34,8 @@ object MetalsProjectDirectories {
       )
     }
 
-  def fromPath(path: String, silent: Boolean)(implicit
-      ec: ExecutionContext
+  def fromPath(path: String, silent: Boolean)(using
+      ExecutionContext
   ): Option[ProjectDirectories] =
     wrap(silent) { () =>
       ProjectDirectories.fromPath(path, WindowsJni.getJdkAwareSupplier())
@@ -43,7 +43,7 @@ object MetalsProjectDirectories {
 
   private def wrap(silent: Boolean)(
       f: () => ProjectDirectories
-  )(implicit ec: ExecutionContext): Option[ProjectDirectories] = {
+  )(using ExecutionContext): Option[ProjectDirectories] = {
     Try {
       val dirs = Future { f() }
       Await.result(dirs, 5.seconds)

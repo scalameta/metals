@@ -24,7 +24,7 @@ import scala.meta.internal.semanticdb.SymbolInformation.Property as p
  */
 object ScalacpCopyPaste {
   lazy val symbolCache = new ju.HashMap[Symbol, String]
-  implicit class XtensionSymbolSSymbol(sym: Symbol) {
+  extension (sym: Symbol) {
     def toSemantic: String = {
       def uncached(sym: Symbol): String = {
         if (sym.isSemanticdbGlobal) Symbols.Global(sym.owner, sym.descriptor)
@@ -41,7 +41,7 @@ object ScalacpCopyPaste {
     }
   }
 
-  implicit class XtensionSymbolSSpec(sym: Symbol) {
+  extension (sym: Symbol) {
     def isSemanticdbGlobal: Boolean = !isSemanticdbLocal
     def isSemanticdbLocal: Boolean = {
       val owner = sym.parent.getOrElse(NoSymbol)
@@ -139,7 +139,7 @@ object ScalacpCopyPaste {
     }
   }
 
-  implicit class XtensionSymbolsSSpec(syms: Seq[Symbol]) {
+  extension (syms: Seq[Symbol]) {
     def semanticdbDecls: SemanticdbDecls = {
       SemanticdbDecls(syms.filter(_.isUseful))
     }
@@ -195,7 +195,7 @@ object ScalacpCopyPaste {
     }
   }
 
-  implicit class XtensionSymbol(sym: Symbol) {
+  extension (sym: Symbol) {
     def ssym: String = sym.toSemantic
     def self: Type =
       sym match {
@@ -326,7 +326,7 @@ object ScalacpCopyPaste {
   }
 
   private val primaryCtors = mutable.Map[String, Int]()
-  implicit class XtensionGSymbolSSymbolInformation(sym: SymbolInfoSymbol) {
+  extension (sym: SymbolInfoSymbol) {
     private def language: s.Language = {
       // NOTE: We have no way to figure out whether an external symbol
       // comes from Java or Scala. Moreover, we can't even find out

@@ -1,10 +1,12 @@
 package tests
 
+import scala.compiletime.uninitialized
+
 import scala.meta.internal.metals.DidFocusResult.*
 import scala.meta.internal.metals.Time
 
 class DidFocusLspSuite extends BaseLspSuite("did-focus") {
-  var fakeTime: FakeTime = _
+  var fakeTime: FakeTime = uninitialized
   override def time: Time = fakeTime
   override def beforeEach(context: BeforeEach): Unit = {
     fakeTime = new FakeTime()
@@ -137,7 +139,7 @@ class DidFocusLspSuite extends BaseLspSuite("did-focus") {
 // https://github.com/scalameta/metals/issues/497
 class DidFocusWhileCompilingLspSuite
     extends BaseLspSuite("did-focus-while-compiling") {
-  var fakeTime: FakeTime = _
+  var fakeTime: FakeTime = uninitialized
   val compileDelayMillis = 200
   override def time: Time = fakeTime
 

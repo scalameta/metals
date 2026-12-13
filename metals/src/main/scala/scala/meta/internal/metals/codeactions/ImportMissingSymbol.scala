@@ -43,7 +43,7 @@ sealed abstract class ImportMissingSymbol(
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
 
     val uri = params.getTextDocument().getUri()
     val file = uri.toAbsolutePath

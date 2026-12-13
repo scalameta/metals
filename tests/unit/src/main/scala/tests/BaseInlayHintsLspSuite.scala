@@ -12,8 +12,8 @@ abstract class BaseInlayHintsLspSuite(name: String, scalaVersion: String)
       expected: String,
       config: Option[String] = None,
       dependencies: List[String] = Nil,
-  )(implicit
-      loc: Location
+  )(using
+      Location
   ): Unit = {
     val initConfig = config
       .map(config => s"""|{"inlayHints": {

@@ -3,12 +3,13 @@ package scala.meta.internal.metals.clients.language
 import java.util.concurrent.CompletableFuture
 import javax.annotation.Nullable
 
+import scala.annotation.unused
 import scala.concurrent.Future
 import scala.util.Try
 
 import scala.meta.internal.bsp.sync.SyncMode
 import scala.meta.internal.metals.Icons
-import scala.meta.internal.metals.MetalsEnrichments.XtensionJavaCompletionStage
+import scala.meta.internal.metals.MetalsEnrichments.asScala
 import scala.meta.internal.tvp.*
 
 import org.eclipse.lsp4j.ExecuteCommandParams
@@ -69,7 +70,7 @@ trait MetalsLanguageClient extends LanguageClient with TreeViewClient {
   ): CompletableFuture[RawMetalsInputBoxResult]
 
   def showMessageRequest(
-      params: ShowMessageRequestParams,
+      @unused params: ShowMessageRequestParams,
       defaultTo: () => MessageActionItem,
   ): CompletableFuture[MessageActionItem] = {
     CompletableFuture.completedFuture(defaultTo())

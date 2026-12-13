@@ -23,7 +23,7 @@ object FutureWithTimeout {
       onTimeout: FiniteDuration => Future[FutureWithTimeout.OnTimeout],
   )(
       future: () => CompletableFuture[T]
-  )(implicit ex: ExecutionContext): CancelableFuture[(T, FiniteDuration)] = {
+  )(using ExecutionContext): CancelableFuture[(T, FiniteDuration)] = {
     val result = Promise[(T, FiniteDuration)]()
     val timeBefore: Long = System.currentTimeMillis()
 

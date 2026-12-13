@@ -14,7 +14,7 @@ class InlayHintsScala3ExpectSuite(
       InputProperties.scala3(),
     ) {
   override val compiler: PresentationCompiler = {
-    TestScala3Compiler.compiler("inlayHints", input)(
+    TestScala3Compiler.compiler("inlayHints", input)(using
       munitExecutionContext
     ) match {
       case Some(pc) => pc

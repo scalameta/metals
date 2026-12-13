@@ -1,7 +1,9 @@
 package scala.meta.internal.jpc
 
 import javax.lang.model.element.Element
+import javax.lang.model.element.ElementKind
 import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Modifier
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.TypeParameterElement
@@ -16,7 +18,18 @@ object SemanticdbSymbol {
 
   // TODO: replace the logic from scip-java, which is more comprehensive and
   // handles locals as well.
-  def fromElement(element: Element): String = {
+  def fromElement(element: Element): String =
+    fromElement(element, filterPrivateConstructors = false)
+
+  /**
+   * @param filterPrivateConstructors
+   *   skip private constructors when numbering overloads. The Javadoc index is
+   *   built that way, so symbols used to look up documentation must match.
+   */
+  def fromElement(
+      element: Element,
+      filterPrivateConstructors: Boolean
+  ): String = {
     @tailrec
     def descriptors(
         acc: List[Descriptor],
@@ -42,7 +55,7 @@ object SemanticdbSymbol {
               List(
                 Method(
                   executableElement.getSimpleName().toString(),
-                  disambiguator(executableElement)
+                  disambiguator(executableElement, filterPrivateConstructors)
                 )
               )
             case typeElement: TypeElement =>
@@ -71,7 +84,7 @@ object SemanticdbSymbol {
     }).mkString("")
   }
 
-  private def isLocalVariable(sym: Element): Boolean = {
+  def isLocalVariable(sym: Element): Boolean = {
     import javax.lang.model.element.ElementKind._
     sym.getKind() match {
       case PARAMETER | EXCEPTION_PARAMETER | LOCAL_VARIABLE =>
@@ -99,14 +112,18 @@ object SemanticdbSymbol {
    * <p><a href="https://scalameta.org/docs/semanticdb/specification.html#symbol-2">Link to
    * SemanticDB spec</a>.
    */
-  private def disambiguator(executableElement: ExecutableElement): String = {
+  private def disambiguator(
+      executableElement: ExecutableElement,
+      filterPrivateConstructors: Boolean
+  ): String = {
     val elements = executableElement.getEnclosingElement.getEnclosedElements
     val methods = elements.asScala.collect {
       case e: ExecutableElement
-          if e.getSimpleName == executableElement.getSimpleName =>
+          if e.getSimpleName == executableElement.getSimpleName &&
+            !(filterPrivateConstructors && isPrivateConstructor(e)) =>
         e
     }.toBuffer
-    val sortedMethods = methods.sortBy(_.getReceiverType() == null)
+    val sortedMethods = methods.sortBy(_.getModifiers.contains(Modifier.STATIC))
     val index = sortedMethods.zipWithIndex.collectFirst {
       case (e, i) if e.equals(executableElement) => i
     }
@@ -117,4 +134,7 @@ object SemanticdbSymbol {
     }
   }
 
+  private def isPrivateConstructor(e: ExecutableElement): Boolean =
+    e.getKind == ElementKind.CONSTRUCTOR &&
+      e.getModifiers.contains(Modifier.PRIVATE)
 }

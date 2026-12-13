@@ -32,8 +32,8 @@ sealed abstract class RemoveInvalidImport(
 
   protected def getRange(params: l.CodeActionParams): l.Range
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
     val file = params.getTextDocument().getUri().toAbsolutePath
     val range = getRange(params)

@@ -41,7 +41,7 @@ class MbtDebugSessionStarter(
     testProvider: TestSuitesProvider,
     debuggeeGracePeriodSeconds: Long = 60L,
     debugServerStartTimeoutSeconds: Int = 60,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   def start(
       target: MbtTarget,
@@ -383,7 +383,7 @@ class MbtDebugSessionStarter(
                     s"MBT test debug session via $toolName$suffix: ${redactedCommand(testCommand.arguments)}"
                   )
                   testCommand.arguments
-                }(ExecutionContext.parasitic)
+                }(using ExecutionContext.parasitic)
               val innerDebuggee =
                 if (launcher.supportsForkedTestDebug) {
                   val testCommandWithPort =

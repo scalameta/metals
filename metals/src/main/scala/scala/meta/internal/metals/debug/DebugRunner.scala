@@ -38,7 +38,7 @@ class DebugRunner(
     stackTraceAnalyzer: StacktraceAnalyzer,
     runFuture: () => Future[RunResult],
     cancelling: Promise[Unit],
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   val lastId = new AtomicInteger(DebugProtocol.FirstMessageId)
   private val clientReady: Promise[Unit] = Promise[Unit]()
@@ -181,7 +181,7 @@ object DebugRunner {
       stackTraceAnalyzer: StacktraceAnalyzer,
       runFuture: () => Future[RunResult],
       cancelling: Promise[Unit],
-  )(implicit ec: ExecutionContext): Future[DebugRunner] = {
+  )(using ExecutionContext): Future[DebugRunner] = {
     for {
       client <- awaitClient()
         .map(new SocketEndpoint(_))

@@ -77,7 +77,7 @@ object MetalsServerInputs {
       initialServerConfig = MetalsServerConfig.default,
       initialUserConfig = UserConfiguration.default,
       bspGlobalDirectories =
-        BspServers.globalInstallDirectories(ExecutionContext.global),
+        BspServers.globalInstallDirectories(using ExecutionContext.global),
       mtagsResolver = MtagsResolver.default(),
       onStartCompilation = () => (),
       redirectSystemOut = true,

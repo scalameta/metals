@@ -16,7 +16,7 @@ import org.jsoup.Jsoup
 
 abstract class SupportedScalaVersions {
 
-  implicit val ec: scala.concurrent.ExecutionContext =
+  given ec: scala.concurrent.ExecutionContext =
     scala.concurrent.ExecutionContext.global
 
   type SupportedVersions = String

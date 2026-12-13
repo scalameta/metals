@@ -5,6 +5,7 @@ import java.net.URLClassLoader
 import java.nio.file.Path
 import java.util as ju
 
+import scala.annotation.nowarn
 import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.concurrent.ExecutionContext
@@ -76,7 +77,7 @@ final class BuildTargets private (
 
   def syncModes: Iterator[SyncMode] =
     data
-      .fromIterators(_.targetToConnectionId.values.toIterator)
+      .fromIterators(_.targetToConnectionId.values.iterator)
       .flatMap(_.syncModes.toSeq.flatten)
 
   def sourceItems: Iterable[AbsolutePath] =
@@ -165,7 +166,7 @@ final class BuildTargets private (
   def fullClasspath(
       id: BuildTargetIdentifier,
       cancelPromise: Promise[Unit],
-  )(implicit ec: ExecutionContext): Option[Future[List[AbsolutePath]]] =
+  )(using ExecutionContext): Option[Future[List[AbsolutePath]]] =
     targetClasspath(id, cancelPromise).map { lazyClasspath =>
       lazyClasspath.map { classpath =>
         classpath.map(_.toAbsolutePath).collect {
@@ -183,7 +184,7 @@ final class BuildTargets private (
   def targetClasspath(
       id: BuildTargetIdentifier,
       cancelPromise: Promise[Unit],
-  )(implicit executionContext: ExecutionContext): Option[Future[List[String]]] =
+  )(using ExecutionContext): Option[Future[List[String]]] =
     data.fromOptions(_.targetClasspath(id, cancelPromise))
 
   def hasScalaLibrary(id: BuildTargetIdentifier): Boolean =
@@ -318,7 +319,7 @@ final class BuildTargets private (
   ): Option[BuildTargetIdentifier] = {
     val buildTargets = sourceBuildTargets(source)
     val orSbtBuildTarget =
-      buildTargets.getOrElse(sbtBuildScalaTarget(source).toIterable).toSeq
+      buildTargets.getOrElse(sbtBuildScalaTarget(source).toList).toSeq
     if (orSbtBuildTarget.isEmpty) {
       dependencySourceBuildTargets(source)
         .flatMap(_.toSeq.maxByOption(buildTargetsOrder))
@@ -337,7 +338,7 @@ final class BuildTargets private (
   ): List[BuildTargetIdentifier] = {
     val buildTargets = sourceBuildTargets(source)
     val orSbtBuildTarget =
-      buildTargets.getOrElse(sbtBuildScalaTarget(source).toIterable)
+      buildTargets.getOrElse(sbtBuildScalaTarget(source).toList)
     if (orSbtBuildTarget.isEmpty) {
       dependencySourceBuildTargets(source).map(_.toList).getOrElse {
         inferBuildTargets(source)
@@ -347,7 +348,7 @@ final class BuildTargets private (
 
   def inverseSourcesBsp(
       source: AbsolutePath
-  )(implicit ec: ExecutionContext): Future[Option[BuildTargetIdentifier]] = {
+  )(using ExecutionContext): Future[Option[BuildTargetIdentifier]] = {
     inverseSources(source) match {
       case None =>
         bspInverseSources(source).map(_.maxByOption(buildTargetsOrder))
@@ -358,7 +359,7 @@ final class BuildTargets private (
 
   def inverseSourcesBspAll(
       source: AbsolutePath
-  )(implicit ec: ExecutionContext): Future[List[BuildTargetIdentifier]] = {
+  )(using ExecutionContext): Future[List[BuildTargetIdentifier]] = {
     inverseSourcesAll(source) match {
       case Nil => bspInverseSources(source).map(_.toList)
       case some =>
@@ -368,13 +369,13 @@ final class BuildTargets private (
 
   def bspInverseSources(
       source: AbsolutePath
-  )(implicit ec: ExecutionContext): Future[Iterator[BuildTargetIdentifier]] = {
+  )(using ExecutionContext): Future[Iterator[BuildTargetIdentifier]] = {
     val identifier = new TextDocumentIdentifier(
       source.toTextDocumentIdentifier.getUri()
     )
     val params = new InverseSourcesParams(identifier)
     val connections =
-      data.fromIterators(_.targetToConnectionId.values.toIterator).distinct
+      data.fromIterators(_.targetToConnectionId.values.iterator).distinct
     val queries = connections.map { connection =>
       connection
         .buildTargetInverseSources(params)
@@ -393,9 +394,9 @@ final class BuildTargets private (
   def bspSync(
       source: AbsolutePath,
       mode: String,
-  )(implicit ec: ExecutionContext): Option[Future[WorkspaceSyncResult]] = {
+  )(using ExecutionContext): Option[Future[WorkspaceSyncResult]] = {
     val connections =
-      data.fromIterators(_.targetToConnectionId.values.toIterator).distinct
+      data.fromIterators(_.targetToConnectionId.values.iterator).distinct
     val syncConnections = connections.filter(_.supportsSyncMethod)
     if (syncConnections.nonEmpty) {
       val params =
@@ -472,13 +473,13 @@ final class BuildTargets private (
           names match {
             case Directories.dependenciesName :: jarName :: _ =>
               // match build target by source jar name
-              sourceJarFile(jarName).toList
+              (sourceJarFile(jarName): @nowarn("cat=deprecation")).toList
                 .flatMap(inverseDependencySource(_))
             case _ => Nil
           }
         case None =>
           // else it can be a source file inside a jar
-          val fromJar = jarPath(source).toList
+          val fromJar = (jarPath(source): @nowarn("cat=deprecation")).toList
             .flatMap { jar =>
               allBuildTargetIdsInternal.collect {
                 case pair @ (_, id)

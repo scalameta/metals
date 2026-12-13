@@ -19,7 +19,9 @@ class SemanticTokensScala3ExpectSuite(
 ) extends DirectoryExpectSuite("semanticTokens3") {
   override lazy val input: InputProperties = InputProperties.scala3()
   private val compiler =
-    TestScala3Compiler.compiler("tokens", input)(munitExecutionContext) match {
+    TestScala3Compiler.compiler("tokens", input)(using
+      munitExecutionContext
+    ) match {
       case Some(pc) => pc
       case _ => fail(s"Could not load ${V.scala3} presentation compiler")
     }
@@ -42,7 +44,7 @@ class SemanticTokensScala3ExpectSuite(
             file.file,
             isScala3 = true,
             MetalsTestEnrichments.emptyTrees,
-          )(EmptyReportContext)
+          )(using EmptyReportContext)
 
           TestSemanticTokens.semanticString(
             file.code,

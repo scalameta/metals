@@ -47,7 +47,7 @@ final class MetalsHttpClient(
     initial: MetalsLanguageClient,
     triggerReload: () => Unit,
     icons: Icons,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends DelegatingLanguageClient(initial) {
 
   override def metalsExecuteClientCommand(

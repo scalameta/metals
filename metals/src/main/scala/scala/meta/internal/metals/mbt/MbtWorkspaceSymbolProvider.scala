@@ -101,7 +101,7 @@ class MbtWorkspaceSymbolProvider(
     indexFilters: List[MbtIndexFilter] = MbtIndexFilter.allFilters,
     metalsOutDir: Option[Path] = None,
     mbtBuild: () => MbtBuild = () => MbtBuild.empty,
-)(implicit
+)(using
     val ec: ExecutionContext = ExecutionContext.Implicits.global,
     val rc: ReportContext = LoggerReportContext,
 ) extends SemanticdbFileManager
@@ -632,7 +632,7 @@ class MbtWorkspaceSymbolProvider(
   }
 
   override def listAllPackages(): ju.Map[String, ju.Set[Path]] = {
-    documentsByPackage
+    documentsByPackage.view
       .mapValues(set => ju.Collections.unmodifiableSet(set))
       .toMap
       .asJava

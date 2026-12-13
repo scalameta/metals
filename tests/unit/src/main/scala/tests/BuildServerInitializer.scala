@@ -29,7 +29,7 @@ sealed trait BuildServerInitializer {
       expectError: Boolean,
       userConfig: UserConfiguration,
       workspaceFolders: Option[List[String]] = None,
-  )(implicit ec: ExecutionContext): Future[InitializeResult]
+  )(using ExecutionContext): Future[InitializeResult]
 }
 
 /**
@@ -44,7 +44,7 @@ object QuickBuildInitializer extends BuildServerInitializer {
       expectError: Boolean,
       userConfig: UserConfiguration,
       workspaceFolders: Option[List[String]] = None,
-  )(implicit ec: ExecutionContext): Future[InitializeResult] = {
+  )(using ExecutionContext): Future[InitializeResult] = {
     val foldersToInit =
       workspaceFolders match {
         case Some(workspaceFolders) => workspaceFolders.map(workspace.resolve)
@@ -77,7 +77,7 @@ object BloopImportInitializer extends BuildServerInitializer {
       expectError: Boolean,
       userConfig: UserConfiguration,
       workspaceFolders: Option[List[String]] = None,
-  )(implicit ec: ExecutionContext): Future[InitializeResult] = {
+  )(using ExecutionContext): Future[InitializeResult] = {
     for {
       initializeResult <- server.initialize(workspaceFolders)
       // Import build using Bloop
@@ -106,7 +106,7 @@ object SbtServerInitializer extends BuildServerInitializer {
       expectError: Boolean,
       userConfig: UserConfiguration,
       workspaceFolders: Option[List[String]] = None,
-  )(implicit ec: ExecutionContext): Future[InitializeResult] = {
+  )(using ExecutionContext): Future[InitializeResult] = {
     val paths = workspaceFolders match {
       case Some(workspaceFolders) => workspaceFolders.map(workspace.resolve)
       case None => List(workspace)
@@ -187,7 +187,7 @@ object MillServerInitializer extends BuildServerInitializer {
       expectError: Boolean,
       userConfig: UserConfiguration,
       workspaceFolders: Option[List[String]] = None,
-  )(implicit ec: ExecutionContext): Future[InitializeResult] = {
+  )(using ExecutionContext): Future[InitializeResult] = {
     for {
       initializeResult <- server.initialize()
       _ <- server.initialized()
@@ -212,7 +212,7 @@ object BazelServerInitializer extends BuildServerInitializer {
       expectError: Boolean,
       userConfig: UserConfiguration,
       workspaceFolders: Option[List[String]] = None,
-  )(implicit ec: ExecutionContext): Future[InitializeResult] = {
+  )(using ExecutionContext): Future[InitializeResult] = {
     for {
       initializeResult <- server.initialize()
       // Import build using Bazel
@@ -240,7 +240,7 @@ object MbtTestInitializer extends BuildServerInitializer {
       expectError: Boolean,
       userConfig: UserConfiguration,
       workspaceFolders: Option[List[String]] = None,
-  )(implicit ec: ExecutionContext): Future[InitializeResult] = {
+  )(using ExecutionContext): Future[InitializeResult] = {
     val mbtUserConfig =
       userConfig.copy(preferredBuildServer = Some(MbtBuildServer.name))
     for {

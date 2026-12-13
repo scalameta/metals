@@ -23,7 +23,7 @@ trait ScriptsAssertions { self: BaseLspSuite =>
     val pos = {
       val content =
         new String(server.toPath(file).readAllBytes, StandardCharsets.UTF_8)
-      val value = definitionAt.replaceAllLiterally("@@", "")
+      val value = definitionAt.replace("@@", "")
       val idx = content.onlyIndexOf(value).getOrElse {
         throw new Exception(
           s"Found multiple occurrences of '$value' in '$content'"
@@ -52,7 +52,7 @@ trait ScriptsAssertions { self: BaseLspSuite =>
       definitionAt: String,
       expectedLocation: String,
       expectedLine: java.lang.Integer = null,
-  )(implicit l: munit.Location): Future[Unit] = {
+  )(using munit.Location): Future[Unit] = {
 
     definitionsAt(file, definitionAt)
       .map { locations =>

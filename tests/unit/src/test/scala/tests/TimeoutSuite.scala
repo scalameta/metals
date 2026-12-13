@@ -20,7 +20,7 @@ import scala.meta.internal.metals.utils.Timeouts
 import munit.FunSuite
 
 class TimeoutSuite extends FunSuite {
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
   val duration: FiniteDuration = Duration(1, TimeUnit.SECONDS)
   val onTimeout: Duration => Future[FutureWithTimeout.OnTimeout] = _ =>
@@ -82,7 +82,7 @@ object ExampleFutures {
 
   def infinite(
       promise: Promise[Unit]
-  )(implicit ec: ExecutionContext): () => CompletableFuture[Void] = () => {
+  )(using ExecutionContext): () => CompletableFuture[Void] = () => {
     val future =
       CompletableFuture.runAsync(
         new Runnable {
@@ -95,7 +95,7 @@ object ExampleFutures {
     future
   }
 
-  def fast(implicit ex: ExecutionContext): () => CompletableFuture[Int] = () =>
+  def fast(using ExecutionContext): () => CompletableFuture[Int] = () =>
     Future {
       Thread.sleep(timeStep)
       1
@@ -104,7 +104,7 @@ object ExampleFutures {
   def done: () => CompletableFuture[Int] = () =>
     CompletableFuture.completedFuture(2)
 
-  def fromScala(implicit ex: ExecutionContext): () => CompletableFuture[Unit] =
+  def fromScala(using ExecutionContext): () => CompletableFuture[Unit] =
     () =>
       Future {
         Thread.sleep(1500)

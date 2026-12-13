@@ -18,7 +18,7 @@ class ConnectionBspStatus(
     folderPath: AbsolutePath,
     icons: Icons,
     onChange: (BspStatusState) => Unit,
-)(implicit rc: ReportContext) {
+)(using rc: ReportContext) {
   private val status = new AtomicReference[BspStatusState](
     BspStatusState(Disconnected, None, None, shouldShow = false)
   )

@@ -15,8 +15,8 @@ import org.eclipse.lsp4j as l
 class MillifyDependencyCodeAction(buffers: Buffers) extends CodeAction {
   override def kind: String = l.CodeActionKind.RefactorRewrite
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val range = params.getRange()
@@ -25,7 +25,7 @@ class MillifyDependencyCodeAction(buffers: Buffers) extends CodeAction {
       if ((path.isScalaScript || path.isMill) && range.getStart == range.getEnd)
         buffers
           .get(path)
-          .flatMap(_.safeTokenize(Trees.defaultTokenizerDialect).toOption)
+          .flatMap(_.safeTokenize(using Trees.defaultTokenizerDialect).toOption)
       else None
 
     tokenized

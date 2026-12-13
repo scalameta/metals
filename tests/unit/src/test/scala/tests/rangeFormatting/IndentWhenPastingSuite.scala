@@ -574,7 +574,7 @@ class IndentWhenPastingSuite
       expectedCase: String,
       scalaVersion: String = scalaVersion,
       formattingOptions: FormattingOptions,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
 
     val base = testCase.replaceAll("(@@)", "")
     val expected = expectedCase

@@ -45,7 +45,7 @@ class MbtWorkspaceSymbolSearchSuite extends munit.FunSuite {
           workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT,
           protobufLspEnabled = false,
         ),
-    )(munitExecutionContext)
+    )(using munitExecutionContext)
 
   test("multi-language") {
     FileLayout.fromString(
@@ -584,7 +584,7 @@ message Dependency {}
           UserConfiguration.default.copy(
             workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT
           ),
-      )(munitExecutionContext)
+      )(using munitExecutionContext)
       provider.onReindex()
       val result =
         formatSymbols(provider.queryWorkspaceSymbol(query))

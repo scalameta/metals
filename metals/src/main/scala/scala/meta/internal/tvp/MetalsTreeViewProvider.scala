@@ -29,7 +29,7 @@ class MetalsTreeViewProvider(
     getFolderTreeViewProviders: () => List[FolderTreeViewProvider],
     languageClient: MetalsLanguageClient,
     mtags: () => Mtags,
-)(implicit rc: ReportContext)
+)(using ReportContext)
     extends TreeViewProvider {
   private val ticks =
     TrieMap.empty[String, ScheduledFuture[?]]
@@ -242,7 +242,7 @@ class FolderTreeViewProvider(
     trees: Trees,
     buffers: Buffers,
     mtags: () => Mtags,
-)(implicit context: ReportContext) {
+)(using ReportContext) {
   val classpath = new IndexedSymbols(
     isStatisticsEnabled = clientConfig.initialConfig.statistics.isTreeView,
     trees,

@@ -14,7 +14,7 @@ import scala.meta.pc.CancelToken
 /**
  * A cancel token backed by a Scala future.
  */
-case class FutureCancelToken(f: Future[Boolean])(implicit ec: ExecutionContext)
+case class FutureCancelToken(f: Future[Boolean])(using ExecutionContext)
     extends CancelToken {
   var isCancelled: Boolean = false
   f.onComplete {
@@ -37,6 +37,6 @@ case class FutureCancelToken(f: Future[Boolean])(implicit ec: ExecutionContext)
 object FutureCancelToken {
   def fromUnit(
       f: Future[Unit]
-  )(implicit ec: ExecutionContext): FutureCancelToken =
+  )(using ExecutionContext): FutureCancelToken =
     FutureCancelToken(f.map(_ => true))
 }

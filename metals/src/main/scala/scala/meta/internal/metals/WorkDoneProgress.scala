@@ -7,6 +7,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+import scala.compiletime.uninitialized
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.duration.FiniteDuration
@@ -46,7 +47,7 @@ abstract class BaseWorkDoneProgress extends ProgressBars {
       onCancel: Option[() => Unit] = None,
       showTimer: Boolean = true,
       metricName: Option[(String, MonitoringClient)] = None,
-  )(implicit ec: ExecutionContext): Future[T]
+  )(using ExecutionContext): Future[T]
 }
 
 case class ProgressTimeout(timeout: FiniteDuration, onTimeout: () => Unit) {
@@ -87,7 +88,7 @@ object EmptyWorkDoneProgress extends BaseWorkDoneProgress {
       onCancel: Option[() => Unit],
       showTimer: Boolean,
       metricName: Option[(String, MonitoringClient)],
-  )(implicit ec: ExecutionContext): Future[T] = value
+  )(using ExecutionContext): Future[T] = value
 }
 case class Task(
     onCancel: Option[() => Unit],
@@ -139,13 +140,13 @@ class WorkDoneProgress(
     client: LanguageClient,
     time: Time,
     metrics: MonitoringClient = NoopMonitoringClient,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends BaseWorkDoneProgress
     with Cancelable {
 
   private val taskMap = new ConcurrentHashMap[Token, Task]()
 
-  private var scheduledFuture: ScheduledFuture[?] = _
+  private var scheduledFuture: ScheduledFuture[?] = uninitialized
 
   private class WorkDoneProgressBar(
       val params: ProgressBars.StartProgressBarParams,
@@ -332,7 +333,7 @@ class WorkDoneProgress(
       onCancel: Option[() => Unit] = None,
       showTimer: Boolean = true,
       metricName: Option[String] = None,
-  )(implicit ec: ExecutionContext): Future[T] = {
+  )(using ExecutionContext): Future[T] = {
     val (task, token) = startProgress(
       message,
       onCancel = onCancel,
@@ -356,7 +357,7 @@ class WorkDoneProgress(
       onCancel: Option[() => Unit] = None,
       showTimer: Boolean = true,
       metricName: Option[(String, MonitoringClient)] = None,
-  )(implicit ec: ExecutionContext): Future[T] = {
+  )(using ExecutionContext): Future[T] = {
     val (task, token) =
       startProgress(message, onCancel = onCancel, showTimer = showTimer)
 

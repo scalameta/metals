@@ -36,7 +36,7 @@ abstract class BaseAnalyzeStacktraceSuite(name: String)
       filename: String = "Main.scala",
       scalaVersion: String = V.scala213,
       dependency: String = "",
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     val locationParser = new JsonParser.Of[l.Location]
     test(name) {
       cleanWorkspace()

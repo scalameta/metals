@@ -2,6 +2,7 @@ package scala.meta.internal.metals.debug
 
 import java.net.URI
 
+import scala.compiletime.uninitialized
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 
@@ -11,10 +12,10 @@ final class DebugServer(
     val sessionName: String,
     val uri: URI,
     connect: () => Future[DebugProxy],
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends Cancelable {
   @volatile private var isCancelled = false
-  @volatile private var proxy: DebugProxy = _
+  @volatile private var proxy: DebugProxy = uninitialized
 
   lazy val listen: Future[Unit] = {
     def loop: Future[Unit] = {

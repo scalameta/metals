@@ -37,7 +37,7 @@ class ExtractRenameMember(
     trees: Trees,
     languageClient: MetalsLanguageClient,
     buffers: Buffers,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends CodeAction {
 
   override type CommandData = l.TextDocumentPositionParams
@@ -45,8 +45,8 @@ class ExtractRenameMember(
   override def command: Option[ActionCommand] =
     Some(ServerCommands.ExtractMemberDefinition)
 
-  override def contribute(params: l.CodeActionParams, token: CancelToken)(
-      implicit ec: ExecutionContext
+  override def contribute(params: l.CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = Future {
     val uri = params.getTextDocument.getUri
     val path = uri.toAbsolutePath
@@ -87,7 +87,7 @@ class ExtractRenameMember(
         }
 
         lazy val canExtractSingle = tree match {
-          case Source((Pkg(_, stats)) :: Nil) =>
+          case Source((Pkg.After_4_9_9(_, Pkg.Body(stats))) :: Nil) =>
             stats.length > 1
           case Source(stats) =>
             stats.length > 1
@@ -281,7 +281,7 @@ class ExtractRenameMember(
     object traverser extends SimpleTraverser {
       override def apply(tree: Tree): Unit = tree match {
         case p: Pkg if p.pos.toLsp.overlapsWith(range) =>
-          packages += Pkg(ref = p.ref, stats = Nil)
+          packages += Pkg.After_4_9_9(p.ref, Pkg.Body(Nil))
           super.apply(p.body)
         case i: Import =>
           imports += i
@@ -312,7 +312,8 @@ class ExtractRenameMember(
 
     val mergedTermsOpt = mergeNames(termNames.toList)
 
-    val pkg: Option[Pkg] = mergedTermsOpt.map(t => Pkg(ref = t, stats = Nil))
+    val pkg: Option[Pkg] =
+      mergedTermsOpt.map(t => Pkg.After_4_9_9(t, Pkg.Body(Nil)))
 
     def memberParts[T <: Tree](member: EndableDefn[T]) = {
       val endMarker =
@@ -417,7 +418,7 @@ class ExtractRenameMember(
   override def handleCommand(
       textDocumentParams: l.TextDocumentPositionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Unit] = {
+  )(using ExecutionContext): Future[Unit] = {
     for {
       (edits, goToLocation) <- calculate(textDocumentParams)
       _ <- languageClient.applyEdit(edits).asScala
@@ -609,7 +610,9 @@ class ExtractRenameMember(
     for {
       text <- buffers.get(path)
       (part, _) = text.splitAt(member.pos.start)
-      tokenized <- part.safeTokenize(Trees.defaultTokenizerDialect).toOption
+      tokenized <- part
+        .safeTokenize(using Trees.defaultTokenizerDialect)
+        .toOption
       collectComments = tokenized.tokens.reverse.takeWhile {
         case _: Token.EOF => true
         case _: Token.Comment => true

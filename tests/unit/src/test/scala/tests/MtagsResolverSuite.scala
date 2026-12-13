@@ -8,7 +8,7 @@ import scala.concurrent.ExecutionContextExecutorService
 import scala.meta.internal.metals.MtagsResolver
 
 class MtagsResolverSuite extends BaseSuite {
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
 
   def assertResolve(scalaVersion: String): Unit = {

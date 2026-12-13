@@ -19,7 +19,7 @@ abstract class MavenMbtImporter(
     val projectRoot: AbsolutePath,
     shellRunner: ShellRunner,
     userConfig: () => UserConfiguration,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends MbtImportProvider {
 
   def mavenBaseCommand(): List[String]

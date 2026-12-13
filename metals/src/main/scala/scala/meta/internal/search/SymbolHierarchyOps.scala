@@ -201,7 +201,7 @@ object SymbolHierarchyOps {
       .find(sym => sym.symbol == symbol)
   }
 
-  implicit class XtensionGlobalSymbolTable(symtab: GlobalSymbolTable) {
+  extension (symtab: GlobalSymbolTable) {
     def safeInfo(symbol: String): Option[SymbolInformation] =
       try {
         symtab.info(symbol)

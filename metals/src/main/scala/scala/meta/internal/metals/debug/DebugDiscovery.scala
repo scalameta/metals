@@ -44,7 +44,7 @@ class DebugDiscovery(
     workspace: AbsolutePath,
     buildTargetClassesFinder: BuildTargetClassesFinder,
     testProvider: TestSuitesProvider,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   private def mainClasses(bti: b.BuildTargetIdentifier) =
     buildTargetClasses.classesOf(bti).mainClasses()
@@ -60,7 +60,7 @@ class DebugDiscovery(
    */
   def runCommandDiscovery(
       unresolvedParams: DebugDiscoveryParams
-  )(implicit ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     debugDiscovery(unresolvedParams).flatMap(enrichWithMainShellCommand)
   }
 
@@ -574,7 +574,7 @@ class DebugDiscovery(
   private def findMainToRun(
       classes: Map[b.BuildTargetIdentifier, List[b.ScalaMainClass]],
       params: DebugDiscoveryParams,
-  )(implicit ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
 
     classes.toList match {
       case (buildTarget, main :: Nil) :: Nil =>
@@ -600,7 +600,7 @@ class DebugDiscovery(
 
   private def enrichWithMainShellCommand(
       params: b.DebugSessionParams
-  )(implicit ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     val future = params.getData() match {
       case json: JsonElement
           if params.getDataKind == b.DebugSessionParamsDataKind.SCALA_MAIN_CLASS =>
@@ -643,7 +643,7 @@ class DebugDiscovery(
       params: DebugDiscoveryParams,
       main: b.ScalaMainClass,
       buildTargetIdentifier: b.BuildTargetIdentifier,
-  )(implicit ec: ExecutionContext): Future[b.DebugSessionParams] = {
+  )(using ExecutionContext): Future[b.DebugSessionParams] = {
     val env = Option(params.env).toList.flatMap(DebugProvider.createEnvList)
     DebugProvider.createMainParams(
       workspace,
@@ -668,8 +668,8 @@ class DebugDiscovery(
 
   private def requestMain(
       mainClasses: List[(b.BuildTargetIdentifier, b.ScalaMainClass)]
-  )(implicit
-      ec: ExecutionContext
+  )(using
+      ExecutionContext
   ): Future[(b.BuildTargetIdentifier, b.ScalaMainClass)] = {
     def invalidThrow = throw new RuntimeException("No valid class was chosen")
     languageClient

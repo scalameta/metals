@@ -42,7 +42,7 @@ class ScalaCliServers(
     parseTreesAndPublishDiags: Seq[AbsolutePath] => Future[Unit],
     buildTargets: BuildTargets,
     maxServers: Int,
-)(implicit ec: ExecutionContextExecutorService)
+)(using ExecutionContextExecutorService)
     extends Cancelable {
 
   private val lastServerPaths =

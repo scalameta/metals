@@ -29,7 +29,7 @@ class CreateNewSymbol(
   override def handleCommand(
       textDocumentParams: l.TextDocumentPositionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Unit] = {
+  )(using ExecutionContext): Future[Unit] = {
     for {
       edits <- compilers.codeAction(
         textDocumentParams,
@@ -53,7 +53,7 @@ class CreateNewSymbol(
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
 
     lazy val parentUri =
       params.getTextDocument.getUri.toAbsolutePath.parent.toURI

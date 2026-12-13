@@ -10,7 +10,7 @@ import scala.meta.io.AbsolutePath
 
 import org.eclipse.lsp4j as l
 
-class WorksheetCodeLens(clientConfig: ClientConfiguration)(implicit
+class WorksheetCodeLens(clientConfig: ClientConfiguration)(using
     val ec: ExecutionContext
 ) extends CodeLens {
 

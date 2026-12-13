@@ -19,7 +19,7 @@ trait TokenOps[T] {
 
 object TokenOps {
 
-  implicit val scalaTokenOps: TokenOps[Token] = new TokenOps[Token] {
+  given scalaTokenOps: TokenOps[Token] = new TokenOps[Token] {
     override def pos(token: Token): Position = token.pos
     override def input(token: Token): Input = token.input
     override def start(token: Token): Int = token.start
@@ -33,7 +33,7 @@ object TokenOps {
     override def equalizer: Equalizer[Token] = ScalaTokenEqualizer
   }
 
-  implicit val javaTokenOps: TokenOps[JavaToken] = new TokenOps[JavaToken] {
+  given javaTokenOps: TokenOps[JavaToken] = new TokenOps[JavaToken] {
     override def pos(token: JavaToken): Position = token.pos
     override def input(token: JavaToken): Input = token.input
     override def start(token: JavaToken): Int = token.start
@@ -47,14 +47,14 @@ object TokenOps {
 
   object syntax {
 
-    implicit class TokenSyntax[T](val token: T) extends AnyVal {
-      def pos(implicit t: TokenOps[T]): Position =
+    extension [T](token: T) {
+      def pos(using t: TokenOps[T]): Position =
         t.pos(token)
-      def input(implicit t: TokenOps[T]): Input =
+      def input(using t: TokenOps[T]): Input =
         t.input(token)
-      def start(implicit t: TokenOps[T]): Int = t.start(token)
-      def end(implicit t: TokenOps[T]): Int = t.end(token)
-      def isLF(implicit t: TokenOps[T]): Boolean = t.isLF(token)
+      def start(using t: TokenOps[T]): Int = t.start(token)
+      def end(using t: TokenOps[T]): Int = t.end(token)
+      def isLF(using t: TokenOps[T]): Boolean = t.isLF(token)
     }
   }
 

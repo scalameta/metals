@@ -1,7 +1,11 @@
 package tests.mcp
 
+import scala.concurrent.Await
 import scala.concurrent.Future
+import scala.concurrent.Promise
+import scala.concurrent.duration.*
 
+import scala.meta.internal.metals.TaskProgress
 import scala.meta.internal.metals.mcp.CursorEditor
 import scala.meta.internal.metals.mcp.McpConfig
 import scala.meta.internal.metals.mcp.McpMessages
@@ -71,6 +75,34 @@ class McpServerLspSuite extends BaseLspSuite("mcp-server") with McpTestUtils {
         McpMessages.FindDep
           .versionMessage(Some("4.10.2")),
       )
+      resultDevBuilds <- client.findDep(
+        "co.fs2",
+        Some("fs2-core"),
+        Some("3.2"),
+      )
+      devBuildMessage = resultDevBuilds.mkString("\n")
+      _ = assert(
+        devBuildMessage.startsWith("Latest stable version found: 3.2.14\n")
+      )
+      _ = assert(devBuildMessage.contains("Development/pre-release matches: "))
+      resultPlatformSuffix <- client.findDep(
+        "com.google.guava",
+        Some("guava"),
+        Some("33.0"),
+      )
+      _ = assertNoDiff(
+        resultPlatformSuffix.mkString("\n"),
+        McpMessages.FindDep.versionMessage(Some("33.0.0-android")),
+      )
+      resultSbtPlugin <- client.findDep(
+        "org.scalaxb",
+        Some("sbt-scalaxb"),
+        Some("1.11."),
+      )
+      _ = assertNoDiff(
+        resultSbtPlugin.mkString("\n"),
+        McpMessages.FindDep.versionMessage(Some("1.11.1")),
+      )
       _ <- client.shutdown()
     } yield ()
   }
@@ -101,6 +133,133 @@ class McpServerLspSuite extends BaseLspSuite("mcp-server") with McpTestUtils {
     } yield ()
   }
 
+  test("glob-search-no-build-tool") {
+    cleanWorkspace()
+    for {
+      // No `.scala` files, otherwise Metals sets up scala-cli.
+      _ <- initialize(
+        """|/src/Hello.java
+           |class Hello {}
+           |""".stripMargin,
+        expectError = true,
+      )
+      client <- startMcpServer()
+      result <- client.globSearch("Hello")
+      _ = assertNoDiff(
+        result,
+        "No build imported yet. Run `import-build` first.",
+      )
+      _ <- client.shutdown()
+    } yield ()
+  }
+
+  test("glob-search-waits-for-import") {
+    cleanWorkspace()
+    val releaseImport = Promise[Unit]()
+    for {
+      _ <- initialize(
+        """|/src/Hello.java
+           |class Hello {}
+           |""".stripMargin,
+        expectError = true,
+      )
+      client <- startMcpServer()
+      // Holds a connect request open before the first index completes.
+      _ = server.headServer.connectionProvider.index(
+        () => Await.result(releaseImport.future, 30.seconds),
+        TaskProgress.empty,
+      )
+      searchResult = client.globSearchWithProgress("Hello", "progress-token")
+      firstEvent <- Future.firstCompletedOf(
+        List(
+          client.firstProgressNotification.map(Some(_)),
+          searchResult.map(_ => None),
+        )
+      )
+      _ = releaseImport.success(())
+      result <- searchResult
+      progress = firstEvent.getOrElse(
+        fail("Expected a progress ping before the tool result")
+      )
+      _ = assertEquals(progress.progressToken(), "progress-token": Object)
+      _ = assertNoDiff(
+        progress.message(),
+        "Waiting for build import to finish (0s)",
+      )
+      _ = assertNoDiff(result, "No symbols found.")
+      _ <- client.shutdown()
+    } yield ()
+  }
+
+  test("glob-search-waits-for-first-connect") {
+    cleanWorkspace()
+    val firstConnect = Promise[Unit]()
+    for {
+      _ <- initialize(
+        """|/src/Hello.java
+           |class Hello {}
+           |""".stripMargin,
+        expectError = true,
+      )
+      client <- startMcpServer()
+      // Startup state: first connect pending, no connect request queued yet.
+      _ = server.headServer.connectionProvider.buildServerPromise = firstConnect
+      searchResult = client.globSearchWithProgress("Hello", "progress-token")
+      firstEvent <- Future.firstCompletedOf(
+        List(
+          client.firstProgressNotification.map(Some(_)),
+          searchResult.map(_ => None),
+        )
+      )
+      _ = assert(
+        firstEvent.isDefined,
+        "Expected a progress ping before the tool result",
+      )
+      _ <- server.headServer.connectionProvider
+        .index(() => (), TaskProgress.empty)
+      _ = firstConnect.success(())
+      result <- searchResult
+      _ = assertNoDiff(result, "No symbols found.")
+      _ <- client.shutdown()
+    } yield ()
+  }
+
+  test("compile-full-waits-for-import") {
+    cleanWorkspace()
+    val releaseImport = Promise[Unit]()
+    for {
+      _ <- initialize(
+        """|/src/Hello.java
+           |class Hello {}
+           |""".stripMargin,
+        expectError = true,
+      )
+      client <- startMcpServer()
+      _ = server.headServer.connectionProvider.index(
+        () => Await.result(releaseImport.future, 30.seconds),
+        TaskProgress.empty,
+      )
+      compileResult = client.compileFullWithProgress("progress-token")
+      firstEvent <- Future.firstCompletedOf(
+        List(
+          client.firstProgressNotification.map(Some(_)),
+          compileResult.map(_ => None),
+        )
+      )
+      _ = releaseImport.success(())
+      result <- compileResult
+      _ = assert(
+        firstEvent.isDefined,
+        "Expected a progress ping before the tool result",
+      )
+      _ = assertNoDiff(
+        result,
+        "Error: no modules found, try running `import-build`.",
+      )
+      _ <- client.shutdown()
+    } yield ()
+  }
+
   def checkScalafixRule(
       testName: String,
       input: String,
@@ -108,7 +267,7 @@ class McpServerLspSuite extends BaseLspSuite("mcp-server") with McpTestUtils {
       expectedRules: String,
       ruleName: String,
       reverseRule: Option[String => String] = None,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(testName) {
       cleanWorkspace()
       val initial =

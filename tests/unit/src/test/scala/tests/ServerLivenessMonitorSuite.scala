@@ -20,7 +20,7 @@ import scala.meta.internal.metals.clients.language.NoopLanguageClient
 import scala.meta.io.AbsolutePath
 
 class ServerLivenessMonitorSuite extends BaseSuite {
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
 
   test("basic") {
@@ -32,7 +32,7 @@ class ServerLivenessMonitorSuite extends BaseSuite {
       AbsolutePath(Paths.get(".")),
       Icons.default,
       _ => (),
-    )(LoggerReportContext)
+    )(using LoggerReportContext)
     val livenessMonitor = new ServerLivenessMonitor(
       server,
       () => server.sendRequest(true),

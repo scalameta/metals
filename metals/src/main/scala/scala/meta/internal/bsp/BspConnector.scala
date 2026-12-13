@@ -53,7 +53,7 @@ class BspConnector(
     currentConnection: () => Option[BuildServerConnection],
     restartBspServer: () => Future[Unit],
     bspStatus: ConnectionBspStatus,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   /**
    * Resolves the current build servers that either have a bsp entry or if the
@@ -99,7 +99,7 @@ class BspConnector(
       shellRunner: ShellRunner,
       progress: TaskProgress,
       allowRegenerateBspConfig: Boolean,
-  )(implicit ec: ExecutionContext): Future[Option[BspSession]] = {
+  )(using ExecutionContext): Future[Option[BspSession]] = {
     buildTool.foreach(bt =>
       progress.message = s"connecting to ${bt.buildServerName}"
     )

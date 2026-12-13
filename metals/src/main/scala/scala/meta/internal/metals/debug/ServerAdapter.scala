@@ -10,7 +10,7 @@ import org.eclipse.lsp4j.jsonrpc.messages.Message
 import org.eclipse.lsp4j.jsonrpc.messages.RequestMessage
 import org.eclipse.lsp4j.jsonrpc.messages.ResponseMessage
 
-final class ServerAdapter(server: RemoteEndpoint)(implicit ec: ExecutionContext)
+final class ServerAdapter(server: RemoteEndpoint)(using ExecutionContext)
     extends Cancelable {
   private val partitions = TrieMap.empty[String, ResponseMessage => Unit]
 

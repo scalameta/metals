@@ -433,7 +433,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
       fileName: String = "Main.scala",
       libraryDependencies: List[String] = Nil,
       scalaVersion: Option[String] = None,
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     val fileContent =
       TestSemanticTokens.removeSemanticHighlightDecorations(expected)
 

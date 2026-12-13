@@ -109,7 +109,7 @@ object ProtoDiagnosticScanner {
           pathStr.endsWith(importPath.replace("/", java.io.File.separator))
         }.orNull
         println(
-          s"  Import lookup: '$importPath' -> ${Option(result).getOrElse("NOT FOUND")}"
+          s"  Import lookup: '$importPath' -> ${Option(result).map(_.toString).getOrElse("NOT FOUND")}"
         )
         result
       }

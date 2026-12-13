@@ -30,7 +30,7 @@ class InverseDependenciesSuite extends BaseSuite {
       byNameOriginal: => Graph,
       expectedLeaves: List[String],
       expectedAll: List[String] = List.empty,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       val original = byNameOriginal
       val obtained = BuildTargets.inverseDependencies(

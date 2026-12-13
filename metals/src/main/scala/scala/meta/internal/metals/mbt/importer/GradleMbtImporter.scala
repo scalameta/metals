@@ -23,7 +23,7 @@ import scala.meta.mbt.MbtExtractor
 class GradleMbtImporter(
     val projectRoot: AbsolutePath,
     userConfig: () => UserConfiguration,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends MbtImportProvider {
 
   override val name: String = "gradle"

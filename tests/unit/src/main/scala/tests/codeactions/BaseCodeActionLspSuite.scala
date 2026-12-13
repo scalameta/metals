@@ -40,7 +40,7 @@ abstract class BaseCodeActionLspSuite(
       fileName: String = "A.scala",
       createInSrcDir: Boolean = true,
       filterAction: CodeAction => Boolean = _ => true,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val fileContent = input.replace("<<", "").replace(">>", "")
     check(
       name,
@@ -64,7 +64,7 @@ abstract class BaseCodeActionLspSuite(
       scalacOptions: List[String] = Nil,
       fileName: String = "A.scala",
       filterAction: CodeAction => Boolean = _ => true,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     check(
       name,
       input,
@@ -112,7 +112,7 @@ abstract class BaseCodeActionLspSuite(
       dependencies: List[String] = Nil,
       awaitDiagnostics: Option[Seq[Diagnostic] => Boolean] =
         defaultAwaitDiagnostics,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val scalacOptionsJson =
       if (scalacOptions.nonEmpty)
         s""""scalacOptions": ["${scalacOptions.mkString("\",\"")}"],"""
@@ -180,7 +180,7 @@ abstract class BaseCodeActionLspSuite(
       applyCodeAction: Boolean = true,
       awaitDiagnostics: Option[Seq[Diagnostic] => Boolean] =
         defaultAwaitDiagnostics,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val files = FileLayout.mapFromString(layout)
     val (path, input) = files
       .find(f => f._2.contains("<<") && f._2.contains(">>"))

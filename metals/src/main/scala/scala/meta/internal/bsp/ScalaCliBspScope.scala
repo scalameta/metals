@@ -25,7 +25,7 @@ object ScalaCliBspScope {
         case "bsp" :: tail => dropOptions(tail).takeWhile(!_.startsWith("-"))
         case _ => Nil
       }
-      rootPath <- Try(AbsolutePath(rootArg)(root).dealias).toOption
+      rootPath <- Try(AbsolutePath(rootArg)(using root).dealias).toOption
       if rootPath.exists
     } yield rootPath
 

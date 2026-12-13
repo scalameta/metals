@@ -173,8 +173,8 @@ class DocumentHighlightLspSuite extends BaseLspSuite("documentHighlight") {
     forJava = true,
   )
 
-  def check(name: TestOptions, testCase: String, forJava: Boolean = false)(
-      implicit loc: Location
+  def check(name: TestOptions, testCase: String, forJava: Boolean = false)(using
+      Location
   ): Unit = {
     val fileName = if (forJava) "Main.java" else "Main.scala"
     val edit = testCase.replaceAll("(<<|>>)", "")

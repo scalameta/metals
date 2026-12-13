@@ -34,7 +34,7 @@ final class BloopInstall(
     tables: Tables,
     shellRunner: ShellRunner,
     userConfig: () => UserConfiguration,
-)(implicit ec: ExecutionContext) {
+)(using ec: ExecutionContext) {
 
   override def toString: String = s"BloopInstall($workspace)"
 
@@ -176,7 +176,7 @@ final class BloopInstall(
       buildTool: BloopInstallProvider,
       languageClient: MetalsLanguageClient,
       digest: String,
-  )(implicit ec: ExecutionContext): Future[Confirmation] = {
+  )(using ExecutionContext): Future[Confirmation] = {
     tables.digests.setStatus(digest, Status.Requested)
     val (params, yes) =
       if (buildTools.isBloop(buildTool.projectRoot)) {

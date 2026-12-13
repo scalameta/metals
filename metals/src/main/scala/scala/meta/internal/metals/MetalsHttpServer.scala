@@ -81,7 +81,7 @@ object MetalsHttpServer {
       doctor: () => String,
       tasty: (URI) => Future[Either[String, String]],
       server: WorkspaceLspService,
-  )(implicit ec: ExecutionContext): MetalsHttpServer = {
+  )(using ExecutionContext): MetalsHttpServer = {
     val port = freePort(host, preferredPort)
     scribe.info(s"Selected port $port")
     val openChannels = mutable.Set.empty[WebSocketChannel]
@@ -184,7 +184,7 @@ object MetalsHttpServer {
 
   private def tastyEndpointHandler(
       tasty: (URI) => Future[Either[String, String]]
-  )(implicit ec: ExecutionContext) = new HttpHandler {
+  )(using ExecutionContext) = new HttpHandler {
     override def handleRequest(exchange: HttpServerExchange): Unit = {
       exchange.dispatch { () =>
         val uri: Option[URI] = for {

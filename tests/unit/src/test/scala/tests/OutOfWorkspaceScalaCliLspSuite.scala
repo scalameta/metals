@@ -43,7 +43,7 @@ class OutOfWorkspaceScalaCliLspSuite
 
   private def assertWorkspaceFolder(
       folderName: String
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     assertEquals(
       server.fullServer.folderServices.map(_.path).toList,
       List(workspace.resolve(folderName)),
@@ -53,7 +53,7 @@ class OutOfWorkspaceScalaCliLspSuite
 
   private def assertNoScalaCli(
       clue: String
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     assertEquals(
       server.fullServer.fallbackService.scalaCli.servers.size,
       0,

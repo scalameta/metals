@@ -28,7 +28,7 @@ final class BspConfigGenerator(
     languageClient: MetalsLanguageClient,
     shellRunner: ShellRunner,
     userConfig: () => UserConfiguration,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
   def runUnconditionally(
       buildTool: BuildServerProvider,
       args: List[String],

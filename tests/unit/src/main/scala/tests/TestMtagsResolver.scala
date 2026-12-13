@@ -23,7 +23,7 @@ class TestMtagsResolver(checkCoursier: Boolean) extends MtagsResolver {
 
   override def resolve(
       scalaVersion: String
-  )(implicit ec: ExecutionContext): Option[MtagsBinaries] = {
+  )(using ExecutionContext): Option[MtagsBinaries] = {
     if (checkCoursier)
       default.resolve(scalaVersion).orElse(localCheck(scalaVersion))
     else localCheck(scalaVersion)

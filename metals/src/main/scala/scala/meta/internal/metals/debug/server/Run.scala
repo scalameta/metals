@@ -26,7 +26,7 @@ object Run {
       envVariables: List[String],
       logger: Logger,
       debug: Boolean = true,
-  )(implicit ec: ExecutionContext): CancelableFuture[Unit] = {
+  )(using ExecutionContext): CancelableFuture[Unit] = {
     val fullClasspathStr =
       classPath.map(_.toString()).mkString(File.pathSeparator)
     val java = JavaBinary(userJavaHome).toString()

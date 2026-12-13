@@ -171,7 +171,7 @@ class ClassFinder(trees: Trees) {
             false,
           )
 
-        case Pkg(ref, _) =>
+        case Pkg.After_4_9_9(ref, _) =>
           val name = ref.toString()
           (symbol + delimeter + name, false)
 

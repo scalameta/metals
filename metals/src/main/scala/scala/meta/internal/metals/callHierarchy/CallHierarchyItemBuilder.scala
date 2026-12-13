@@ -98,7 +98,7 @@ private[callHierarchy] final class CallHierarchyItemBuilder(
       visited: Array[String],
       token: CancelToken,
       kind: l.SymbolKind,
-  )(implicit ec: ExecutionContext): Future[l.CallHierarchyItem] = {
+  )(using ExecutionContext): Future[l.CallHierarchyItem] = {
     for {
       hover <- compilers().hover(
         new HoverExtParams(

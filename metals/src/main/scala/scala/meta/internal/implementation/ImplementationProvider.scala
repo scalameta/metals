@@ -61,7 +61,7 @@ final class ImplementationProvider(
     compilers: Compilers,
     buildTargets: BuildTargets,
     mtags: () => Mtags,
-)(implicit ec: ExecutionContext, rc: ReportContext)
+)(using ec: ExecutionContext, rc: ReportContext)
     extends SemanticdbFeatureProvider {
   import ImplementationProvider.*
   private val implementationsInPath =
@@ -549,7 +549,7 @@ final class ImplementationProvider(
         classOwnerInfo <- classOwnerInfoOpt.toList
         searchedSym <- getMethodPrefix(info.symbol).toList
         decl <- classOwnerInfo.signature match {
-          case ClassSignature(_, _, _, declarations) => declarations
+          case ClassSignature(_, _, _, declarations) => declarations.toList
           case _ => Nil
         }
         sym <- decl.symlinks

@@ -40,7 +40,7 @@ abstract class BaseEvaluationDapSuite(
       main: Option[String] = None,
   )(
       source: String
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       cleanWorkspace()
       val debugLayout = DebugWorkspaceLayout(source, workspace)

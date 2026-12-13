@@ -15,7 +15,7 @@ abstract class BaseRenameFilesLspSuite(name: String)
       expectedRenames: Map[String, String],
       sourcesAreCompiled: Boolean = false,
       scalaVersion: Option[String] = None,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       cleanWorkspace()
       val layout = layoutWithMarkers.replaceAll("(<<|>>)", "")

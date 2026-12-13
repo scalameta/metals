@@ -25,7 +25,7 @@ class ProtoPCJavaSuite extends BaseProtoPCSuite("proto-pc-java") {
       filename: String,
       query: String,
       expected: String,
-  )(implicit loc: munit.Location): Future[List[Location]] =
+  )(using munit.Location): Future[List[Location]] =
     server.assertDefinition(
       filename,
       query,

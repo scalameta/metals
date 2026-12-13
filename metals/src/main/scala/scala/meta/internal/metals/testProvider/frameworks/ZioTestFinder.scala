@@ -58,10 +58,10 @@ class ZioTestFinder(
   ): Unit = {
     tree match {
       // Handle test calls: test("testName") { ... }
-      case appl @ Term.Apply(
-            Term.Apply(
+      case appl @ Term.Apply.After_4_6_0(
+            Term.Apply.After_4_6_0(
               Term.Name("test"),
-              List(Lit.String(testName)),
+              Term.ArgClause(List(Lit.String(testName)), _),
             ),
             _,
           ) =>
@@ -69,12 +69,12 @@ class ZioTestFinder(
         testCases.addOne(TestCaseEntry(testName, location))
 
       // Handle suite calls: suite("suiteName")( ... ) or suiteAll("suiteName") { ... }
-      case appl @ Term.Apply(
-            Term.Apply(
+      case appl @ Term.Apply.After_4_6_0(
+            Term.Apply.After_4_6_0(
               Term.Name(name),
-              List(Lit.String(suiteName)),
+              Term.ArgClause(List(Lit.String(suiteName)), _),
             ),
-            suiteContents,
+            Term.ArgClause(suiteContents, _),
           ) if name == "suite" || name == "suiteAll" =>
         val newPrefix = if (prefix.isEmpty) suiteName else s"$prefix $suiteName"
         val location = appl.pos.toLsp.toLocation(uri)
@@ -89,11 +89,11 @@ class ZioTestFinder(
 
       // Handle method calls on suite expressions (e.g., .provideLayer(), .timeout(), etc.)
       // These wrap the suite but shouldn't stop traversal
-      case appl @ Term.Apply(receiver, _) =>
+      case appl @ Term.Apply.After_4_6_0(receiver, _) =>
         // First try to process as a normal apply (suite/test with arguments)
         // If it doesn't match those patterns, unwrap method calls and continue
         receiver match {
-          case Term.Apply(_, _) | Term.Name(_) =>
+          case _: Term.Apply | Term.Name(_) =>
             // This looks like it could be suite(...) or test(...), process arguments
             appl.children.foreach(child =>
               processSpecTree(child, prefix, testCases, uri)

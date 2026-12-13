@@ -7,10 +7,10 @@ import scala.meta.internal.metals.Timer
 import munit.Location
 
 class TimerSuite extends BaseSuite {
-  def checkMillis(ms: Long, expected: String)(implicit loc: Location): Unit = {
+  def checkMillis(ms: Long, expected: String)(using Location): Unit = {
     checkNanos(TimeUnit.MILLISECONDS.toNanos(ms), expected)
   }
-  def checkNanos(ns: Long, expected: String)(implicit loc: Location): Unit = {
+  def checkNanos(ns: Long, expected: String)(using Location): Unit = {
     test(s"${ns}ns") {
       val obtained = Timer.readableNanos(ns)
       assertNoDiff(obtained, expected)

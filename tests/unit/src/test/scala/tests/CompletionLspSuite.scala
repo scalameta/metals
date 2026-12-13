@@ -67,7 +67,7 @@ class CompletionLspSuite extends BaseCompletionLspSuite("completion") {
       name: String,
       compilerPlugins: String,
       extra: => Future[Unit] = Future.successful(()),
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     test(name) {
       for {
         _ <- initialize(
@@ -388,6 +388,78 @@ class CompletionLspSuite extends BaseCompletionLspSuite("completion") {
            |notify() void
            |notifyAll() void
            |""".stripMargin,
+        filename = Some("a/src/main/java/a/B.java"),
+      )
+    } yield ()
+  }
+
+  test("java-resolve") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        """/metals.json
+          |{
+          |  "a": {}
+          |}
+          |/a/src/main/java/a/A.java
+          |package a;
+          |
+          |public class A {
+          |  /** The name of this A. */
+          |  String name = "";
+          |}
+          |/a/src/main/java/a/B.java
+          |package a;
+          |
+          |public class B {
+          |  A a = new A();
+          |  public void main(){
+          |    // @@
+          |  }
+          |}
+          |""".stripMargin
+      )
+      _ <- server.didSave("a/src/main/java/a/B.java")
+      _ <- assertCompletionItemResolve(
+        "a.nam@@",
+        expectedLabel = "name",
+        expectedDoc = Some("The name of this A."),
+        filename = Some("a/src/main/java/a/B.java"),
+      )
+    } yield ()
+  }
+
+  test("java-resolve-package-named-local") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        """/metals.json
+          |{
+          |  "a": {}
+          |}
+          |/a/src/main/java/a/A.java
+          |package local;
+          |
+          |public class A {
+          |  /** The name of this A. */
+          |  String name = "";
+          |}
+          |/a/src/main/java/a/B.java
+          |package local;
+          |
+          |public class B {
+          |  A a = new A();
+          |  public void main(){
+          |    // @@
+          |  }
+          |}
+          |""".stripMargin
+      )
+      _ <- server.didSave("a/src/main/java/a/B.java")
+      _ <- assertCompletionItemResolve(
+        "a.nam@@",
+        expectedLabel = "name",
+        expectedDoc = Some("The name of this A."),
         filename = Some("a/src/main/java/a/B.java"),
       )
     } yield ()

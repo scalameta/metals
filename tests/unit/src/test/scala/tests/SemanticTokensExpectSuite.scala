@@ -31,7 +31,7 @@ class SemanticTokensExpectSuite extends DirectoryExpectSuite("semanticTokens") {
             file.file,
             isScala3 = false,
             MetalsTestEnrichments.emptyTrees,
-          )(EmptyReportContext)
+          )(using EmptyReportContext)
 
           TestSemanticTokens.semanticString(
             file.code,

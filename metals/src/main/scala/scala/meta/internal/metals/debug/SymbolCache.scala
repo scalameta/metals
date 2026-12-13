@@ -12,7 +12,7 @@ import scala.meta.io.AbsolutePath
 final class SymbolCache(
     compilers: () => Compilers,
     symbolIndex: OnDemandSymbolIndex,
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
 
   private val symbolInfoCache =
     TrieMap.empty[String, (Option[PcSymbolInformation], AbsolutePath)]

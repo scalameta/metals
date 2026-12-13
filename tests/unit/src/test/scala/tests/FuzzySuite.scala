@@ -6,7 +6,7 @@ import scala.meta.internal.metals.WorkspaceSymbolQuery
 import munit.Location
 
 class FuzzySuite extends BaseSuite {
-  def checkOK(query: String, symbol: String)(implicit loc: Location): Unit = {
+  def checkOK(query: String, symbol: String)(using Location): Unit = {
     test(query) {
       val obtained = WorkspaceSymbolQuery.fuzzy(query).matches(symbol)
       Predef.assert(
@@ -16,7 +16,7 @@ class FuzzySuite extends BaseSuite {
     }
   }
 
-  def checkNO(query: String, symbol: String)(implicit loc: Location): Unit = {
+  def checkNO(query: String, symbol: String)(using Location): Unit = {
     test(query) {
       val obtained = WorkspaceSymbolQuery.fuzzy(query).matches(symbol)
       Predef.assert(
@@ -57,8 +57,8 @@ class FuzzySuite extends BaseSuite {
   checkOK("fluent na", "a/B.`fluent name`().")
 
   // Test forgivingFirstChar functionality
-  def checkForgiving(query: String, symbol: String, shouldMatch: Boolean)(
-      implicit loc: Location
+  def checkForgiving(query: String, symbol: String, shouldMatch: Boolean)(using
+      Location
   ): Unit = {
     test(
       s"forgiving query: $query on symbol: $symbol ${if (shouldMatch) "should match" else "should not match"}"

@@ -160,7 +160,7 @@ class PcReferencesLspSuite
       includeDefinition: Boolean = true,
       defnFileName: String = "a/src/main/scala/Defn.scala",
       useGoToDef: Boolean = false,
-  )(implicit loc: munit.Location): Unit =
+  )(using munit.Location): Unit =
     test(name) {
       cleanWorkspace()
       val fullInput =

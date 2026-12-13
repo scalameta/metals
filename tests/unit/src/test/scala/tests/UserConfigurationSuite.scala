@@ -39,7 +39,7 @@ class UserConfigurationSuite extends BaseSuite {
       props: Map[String, String] = Map.empty,
   )(
       fn: Either[List[String], UserConfiguration] => Unit
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       val json = UserConfiguration.parse(original)
       val jprops = new Properties()
@@ -59,7 +59,7 @@ class UserConfigurationSuite extends BaseSuite {
       name: String,
       original: String,
       props: Map[String, String] = Map.empty,
-  )(fn: UserConfiguration => Unit)(implicit loc: Location): Unit = {
+  )(fn: UserConfiguration => Unit)(using Location): Unit = {
     check(name, original, props) {
       case Left(errs) =>
         fail(s"Expected success. Obtained error: $errs")
@@ -71,7 +71,7 @@ class UserConfigurationSuite extends BaseSuite {
       name: String,
       original: String,
       expected: String,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     check(name, original) {
       case Right(ok) =>
         fail(s"Expected error. Obtained successful value $ok")

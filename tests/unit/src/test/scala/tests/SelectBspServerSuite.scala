@@ -12,7 +12,7 @@ class SelectBspServerSuite extends BaseSuite {
       currentlyUsing: Option[String],
       candidates: List[BspConnectionDetails],
       expected: String,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name) {
       val query = Messages.BspSwitch.chooseServerRequest(
         candidates.map(_.getName()),

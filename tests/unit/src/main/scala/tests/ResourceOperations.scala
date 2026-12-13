@@ -39,9 +39,11 @@ class ResourceOperations(buffers: Buffers) {
     val options: Option[CreateFileOptions] = Option(operation.getOptions)
 
     val overwrite =
-      options.flatMap(opt => Option(opt.getOverwrite)).contains(true)
+      options.flatMap(opt => Option(opt.getOverwrite)).exists(_.booleanValue)
     val ignoreIfExists =
-      options.flatMap(opt => Option(opt.getIgnoreIfExists)).contains(true)
+      options
+        .flatMap(opt => Option(opt.getIgnoreIfExists))
+        .exists(_.booleanValue)
 
     val path = uri.toAbsolutePath
     val fileExists = path.exists
@@ -61,9 +63,11 @@ class ResourceOperations(buffers: Buffers) {
     val options: Option[RenameFileOptions] = Option(operation.getOptions)
 
     val overwrite =
-      options.flatMap(opt => Option(opt.getOverwrite)).contains(true)
+      options.flatMap(opt => Option(opt.getOverwrite)).exists(_.booleanValue)
     val ignoreIfExists =
-      options.flatMap(opt => Option(opt.getIgnoreIfExists)).contains(true)
+      options
+        .flatMap(opt => Option(opt.getIgnoreIfExists))
+        .exists(_.booleanValue)
 
     val oldPath = oldUri.toAbsolutePath
     val newPath = newUri.toAbsolutePath

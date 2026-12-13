@@ -9,7 +9,7 @@ abstract class BaseProtobufScannerSuite extends munit.FunSuite {
       name: TestOptions,
       protoFileContent: String,
       expectedTokens: String,
-  )(implicit loc: munit.Location): Unit =
+  )(using munit.Location): Unit =
     test(name) {
       val scanner = new ProtobufScanner(protoFileContent, "example.proto")
       val tokens = scanner.scanAll()

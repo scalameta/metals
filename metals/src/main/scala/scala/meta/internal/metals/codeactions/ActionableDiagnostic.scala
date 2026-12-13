@@ -16,7 +16,7 @@ class ActionableDiagnostic() extends CodeAction {
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
 
     def createActionableDiagnostic(
         diagnostic: l.Diagnostic,

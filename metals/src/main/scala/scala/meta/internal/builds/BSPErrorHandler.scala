@@ -16,7 +16,7 @@ class BspErrorHandler(
     currentSession: () => Option[BspSession],
     tables: Tables,
     bspStatus: ConnectionBspStatus,
-)(implicit reportContext: ReportContext) {
+)(using reportContext: ReportContext) {
   def onError(message: String): Unit = {
     if (shouldShowBspError) {
       for {

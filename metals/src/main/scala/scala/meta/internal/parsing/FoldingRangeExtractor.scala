@@ -200,7 +200,7 @@ final class FoldingRangeExtractor(
               term.expr.trailingTokens,
               startFoldIfEOL = false,
             )
-            lastCase <- term.catchp.lastOption
+            lastCase <- term.catchClause.toList.flatMap(_.cases).lastOption
             foldEnd =
               if (adjust)
                 lastCase

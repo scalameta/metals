@@ -55,7 +55,7 @@ final class BloopServers(
     serverConfig: MetalsServerConfig,
     workDoneProgress: WorkDoneProgress,
     sh: ScheduledExecutorService,
-)(implicit ec: ExecutionContextExecutorService) {
+)(using ExecutionContextExecutorService) {
 
   import BloopServers.*
 
@@ -276,7 +276,7 @@ object BloopServers {
 
   def nextConnectionNo(): Int = connectionCounter.incrementAndGet()
 
-  def createBloopWorkingDir(implicit ec: ExecutionContext): AbsolutePath = {
+  def createBloopWorkingDir(using ExecutionContext): AbsolutePath = {
 
     val directory = MetalsProjectDirectories
       .from(

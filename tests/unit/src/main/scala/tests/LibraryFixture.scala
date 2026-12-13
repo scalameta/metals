@@ -1,8 +1,10 @@
 package tests
 
+import scala.compiletime.uninitialized
+
 class LibraryFixture(name: String, doFetch: () => Library)
     extends munit.Fixture[Library](name) {
-  private var lib: Library = _
+  private var lib: Library = uninitialized
   override def beforeAll(): Unit = {
     lib = doFetch()
   }

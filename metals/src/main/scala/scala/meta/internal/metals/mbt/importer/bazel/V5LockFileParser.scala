@@ -28,7 +28,7 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
       repositoryNames: Seq[String],
       extDirs: Seq[BazelMavenJsonImporter.ScannedExtDir],
   ): Seq[MbtDependencyModule] = {
-    artifacts.entrySet().asScala.toSeq.flatMap { entry =>
+    val results = artifacts.entrySet().asScala.toSeq.flatMap { entry =>
       val coordKey = entry.getKey // e.g., "com.google.guava:guava"
       val artifactInfo = entry.getValue
       if (!artifactInfo.isJsonObject) None
@@ -40,6 +40,9 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
           extDirs,
         )
     }
+    val (missingIds, modules) = results.partitionMap(identity)
+    logMissingJars(missingIds)
+    modules
   }
 
   private def parseArtifact(
@@ -47,7 +50,7 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
       artifactInfo: JsonElement,
       repositoryNames: Seq[String],
       extDirs: Seq[ScannedExtDir],
-  ): Option[MbtDependencyModule] = {
+  ): Option[Either[String, MbtDependencyModule]] = {
     val info = artifactInfo.getAsJsonObject
 
     // Get version
@@ -55,9 +58,19 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
       .filter(_.isJsonPrimitive)
       .map(_.getAsString)
 
+    // `"shasums": {"jar": null}` marks an artifact without a JAR (e.g. a POM-only
+    // dependency), so there is nothing to look up. Entries without `shasums` are still looked up.
+    val hasNoJar = Option(info.get("shasums"))
+      .filter(_.isJsonObject)
+      .map(_.getAsJsonObject)
+      .exists(shasums => shasums.has("jar") && shasums.get("jar").isJsonNull)
+
     version.flatMap { v =>
       if (v.contains("SNAPSHOT")) {
         scribe.debug(s"Skipping SNAPSHOT: $coordKey:$v")
+        None
+      } else if (hasNoJar) {
+        scribe.debug(s"Skipping artifact without a JAR: $coordKey:$v")
         None
       } else {
         val parts = coordKey.split(":")
@@ -70,7 +83,7 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
           val jarPath =
             findJarPath(groupId, artifactId, v, repositoryNames, extDirs)
 
-          jarPath.map { jar =>
+          val module = jarPath.map { jar =>
             val sourcesPath =
               findSourcesPath(
                 groupId,
@@ -86,6 +99,7 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
               sources = sourcesPath.orNull,
             )
           }
+          Some(module.toRight(id))
         }
       }
     }

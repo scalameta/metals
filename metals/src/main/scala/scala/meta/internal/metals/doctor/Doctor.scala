@@ -67,7 +67,7 @@ final class Doctor(
     mtagsResolver: MtagsResolver,
     folderName: String,
     serviceInfo: => MetalsServiceInfo,
-)(implicit ec: ExecutionContext, rc: ReportContext)
+)(using ec: ExecutionContext, rc: ReportContext)
     extends TargetsInfoProvider {
   private val hasProblems = new AtomicBoolean(false)
   def currentBuildServer(): Option[BspSession] =

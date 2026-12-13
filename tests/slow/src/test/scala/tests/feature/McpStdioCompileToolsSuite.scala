@@ -11,7 +11,7 @@ import tests.BaseSuite
 class McpStdioCompileToolsSuite extends BaseSuite with StdioMcpTestHelper {
   def suiteName: String = "mcp-stdio-compile-tools"
 
-  implicit val ex: ExecutionContextExecutorService =
+  given ex: ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(Executors.newCachedThreadPool())
 
   test("stdio-compile-file-works") {

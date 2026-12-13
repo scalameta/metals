@@ -16,7 +16,7 @@ abstract class BaseRenameLspSuite(name: String) extends BaseLspSuite(name) {
   def same(
       name: String,
       input: String,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     check(
       name,
       input,
@@ -34,7 +34,7 @@ abstract class BaseRenameLspSuite(name: String) extends BaseLspSuite(name) {
       scalaVersion: Option[String] = None,
       expectedError: Boolean = false,
       metalsJson: Option[String] = None,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     check(
       name,
       input,
@@ -60,7 +60,7 @@ abstract class BaseRenameLspSuite(name: String) extends BaseLspSuite(name) {
       scalaVersion: Option[String] = None,
       expectedError: Boolean = false,
       metalsJson: Option[String] = None,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     test(name, maxRetry = { if (isCI) 3 else 0 }) {
       cleanWorkspace()
       val allMarkersRegex = "(<<|>>|@@|##.*##)"

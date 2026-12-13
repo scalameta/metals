@@ -4,7 +4,8 @@ import scala.util.Failure
 import scala.util.Success
 import scala.util.Try
 
-import scala.meta.internal.metals.JsonParser.XtensionSerializedAsOption
+import scala.meta.internal.metals.JsonParser.getObjectOption
+import scala.meta.internal.metals.JsonParser.getStringOption
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.io.AbsolutePath
 

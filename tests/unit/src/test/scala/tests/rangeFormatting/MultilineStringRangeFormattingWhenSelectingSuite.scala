@@ -141,7 +141,7 @@ class MultilineStringRangeFormattingWhenSelectingSuite
       name: TestOptions,
       testCase: String,
       expectedCase: String,
-  )(implicit loc: Location): Unit = {
+  )(using Location): Unit = {
     val tripleQuote = "\"\"\""
 
     def unmangle(string: String): String =

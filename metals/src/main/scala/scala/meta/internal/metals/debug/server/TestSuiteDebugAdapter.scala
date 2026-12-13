@@ -28,7 +28,7 @@ class TestSuiteDebugAdapter(
     userJavaHome: Option[String],
     discoveredTests: Map[Config.TestFramework, List[Discovered]],
     isDebug: Boolean = true,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends MetalsDebuggee(project, userJavaHome) {
 
   override def name: String = {

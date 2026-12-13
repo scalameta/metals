@@ -2,6 +2,7 @@ package tests
 
 import java.nio.file.Files
 
+import scala.compiletime.uninitialized
 import scala.util.control.NonFatal
 
 import scala.meta.internal.io.PathIO
@@ -18,7 +19,7 @@ class LogBackupSuite extends BaseSuite {
   val maxLogBackups = 2
   val serverConfig: MetalsServerConfig =
     MetalsServerConfig.default.copy(maxLogFileSize = 100, maxLogBackups = 2)
-  var workspace: AbsolutePath = _
+  var workspace: AbsolutePath = uninitialized
   def log: AbsolutePath = workspace.resolve(Directories.log)
   def backupDir: AbsolutePath =
     workspace.resolve(".metals").resolve(".backup_logs")

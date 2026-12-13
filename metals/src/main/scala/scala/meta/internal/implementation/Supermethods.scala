@@ -36,9 +36,9 @@ class Supermethods(
     mbt: MbtWorkspaceSymbolProvider,
     userConfig: () => UserConfiguration,
     compilers: Compilers,
-)(implicit
-    ec: ExecutionContext,
-    reports: ReportContext,
+)(using
+    ExecutionContext,
+    ReportContext,
 ) {
   private def superMethodFallbacks: List[SuperMethodFallback] =
     if (userConfig().protobufLspEnabled) List(new ProtoSuperMethodFallback(mbt))

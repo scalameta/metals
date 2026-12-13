@@ -43,8 +43,8 @@ final case class CallHierarchyProvider(
   /**
    * Prepare call hierarchy request by returning a call hierarchy item, resolved for the given text document position.
    */
-  def prepare(params: CallHierarchyPrepareParams, token: CancelToken)(implicit
-      ec: ExecutionContext
+  def prepare(params: CallHierarchyPrepareParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[List[CallHierarchyItem]] = workDoneProgress.trackFuture(
     "Preparing call hierarchy", {
 
@@ -113,7 +113,7 @@ final case class CallHierarchyProvider(
   def incomingCalls(
       params: CallHierarchyIncomingCallsParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[List[CallHierarchyIncomingCall]] =
+  )(using ExecutionContext): Future[List[CallHierarchyIncomingCall]] =
     workDoneProgress.trackProgressFuture(
       "Resolving incoming calls",
       { _ =>
@@ -202,7 +202,7 @@ final case class CallHierarchyProvider(
   def outgoingCalls(
       params: CallHierarchyOutgoingCallsParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[List[CallHierarchyOutgoingCall]] =
+  )(using ExecutionContext): Future[List[CallHierarchyOutgoingCall]] =
     workDoneProgress.trackProgressFuture(
       "Resolving outgoing calls",
       { _ =>

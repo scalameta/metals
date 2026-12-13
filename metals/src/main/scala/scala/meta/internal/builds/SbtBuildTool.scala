@@ -262,7 +262,7 @@ case class SbtBuildTool(
       workspace: AbsolutePath,
       languageClient: ConfiguredLanguageClient,
       restartSbtBuildServer: () => Future[Unit],
-  )(implicit ex: ExecutionContext): Future[Unit] =
+  )(using ExecutionContext): Future[Unit] =
     if (checkCorrectJavaVersion(workspace, userConfig().javaHome)) {
       Future.successful(())
     } else {

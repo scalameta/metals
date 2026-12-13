@@ -33,7 +33,7 @@ abstract class BazelMbtImporter(
     languageClient: Option[MetalsLanguageClient] = None,
     tables: Option[Tables] = None,
     mbtWorkspaceSymbolProvider: Option[MbtWorkspaceSymbolProvider] = None,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends MbtImportProvider {
 
   override val name: String = "bazel"
@@ -99,9 +99,7 @@ abstract class BazelMbtImporter(
       )
       targetSet = targets.toSet
       deps = queryDeps(targetSet, targets, targetsXmlDump)
-      reachableLabelsByTarget = targetsXmlDump.reachableLabels(targets)
-      externalDeps =
-        targetsXmlDump.externalDepsByTarget(reachableLabelsByTarget)
+      externalDeps = targetsXmlDump.externalDepsByTarget(targets)
       // Materialize the external repositories before the Maven lock file is
       // matched against `external/`; on a cold output base the jars of a
       // pinned rules_jvm_external hub do not exist until Bazel fetches them.
@@ -154,7 +152,9 @@ abstract class BazelMbtImporter(
       importDepModules = buildImportModuleIdsByTarget(
         targets,
         importTargetJarLabels,
-        reachableLabelsByTarget,
+        targetsXmlDump.reachableLabelsMatching(targets)(
+          importTargetJarLabels.contains
+        ),
       )
       allDependencyModules = dependencyModules ++ importJarModules
       allExternalDepModules = mergeDepsModuleMaps(
@@ -322,13 +322,13 @@ abstract class BazelMbtImporter(
   private def buildImportModuleIdsByTarget(
       targets: List[String],
       importTargetJarLabels: Map[String, List[String]],
-      reachableLabelsByTarget: Map[String, List[String]],
+      reachableImportsByTarget: Map[String, List[String]],
   ): Map[String, List[String]] = {
     val ownModuleIds = importTargetJarLabels.map { (target, jarLabels) =>
       target -> jarLabels.flatMap(moduleIdFromJarLabel).distinct
     }
     targets.map { target =>
-      val transitiveIds = reachableLabelsByTarget
+      val transitiveIds = reachableImportsByTarget
         .getOrElse(target, Nil)
         .flatMap(ownModuleIds.getOrElse(_, Nil))
       target -> (ownModuleIds.getOrElse(target, Nil) ++ transitiveIds).distinct

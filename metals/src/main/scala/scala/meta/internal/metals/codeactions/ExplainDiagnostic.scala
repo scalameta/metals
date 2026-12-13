@@ -35,7 +35,7 @@ class ExplainDiagnostic(
     languageClient: MetalsLanguageClient,
     clientConfig: ClientConfiguration,
     buildTargets: BuildTargets,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends CodeAction {
   override def kind: String = l.CodeActionKind.QuickFix
 
@@ -44,8 +44,8 @@ class ExplainDiagnostic(
     ServerCommands.ExplainDiagnostic
   )
 
-  override def handleCommand(data: CommandData, token: CancelToken)(implicit
-      ec: ExecutionContext
+  override def handleCommand(data: CommandData, token: CancelToken)(using
+      ExecutionContext
   ): Future[Unit] = {
     explain(data)
   }
@@ -53,7 +53,7 @@ class ExplainDiagnostic(
   override def contribute(
       params: l.CodeActionParams,
       token: CancelToken,
-  )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
+  )(using ExecutionContext): Future[Seq[l.CodeAction]] = {
     val isExplainDiagnosticSupported = buildTargets
       .inverseSources(params.getTextDocument().getUri().toAbsolutePath)
       .flatMap(buildTargets.scalaTarget)
@@ -90,8 +90,8 @@ class ExplainDiagnostic(
     }
   }
 
-  private def explain(params: l.TextDocumentPositionParams)(implicit
-      ec: ExecutionContext
+  private def explain(params: l.TextDocumentPositionParams)(using
+      ExecutionContext
   ): Future[Unit] = {
     val path = params.getTextDocument().getUri().toAbsolutePath
     for {

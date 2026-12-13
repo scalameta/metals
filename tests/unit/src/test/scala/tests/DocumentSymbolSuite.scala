@@ -41,7 +41,8 @@ abstract class DocumentSymbolSuite(
 
           val documentSymbols = documentSymbolProvider
             .documentSymbols(file.file)
-            .left
+            .swap
+            .toOption
             .get
             .asScala
 

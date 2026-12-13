@@ -46,11 +46,11 @@ import org.eclipse.lsp4j.Position
  * indexes based on it.
  */
 case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
-    implicit rc: ReportContext
+    using ReportContext
 ) {
   import indexProviders.*
 
-  private implicit def ec: ExecutionContextExecutorService = executionContext
+  private given ec: ExecutionContextExecutorService = executionContext
   val sharedIndices: SqlSharedIndices = new SqlSharedIndices
 
   var bspSession: Option[BspSession] = Option.empty[BspSession]

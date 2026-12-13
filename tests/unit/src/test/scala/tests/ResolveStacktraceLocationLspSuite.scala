@@ -15,7 +15,7 @@ class ResolveStacktraceLocationLspSuite
       filename: String = "Main.scala",
       scalaVersion: String = V.scala213,
       dependency: String = "",
-  )(implicit loc: munit.Location): Unit = {
+  )(using loc: munit.Location): Unit = {
     test(name) {
       cleanWorkspace()
       for {
@@ -63,7 +63,7 @@ class ResolveStacktraceLocationLspSuite
       code: String = defaultCode,
       filename: String = "Main.scala",
       scalaVersion: String = V.scala213,
-  )(implicit loc: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     test(name) {
       cleanWorkspace()
       for {

@@ -2,7 +2,7 @@ package tests
 
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.net.URL
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Paths
 
@@ -33,7 +33,7 @@ class NewProjectLspSuite extends BaseLspSuite("new-project") {
     )
 
   def scrape(urlString: String): String = {
-    val url = new URL(urlString)
+    val url = URI.create(urlString).toURL()
     val connection = url.openConnection()
     val reader = new BufferedReader(
       new InputStreamReader(connection.getInputStream())
@@ -190,7 +190,7 @@ class NewProjectLspSuite extends BaseLspSuite("new-project") {
       expectedContent: String,
       customTemplate: Option[String] = None,
       templateFromg8Site: Option[String] = None,
-  )(implicit loc: Location): Unit =
+  )(using Location): Unit =
     test(testName) {
 
       val tmpDirectory =

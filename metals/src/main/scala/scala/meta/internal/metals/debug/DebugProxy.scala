@@ -70,7 +70,7 @@ private[debug] final class DebugProxy(
     sourceMapper: SourceMapper,
     compilations: Compilations,
     targets: Seq[BuildTargetIdentifier],
-)(implicit ec: ExecutionContext) {
+)(using ExecutionContext) {
   private val exitStatus = Promise[ExitStatus]()
   @volatile private var outputTerminated = false
   @volatile private var debugMode: DebugMode = DebugMode.Enabled
@@ -391,7 +391,7 @@ private[debug] object DebugProxy {
       serverListening: Future[Unit],
       clientListening: Future[Unit],
       drainTimeout: FiniteDuration,
-  )(cancel: () => Unit)(implicit ec: ExecutionContext): Unit = {
+  )(cancel: () => Unit)(using ExecutionContext): Unit = {
     serverListening.onComplete(_ => cancel())
     clientListening.onComplete { _ =>
       serverListening
@@ -419,7 +419,7 @@ private[debug] object DebugProxy {
       sourceMapper: SourceMapper,
       compilations: Compilations,
       targets: Seq[BuildTargetIdentifier],
-  )(implicit ec: ExecutionContext): Future[DebugProxy] = {
+  )(using ExecutionContext): Future[DebugProxy] = {
     for {
       server <- connectToServer()
         .map(new SocketEndpoint(_))
@@ -453,7 +453,7 @@ private[debug] object DebugProxy {
       workspace: AbsolutePath,
       endpoint: RemoteEndpoint,
       name: String,
-  )(implicit ec: ExecutionContext): RemoteEndpoint =
+  )(using ExecutionContext): RemoteEndpoint =
     Trace.setupTracePrinter(name, workspace) match {
       case Some(trace) => new EndpointLogger(endpoint, trace)
       case None => endpoint

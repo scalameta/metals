@@ -28,7 +28,23 @@ object BazelMavenJsonImporter {
   case class ScannedExtDir(
       dir: AbsolutePath,
       entries: List[AbsolutePath],
-  )
+  ) {
+
+    /**
+     * Entries from Bzlmod module extensions (`<prefix>+<apparent>` or
+     * `<prefix>~<apparent>`), indexed by their trailing apparent repo name.
+     */
+    lazy val bzlmodEntriesBySuffix: Map[String, List[AbsolutePath]] =
+      entries
+        .flatMap { entry =>
+          val name = entry.filename
+          val sep = math.max(name.lastIndexOf('+'), name.lastIndexOf('~'))
+          if (sep >= 0 && sep + 1 < name.length)
+            Some(name.substring(sep + 1) -> entry)
+          else None
+        }
+        .groupMap(_._1)(_._2)
+  }
 
   /**
    * Resolve the project's Maven dependency modules from the materialized
@@ -59,6 +75,11 @@ object BazelMavenJsonImporter {
       )
       Seq.empty[MbtDependencyModule]
     } else {
+      // Pre-scan external directories once so per-artifact lookups avoid repeated Files.list() calls.
+      val scannedExtDirs: Seq[ScannedExtDir] =
+        externalDirs(projectDir, outputBase)
+          .flatMap(d => Try(ScannedExtDir(d, d.list.toList)).toOption)
+
       val allModules = lockFiles.flatMap { path =>
         scribe.info(s"bazel-mbt: processing maven lock file: $path")
         Try {
@@ -66,8 +87,7 @@ object BazelMavenJsonImporter {
           val json = gson.fromJson(content, classOf[JsonObject])
           extractArtifacts(
             json,
-            outputBase,
-            projectDir,
+            scannedExtDirs,
             repositoryNames,
             path,
           )
@@ -202,18 +222,6 @@ object BazelMavenJsonImporter {
     HubName("contrib_rules_jvm_deps"),
     HubName("rules_jvm_external"),
   )
-
-  /**
-   * A rules_jvm_external hub's apparent repository name, already canonicalized
-   * (trailing `+`/`~` segment, `unpinned_` prefix stripped) via
-   * [[HubName.fromDirOrLabel]].
-   */
-  final case class HubName(value: String) extends AnyVal
-
-  object HubName {
-    def fromDirOrLabel(raw: String): HubName =
-      HubName(apparentRepoName(raw).stripPrefix("unpinned_"))
-  }
 
   case class MavenHub(name: HubName, importedLock: AbsolutePath)
 
@@ -383,7 +391,7 @@ object BazelMavenJsonImporter {
         val chosen = wanted
           .flatMap(v => candidates.find(_.version == v))
           .orElse {
-            val fallback = candidates.maxBy(_.version)(versionOrdering)
+            val fallback = candidates.maxBy(_.version)(using versionOrdering)
             scribe.warn(
               s"""|bazel-mbt: ambiguous external dep '$label' (coordinate '$coord')
                   |matched ${candidates.size} module versions
@@ -416,9 +424,6 @@ object BazelMavenJsonImporter {
 
   private def isPinnedMavenHub(dir: AbsolutePath): Boolean =
     dir.isDirectory && dir.resolve("imported_maven_install.json").exists
-
-  private def apparentRepoName(dirName: String): String =
-    dirName.split("[+~]").lastOption.getOrElse(dirName)
 
   def externalDirs(
       projectDir: AbsolutePath,
@@ -541,17 +546,11 @@ object BazelMavenJsonImporter {
    */
   private def extractArtifacts(
       json: JsonObject,
-      outputBase: Option[AbsolutePath],
-      projectDir: AbsolutePath,
+      extDirs: Seq[ScannedExtDir],
       repositoryNames: Seq[String],
       lockFile: AbsolutePath,
   ): Seq[MbtDependencyModule] = {
     scribe.debug(s"Using repository names: ${repositoryNames.mkString(", ")}")
-
-    // Pre-scan external directories once so per-artifact lookups avoid repeated Files.list() calls.
-    val extDirs: Seq[ScannedExtDir] =
-      externalDirs(projectDir, outputBase)
-        .flatMap(d => Try(ScannedExtDir(d, d.list.toList)).toOption)
 
     MavenLockFileParser.create(json) match {
       case Some(parser) => parser.parse(repositoryNames, extDirs)

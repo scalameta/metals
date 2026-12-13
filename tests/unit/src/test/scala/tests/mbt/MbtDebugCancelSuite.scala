@@ -36,7 +36,7 @@ import tests.BaseSuite
 
 class MbtDebugCancelSuite extends BaseSuite {
 
-  implicit val ec: ExecutionContext = ExecutionContext.global
+  given ec: ExecutionContext = ExecutionContext.global
 
   private val sleepCommand: List[String] =
     if (Properties.isWin) List("ping", "-n", "30", "127.0.0.1")
@@ -121,7 +121,7 @@ class MbtDebugCancelSuite extends BaseSuite {
         val workspace =
           AbsolutePath(Files.createTempDirectory("mbt-debug-timeout"))
         val classes =
-          new BuildTargetClasses(BuildTargets.empty, () => null, null)(
+          new BuildTargetClasses(BuildTargets.empty, () => null, null)(using
             callbacks
           )
         val project = Promise[DebugeeProject]()
@@ -135,8 +135,8 @@ class MbtDebugCancelSuite extends BaseSuite {
               jvmRunEnvironmentFuture: Option[
                 Future[Option[JvmEnvironmentItem]]
               ],
-          )(implicit
-              executionContext: ExecutionContext
+          )(using
+              ExecutionContext
           ): Either[String, Future[DebugeeProject]] =
             Right(project.future)
         }
@@ -159,7 +159,7 @@ class MbtDebugCancelSuite extends BaseSuite {
           buildTargetClasses = null,
           testProvider = null,
           debugServerStartTimeoutSeconds = 1,
-        )(callbacks)
+        )(using callbacks)
         intercept[TimeoutException] {
           Await.result(
             startDebug(starter, workspace, cancel, isTest),

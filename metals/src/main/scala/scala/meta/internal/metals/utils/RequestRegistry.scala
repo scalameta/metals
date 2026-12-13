@@ -24,8 +24,8 @@ class RequestRegistry(
     languageClient: MetalsLanguageClient,
     requestTimeOutNotification: Option[DismissedNotifications#Notification] =
       None,
-)(implicit
-    ex: ExecutionContext
+)(using
+    ExecutionContext
 ) {
   private val timeouts: Timeouts = new Timeouts()
   private val ongoingRequests =
@@ -101,9 +101,7 @@ class RequestRegistry(
   def addOngoingRequest(values: Iterable[Cancelable]): MutableCancelable =
     ongoingRequests.addAll(values)
 
-  def cancel(): Unit = {
-    ongoingRequests.cancel()
-  }
+  export ongoingRequests.cancel
 
   def getTimeout(timeout: Timeout): Duration = timeouts.getTimeout(timeout)
 

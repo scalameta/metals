@@ -176,6 +176,78 @@ class ScalafixProviderLspSuite extends BaseLspSuite("scalafix-provider") {
     } yield ()
   }
 
+  // make sure we don't fail with an internal error when no rules are defined
+  test("no-scalafix-conf") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""/metals.json
+           |{"a":{}}
+           |/a/src/main/scala/Main.scala
+           |import java.io.File
+           |object Main
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/Main.scala")
+      textParams =
+        new TextDocumentPositionParams(
+          new TextDocumentIdentifier(
+            workspace.resolve("a/src/main/scala/Main.scala").toURI.toString()
+          ),
+          new Position(0, 0),
+        )
+      _ <- server.executeCommand(ServerCommands.RunScalafix, textParams)
+      _ = assertNoDiff(
+        client.workspaceShowMessages,
+        Messages.noScalafixRules.getMessage(),
+      )
+      _ = assertNoDiff(
+        server.bufferContents("a/src/main/scala/Main.scala"),
+        """|import java.io.File
+           |object Main
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // make sure that scalafix errors are shown to the user
+  test("scalafix-error") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""/metals.json
+           |{"a":{"scalacOptions": ["-Wunused"] }}
+           |/.scalafix.conf
+           |rules = [
+           |  OrganizeImports
+           |]
+           |OrganizeImports.groupedImports = NotAValidValue
+           |
+           |/a/src/main/scala/Main.scala
+           |import java.io.File
+           |object Main
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/Main.scala")
+      textParams =
+        new TextDocumentPositionParams(
+          new TextDocumentIdentifier(
+            workspace.resolve("a/src/main/scala/Main.scala").toURI.toString()
+          ),
+          new Position(0, 0),
+        )
+      _ <- server
+        .executeCommand(ServerCommands.RunScalafix, textParams)
+        .recoverWith { case ScalafixProvider.ScalafixRunException(_) =>
+          Future.unit
+        }
+      _ = assert(
+        client.workspaceShowMessages.startsWith("Scalafix failed:"),
+        s"Unexpected messages: ${client.workspaceShowMessages}",
+      )
+    } yield ()
+  }
+
   // add a rule in the settings and test if it works
   test("custom-rule") {
     cleanWorkspace()

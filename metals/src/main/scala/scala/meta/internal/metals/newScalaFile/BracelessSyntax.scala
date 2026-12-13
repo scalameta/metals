@@ -29,7 +29,8 @@ object BracelessSyntax {
   private def topLevelTemplates(tree: Tree): Iterator[Template] =
     tree match {
       case Source(stats) => stats.iterator.flatMap(topLevelTemplates)
-      case Pkg(_, stats) => stats.iterator.flatMap(topLevelTemplates)
+      case Pkg.After_4_9_9(_, Pkg.Body(stats)) =>
+        stats.iterator.flatMap(topLevelTemplates)
       case t: Pkg.Object => Iterator.single(t.templ)
       case t: Defn.Class => Iterator.single(t.templ)
       case t: Defn.Trait => Iterator.single(t.templ)

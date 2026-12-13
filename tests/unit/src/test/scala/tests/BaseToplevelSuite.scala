@@ -30,9 +30,9 @@ abstract class BaseToplevelSuite extends BaseSuite {
       mode: Mode = Toplevel,
       dialect: Dialect = dialects.Scala3,
       errorExpected: Boolean = false,
-  )(implicit location: munit.Location): Unit = {
+  )(using munit.Location): Unit = {
     test(options) {
-      implicit val testReportContext = new TestReportContext()
+      given testReportContext: TestReportContext = new TestReportContext()
       if (!allowedModes(mode)) {
         throw new Exception(s"Mode $mode is not allowed.")
       }

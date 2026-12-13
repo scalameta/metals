@@ -19,7 +19,7 @@ import munit.FunSuite
 
 class SystemProcessSuite extends FunSuite {
 
-  implicit val ctx: ExecutionContext = this.munitExecutionContext
+  given ctx: ExecutionContext = this.munitExecutionContext
 
   test("exit code") {
     val cmd =

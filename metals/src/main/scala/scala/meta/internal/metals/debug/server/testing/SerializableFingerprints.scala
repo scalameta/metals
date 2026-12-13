@@ -12,7 +12,7 @@ import sbt.testing.SubclassFingerprint
  */
 object SerializableFingerprints {
   // Copied from ForkTests.scala in sbt
-  def forkFingerprint(f: Fingerprint): Fingerprint with Serializable =
+  def forkFingerprint(f: Fingerprint): Fingerprint & Serializable =
     f match {
       case s: SubclassFingerprint => new ForkMain.SubclassFingerscan(s)
       case a: AnnotatedFingerprint => new ForkMain.AnnotatedFingerscan(a)

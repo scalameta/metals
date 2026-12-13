@@ -21,7 +21,7 @@ sealed abstract class OrganizeImports(
     scalafixProvider: ScalafixProvider,
     buildTargets: BuildTargets,
     diagnostics: Diagnostics,
-)(implicit ec: ExecutionContext)
+)(using ec: ExecutionContext)
     extends CodeAction {
 
   protected def title: String
@@ -32,8 +32,8 @@ sealed abstract class OrganizeImports(
 
   def dontShowErrorToUser: Boolean = false
 
-  override def contribute(params: CodeActionParams, token: CancelToken)(implicit
-      ec: ExecutionContext
+  override def contribute(params: CodeActionParams, token: CancelToken)(using
+      ExecutionContext
   ): Future[Seq[l.CodeAction]] = {
     val uri = params.getTextDocument.getUri
     val file = uri.toAbsolutePath
@@ -93,7 +93,7 @@ class SourceOrganizeImports(
     scalafixProvider: ScalafixProvider,
     buildTargets: BuildTargets,
     diagnostics: Diagnostics,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends OrganizeImports(
       scalafixProvider,
       buildTargets,
@@ -126,7 +126,7 @@ class OrganizeImportsQuickFix(
     scalafixProvider: ScalafixProvider,
     buildTargets: BuildTargets,
     diagnostics: Diagnostics,
-)(implicit ec: ExecutionContext)
+)(using ExecutionContext)
     extends OrganizeImports(
       scalafixProvider,
       buildTargets,

@@ -318,7 +318,7 @@ class ScalaVersionsSuite extends BaseSuite {
   def checkJar(
       jar: munit.TestOptions,
       expected: String,
-  )(implicit loc: munit.Location): Unit = test(jar) {
+  )(using munit.Location): Unit = test(jar) {
     val out =
       ScalaVersions.scalaBinaryVersionFromJarName(jar.name).getOrElse("2.13")
     assertEquals(out, expected, jar)
