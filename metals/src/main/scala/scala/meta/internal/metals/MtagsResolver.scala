@@ -123,6 +123,11 @@ object MtagsResolver {
     def resolve(
         scalaVersion: String
     )(using ExecutionContext): Option[MtagsBinaries] = {
+      // mtags is not released for vendor builds of the default Scala version
+      val isDefaultVersion =
+        ScalaVersions.dropVendorSuffix(scalaVersion) ==
+          MtagsBinaries.defaultScalaVersion
+
       if (hasStablePresentationCompiler(scalaVersion))
         resolve(
           scalaVersion.stripSuffix("-nonbootstrapped"),
@@ -131,7 +136,8 @@ object MtagsResolver {
         )
       else
         resolve(
-          scalaVersion,
+          if (isDefaultVersion) MtagsBinaries.defaultScalaVersion
+          else scalaVersion,
           original = None,
           resolveType = ResolveType.Regular,
         )
@@ -142,9 +148,7 @@ object MtagsResolver {
     }
 
     /**
-     * Resolving order is following:
-     * 1. Built-in mtags matching scala version
-     * 2. If presentation compiler is available we resolve it otherwise we resolve mtags.
+     * If presentation compiler is available we resolve it otherwise we resolve mtags.
      */
     private def resolve(
         scalaVersion: String,
@@ -180,7 +184,7 @@ object MtagsResolver {
           val jars = Await.result(jarsFuture, 60.seconds)
 
           State.Success(
-            MtagsBinaries.Artifacts(
+            MtagsBinaries(
               scalaVersion,
               jars,
               fetchResolveType == ResolveType.StablePC,
@@ -219,37 +223,29 @@ object MtagsResolver {
         state
       }
 
-      // The metals_2.12 artifact depends on mtags_2.12.x where "x" matches
-      // `mtags.BuildInfo.scalaCompilerVersion`. In the case when
-      // `info.getScalaVersion == mtags.BuildInfo.scalaCompilerVersion` then we
-      // skip fetching the mtags module from Maven.
-      if (MtagsBinaries.isBuildIn(scalaVersion)) {
-        Some(MtagsBinaries.BuildIn)
-      } else {
-        val computed = states.compute(
-          original.getOrElse(scalaVersion),
-          (_, value) => {
-            value match {
-              case null => logResolution(fetch(resolveType))
-              case succ: State.Success => succ
-              case failure: State.Failure if shouldResolveAgain(failure) =>
-                logResolution(fetch(resolveType))
-              case failure: State.Failure =>
-                failure
-            }
-          },
-        )
+      val computed = states.compute(
+        original.getOrElse(scalaVersion),
+        (_, value) => {
+          value match {
+            case null => logResolution(fetch(resolveType))
+            case succ: State.Success => succ
+            case failure: State.Failure if shouldResolveAgain(failure) =>
+              logResolution(fetch(resolveType))
+            case failure: State.Failure =>
+              failure
+          }
+        },
+      )
 
-        computed match {
-          case State.Success(v) => Some(v)
-          case _: State.Failure => None
-        }
+      computed match {
+        case State.Success(v) => Some(v)
+        case _: State.Failure => None
       }
     }
 
     sealed trait State
     object State {
-      case class Success(v: MtagsBinaries.Artifacts) extends State
+      case class Success(v: MtagsBinaries) extends State
       case class Failure(
           lastTryMillis: Long,
           exception: Throwable,

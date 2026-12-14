@@ -11,10 +11,8 @@ import scala.meta.internal.metals.ClasspathSearch
 import scala.meta.internal.metals.Embedded
 import scala.meta.internal.metals.ExcludedPackagesHandler
 import scala.meta.internal.metals.MetalsEnrichments._
-import scala.meta.internal.metals.MtagsBinaries
 import scala.meta.internal.metals.MtagsResolver
 import scala.meta.internal.metals.clients.language.NoopLanguageClient
-import scala.meta.internal.pc.ScalaPresentationCompiler
 import scala.meta.io.AbsolutePath
 import scala.meta.pc.PresentationCompiler
 import scala.meta.pc.SymbolSearch
@@ -73,9 +71,7 @@ abstract class PcBenchmark {
       search: SymbolSearch = newSearch(),
   ): PresentationCompiler = {
     val pc = MtagsResolver.default().resolve(version) match {
-      case Some(MtagsBinaries.BuildIn) => new ScalaPresentationCompiler()
-      case Some(artifacts: MtagsBinaries.Artifacts) =>
-        embedded.presentationCompiler(artifacts)
+      case Some(mtags) => embedded.presentationCompiler(mtags)
       case _ =>
         throw new RuntimeException(
           s"Forgot to release scala version: $version ?"

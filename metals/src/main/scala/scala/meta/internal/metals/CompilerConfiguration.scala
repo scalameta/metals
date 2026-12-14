@@ -27,7 +27,6 @@ import scala.meta.internal.metals.mbt.MbtBuild
 import scala.meta.internal.metals.mbt.MbtWorkspaceSymbolProvider
 import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.pc.EmptySymbolSearch
-import scala.meta.internal.pc.ScalaPresentationCompiler
 import scala.meta.io.AbsolutePath
 import scala.meta.pc.CompletionItemPriority
 import scala.meta.pc.JavaFileManagerFactory
@@ -186,11 +185,19 @@ class CompilerConfiguration(
     private val resolvedMtags = mtagsResolver.resolve(scalaVersion)
 
     private val mtagsBinaries =
-      resolvedMtags.getOrElse(MtagsBinaries.BuildIn)
+      resolvedMtags
+        .orElse(mtagsResolver.resolve(MtagsBinaries.defaultScalaVersion))
+        .getOrElse(
+          throw new IllegalStateException(
+            s"Could not resolve a presentation compiler for Scala $scalaVersion"
+          )
+        )
 
     private val classPathExtension =
-      if (resolvedMtags.nonEmpty) Embedded.scalaLibrary(scalaVersion)
-      else Embedded.scalaLibrary(MtagsBinaries.BuildIn.scalaVersion)
+      Embedded.scalaLibrary(
+        if (resolvedMtags.nonEmpty) scalaVersion
+        else mtagsBinaries.scalaVersion
+      )
     val standalone: PresentationCompiler = {
       val fallbackOptions =
         if (ScalaVersions.isScala3Version(scalaVersion)) Nil
@@ -554,11 +561,7 @@ class CompilerConfiguration(
       sourcePath: Supplier[ju.List[Path]],
       overrideSourcePathMode: Option[SourcePathMode] = None,
   ): PresentationCompiler = {
-    val pc = mtags match {
-      case MtagsBinaries.BuildIn => new ScalaPresentationCompiler()
-      case artifacts: MtagsBinaries.Artifacts =>
-        embedded.presentationCompiler(artifacts)
-    }
+    val pc = embedded.presentationCompiler(mtags)
 
     val filteredOptions = plugins.filterSupportedOptions(options)
     configure(pc, symbolSearch, referenceCounter, overrideSourcePathMode)

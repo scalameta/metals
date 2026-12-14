@@ -5,14 +5,14 @@ import scala.meta.internal.metals.EmptyCancelToken
 import scala.meta.internal.metals.EmptyReportContext
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.SemanticTokensProvider
-import scala.meta.internal.pc.ScalaPresentationCompiler
+import scala.meta.internal.metals.BuildInfo as V
 
 class SemanticTokensExpectSuite extends DirectoryExpectSuite("semanticTokens") {
 
   override lazy val input: InputProperties = InputProperties.scala2()
-  private lazy val compiler = new ScalaPresentationCompiler(
-    classpath = input.classpath.entries.map(_.toNIO)
-  )
+  private lazy val compiler = TestScala3Compiler
+    .compiler(V.scala213, "", input)(using munitExecutionContext)
+    .get
   override def testCases(): List[ExpectTestCase] = {
     input.scalaFiles.map { file =>
       ExpectTestCase(
