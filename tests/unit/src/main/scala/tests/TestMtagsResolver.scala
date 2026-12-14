@@ -16,18 +16,25 @@ class TestMtagsResolver(checkCoursier: Boolean) extends MtagsResolver {
 
   val default: MtagsResolver = MtagsResolver.default()
 
+  private val bundled = MtagsBinaries(
+    MtagsBinaries.defaultScalaVersion,
+    BuildInfo.mtagsClasspath.map(_.toPath).toList,
+    isScala3PresentationCompiler = false,
+  )
+
+  // any supported version gets the compiler of the default Scala version
   private def localCheck(scalaVersion: String) =
     if (ScalaVersions.isSupportedAtReleaseMomentScalaVersion(scalaVersion))
-      Some(MtagsBinaries.BuildIn)
+      Some(bundled)
     else None
 
   override def resolve(
       scalaVersion: String
-  )(using ExecutionContext): Option[MtagsBinaries] = {
-    if (checkCoursier)
+  )(using ExecutionContext): Option[MtagsBinaries] =
+    if (scalaVersion == MtagsBinaries.defaultScalaVersion) Some(bundled)
+    else if (checkCoursier)
       default.resolve(scalaVersion).orElse(localCheck(scalaVersion))
     else localCheck(scalaVersion)
-  }
 
   override def isSupportedInOlderVersion(version: String): Boolean =
     default.isSupportedInOlderVersion(version)

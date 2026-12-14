@@ -129,7 +129,7 @@ final class Embedded(
   }
 
   def presentationCompiler(
-      mtags: MtagsBinaries.Artifacts
+      mtags: MtagsBinaries
   ): PresentationCompiler = {
     val classloader = presentationCompilers.getOrElseUpdate(
       ScalaVersions.dropVendorSuffix(mtags.scalaVersion),
@@ -227,7 +227,7 @@ final class Embedded(
   }
 
   private def newPresentationCompilerClassLoader(
-      mtags: MtagsBinaries.Artifacts
+      mtags: MtagsBinaries
   ): URLClassLoader = {
     val allJars = mtags.jars.iterator
     val allURLs = allJars.map(_.toUri.toURL).toArray

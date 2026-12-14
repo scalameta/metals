@@ -1245,6 +1245,11 @@ lazy val unit = project
       "targetDirectory" -> (Test / target).value,
       "testResourceDirectory" -> (Test / resourceDirectory).value,
       "scalaVersion" -> V.scala213,
+      // the tests run against mtags from the current sources, not a published one
+      BuildInfoKey.map(mtags / Runtime / fullClasspathAsJars) {
+        case (_, jars) =>
+          "mtagsClasspath" -> jars.map(_.data)
+      },
     ),
   )
   .dependsOn(mtest, metals)

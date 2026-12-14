@@ -4,22 +4,17 @@ import java.nio.file.Path
 
 import scala.meta.internal.mtags
 
-enum MtagsBinaries {
-  case BuildIn
-  case Artifacts(
-      override val scalaVersion: String,
-      jars: List[Path],
-      isScala3PresentationCompiler: Boolean,
-  )
-
-  def scalaVersion: String =
-    this match {
-      case BuildIn => mtags.BuildInfo.scalaCompilerVersion
-      case Artifacts(scalaVersion, _, _) => scalaVersion
-    }
-}
+/**
+ * Jars of a presentation compiler, loaded in their own classloader. That also
+ * applies to [[MtagsBinaries.defaultScalaVersion]]: its compiler needs a Scala
+ * 2.13 library, which is not the one that the server runs on.
+ */
+final case class MtagsBinaries(
+    scalaVersion: String,
+    jars: List[Path],
+    isScala3PresentationCompiler: Boolean,
+)
 
 object MtagsBinaries {
-  def isBuildIn(scalaVersion: String): Boolean =
-    ScalaVersions.dropVendorSuffix(scalaVersion) == BuildIn.scalaVersion
+  val defaultScalaVersion: String = mtags.BuildInfo.scalaCompilerVersion
 }
