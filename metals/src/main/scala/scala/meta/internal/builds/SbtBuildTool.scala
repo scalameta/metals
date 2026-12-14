@@ -162,19 +162,13 @@ case class SbtBuildTool(
   }
 
   private def composeArgs(sbtArgs: List[String]): List[String] = {
-    val sbtScript = userConfig().sbtScript.orElse(findSbtInPath()).map(_.trim())
-
-    sbtScript match {
-      case Some(script) if script.nonEmpty =>
-        script :: sbtArgs
-      case _ =>
-        val isSbt2 = workspaceVersion.exists(ScalaVersions.isSbt2Version)
-        // sbt 2's runner starts the native client unless --server is set.
-        // --client later in the args (used for shutdown) still wins.
-        val serverArgs = if (isSbt2) List("--server") else Nil
+    scriptArgs(userConfig().sbtScript, findSbtInPath(), isSbt2) match {
+      case Some(script) =>
+        script ::: sbtArgs
+      case None =>
         embeddedSbtLauncher().toString() ::
           javaHomeArg :::
-          serverArgs :::
+          serverArgs(isSbt2) :::
           List(
             "--batch",
             "--no-colors",
@@ -318,6 +312,30 @@ object SbtBuildTool {
     if (version.exists(ScalaVersions.isSbt2Version)) "2" else "1"
 
   val launchJarResource: String = "sbt-launchers/sbt-launch.jar"
+
+  // sbt 2's runner starts the native client unless --server is set.
+  // --client later in the args (used for shutdown) still wins.
+  private def serverArgs(isSbt2: Boolean): List[String] =
+    if (isSbt2) List("--server") else Nil
+
+  /**
+   * The runner script and its options, or `None` for the embedded launcher.
+   * An `sbt` found on `PATH` gets `--server` for sbt 2, as the embedded
+   * launcher does; a script set by the user is run as is.
+   */
+  def scriptArgs(
+      userScript: Option[String],
+      pathScript: => Option[String],
+      isSbt2: Boolean,
+  ): Option[List[String]] = {
+    val script = userScript match {
+      case Some(script) => Some(script.trim() -> Nil)
+      case None => pathScript.map(_.trim() -> serverArgs(isSbt2))
+    }
+    script.collect {
+      case (path, options) if path.nonEmpty => path :: options
+    }
+  }
 
   // Note: (ckipp01) first version was actually 1.4.0, but there is some issues
   // with bsp discovery with it. So we instead are going with 1.4.1 being the
