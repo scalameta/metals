@@ -90,10 +90,10 @@ To globally configure `$JAVA_HOME` for all GUI applications, see
 [this Stackoverflow answer](https://stackoverflow.com/questions/135688/setting-environment-variables-on-os-x).
 
 If you prefer to manually configure Java home through VS Code, run the following
-command to copy the Java 8 home path.
+command to copy the Java 17 home path.
 
 ```sh
-/usr/libexec/java_home -v 1.8 | pbcopy
+/usr/libexec/java_home -v 17 | pbcopy
 ```
 
 ## Custom artifact repositories (Maven or Ivy resolvers)
