@@ -378,11 +378,11 @@ class JavaReferencesSuite extends BaseJavaPCSuite with RangeReplace {
       val expectedCode = packagePrefix + expected
       val baseCode = packagePrefix + base
 
-      val (code, offsetOrSymbol: JEither[Integer, String]) = symbol match {
-        case Some(s) => (baseCode, JEither.forRight(s))
+      val (code, offsetOrSymbol) = symbol match {
+        case Some(s) => (baseCode, JEither.forRight[Integer, String](s))
         case None =>
           val (code, offset) = params(codeOriginal, "References.java")
-          (code, JEither.forLeft(offset: Integer))
+          (code, JEither.forLeft[Integer, String](offset))
       }
       val ranges = presentationCompiler
         .references(

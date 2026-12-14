@@ -5,6 +5,8 @@ import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
+import scala.annotation.unused
+
 import scala.meta.Dialect
 import scala.meta.dialects
 import scala.meta.internal.jdk.CollectionConverters._
@@ -100,10 +102,13 @@ abstract class BasePCSuite extends BaseSuite with PCSuite {
       scalaImportsPlacement = ScalaImportsPlacement.SMART
     )
 
-  protected def extraDependencies(scalaVersion: String): Seq[Dependency] =
+  protected def extraDependencies(
+      @unused scalaVersion: String
+  ): Seq[Dependency] =
     Seq.empty
 
-  protected def scalacOptions(classpath: Seq[Path]): Seq[String] = Seq.empty
+  protected def scalacOptions(@unused classpath: Seq[Path]): Seq[String] =
+    Seq.empty
 
   protected def ignoreScalaVersion: Option[IgnoreScalaVersion] = None
 

@@ -76,7 +76,7 @@ class SemanticdbSuite extends BaseJavaSemanticdbSuite {
   )
 
   test("jdk") {
-    val Right(jdkSources) = JdkSources()
+    val jdkSources = JdkSources().fold(error => fail(error.toString), identity)
     var isFound = false
     FileIO.withJarFileSystem(jdkSources, create = false, close = true) { root =>
       FileIO.listAllFilesRecursively(root).foreach { file =>

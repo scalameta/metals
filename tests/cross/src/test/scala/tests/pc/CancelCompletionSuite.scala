@@ -110,10 +110,7 @@ class CancelCompletionSuite extends BaseCompletionSuite {
     var isCancelled = new AtomicBoolean(false)
     override def onCancel(): CompletionStage[lang.Boolean] = cancel
     override def checkCanceled(): Unit = {
-      var hello = true
-      var i = 0
-      while (hello) i += 1
-      hello = false
+      while (true) {}
     }
 
   }
