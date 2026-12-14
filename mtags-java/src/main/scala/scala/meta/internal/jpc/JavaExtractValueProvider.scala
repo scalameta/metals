@@ -114,7 +114,10 @@ final class JavaExtractValueProvider(
       val parentPath = path.getParentPath
       val leaf = path.getLeaf
       parentPath.getLeaf match {
-        case _: ParenthesizedTree | _: ConditionalExpressionTree =>
+        case _: ParenthesizedTree => targetType(parentPath)
+        // only the branches share the type of the whole conditional
+        case conditional: ConditionalExpressionTree
+            if conditional.getCondition ne leaf =>
           targetType(parentPath)
         case variable: VariableTree if variable.getInitializer eq leaf =>
           Option(trees.getTypeMirror(parentPath))

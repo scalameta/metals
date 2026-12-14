@@ -223,6 +223,25 @@ class JavaExtractValueSuite extends BaseJavaPCSuite {
        |""".stripMargin,
   )
 
+  checkEdit(
+    "ternary-condition",
+    """|class A {
+       |  boolean flag() { return true; }
+       |  void main() {
+       |    int x = <<flag()>> ? 1 : 2;
+       |  }
+       |}
+       |""".stripMargin,
+    """|class A {
+       |  boolean flag() { return true; }
+       |  void main() {
+       |    boolean flag = flag();
+       |    int x = flag ? 1 : 2;
+       |  }
+       |}
+       |""".stripMargin,
+  )
+
   checkNone(
     "loop-condition",
     """|class A {
