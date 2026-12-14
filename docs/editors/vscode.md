@@ -53,7 +53,7 @@ project.
 
 ### Metals's server JDK
 
-Minimum supported version is `11`. The VS Code plugin will first search for
+Minimum supported version is `17`. The VS Code plugin will first search for
 `java` executable with version equal or greater than setting using `JAVA_HOME`
 environment variable (via
 [`locate-java-home`](https://www.npmjs.com/package/@viperproject/locate-java-home)).
@@ -64,7 +64,7 @@ If no matching Java found, a JDK will be downloaded using
 
 - `Java Version` - minimum JDK version accepted for running Metals server. If
   none found, this is also the version that will be downloaded using coursier.
-  Allows for one of: `11`, `17`, `21`, with `17` being the default.
+  Allows for one of: `17`, `21`, `25`, with `17` being the default.
 
 ### Project's JDK
 
