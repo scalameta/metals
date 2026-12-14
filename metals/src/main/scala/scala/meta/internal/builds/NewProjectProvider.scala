@@ -58,7 +58,10 @@ class NewProjectProvider(
             result <- Try(requests.get(templatesUrl)).toOption.toSeq
             _ = if (result.statusCode != 200)
               client.showMessage(
-                NewScalaProject.templateDownloadFailed(result.statusMessage)
+                NewScalaProject.templateDownloadFailed(
+                  requests.StatusMessages.byStatusCode
+                    .getOrElse(result.statusCode, result.statusCode.toString)
+                )
               )
             if result.statusCode == 200
           } yield {

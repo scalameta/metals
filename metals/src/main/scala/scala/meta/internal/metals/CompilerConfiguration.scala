@@ -168,7 +168,7 @@ class CompilerConfiguration(
     private val pc =
       configure(JavaPresentationCompiler(), search, completionItemPriority)
         .newInstance(
-          "default-java",
+          CompilerConfiguration.StandaloneJavaTarget,
           classpath.asJava,
           List.empty[String].asJava,
         )
@@ -268,7 +268,7 @@ class CompilerConfiguration(
           .asJava
         // set wasResolved to avoid races on timeout below
         val classpathSeq = classpath.toAbsoluteClasspath.map(_.toNIO).toSeq
-        val result = newCompiler(classpathSeq, sourceFiles _)
+        val result = newCompiler(classpathSeq, () => sourceFiles())
         // Request finished, we can remove and shut down the fallback
         Option(presentationCompilerRef.getAndSet(result))
           .foreach { oldCompiler =>
@@ -296,7 +296,7 @@ class CompilerConfiguration(
         .map(_.toNIO)
         .toSeq
         .asJava
-      newCompiler(embedded.scalaLibraries(scalaVersion), sourceItems _)
+      newCompiler(embedded.scalaLibraries(scalaVersion), () => sourceItems())
     }
 
     protected def awaitCompiler: PresentationCompiler = {
@@ -683,6 +683,15 @@ class CompilerConfiguration(
 }
 
 object CompilerConfiguration {
+
+  /**
+   * Target id of the Java presentation compiler used for files without a build
+   * target. It carries a random suffix so that it can't be mistaken for the id
+   * of a real build target, which a build server is free to name anything.
+   */
+  val StandaloneJavaTarget: String =
+    s"default-java-${java.util.UUID.randomUUID()}"
+
   private val excludedJavaPcOptionPrefixes = List(
     "-J", "@", "-Xplugin:", "-Xep", "-proc:",
   )

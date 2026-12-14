@@ -161,7 +161,7 @@ final class MbtProtobufWorkspaceSymbolProvider(
 
       val methodName = sym.displayName
       val rpcName =
-        if (methodName.nonEmpty) methodName.head.toUpper + methodName.tail
+        if (methodName.nonEmpty) s"${methodName.head.toUpper}${methodName.tail}"
         else ""
 
       val stubClassName = sym.owner.displayName
@@ -212,7 +212,7 @@ final class MbtProtobufWorkspaceSymbolProvider(
       .split('_')
       .iterator
       .filter(_.nonEmpty)
-      .map(part => part.head.toUpper + part.tail)
+      .map(part => s"${part.head.toUpper}${part.tail}")
       .mkString
     if (camel.nonEmpty) camel else "OuterClass"
   }

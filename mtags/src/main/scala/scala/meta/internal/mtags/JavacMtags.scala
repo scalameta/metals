@@ -195,6 +195,13 @@ class JavacMtags(
       docComment: Option[String]
   ): Unit = {}
 
+  // Fields and enum constants.
+  protected def onField(
+      sym: String,
+      name: String,
+      docComment: Option[String]
+  ): Unit = {}
+
   private val emptyScope = new SyntacticScope(null)
   private class SyntacticScope(outer: SyntacticScope) {
     private val names = new ju.LinkedHashSet[CharSequence]()
@@ -791,7 +798,7 @@ class JavacMtags(
               properties = 0
             )
           } else {
-            mtags.term(
+            val sym = mtags.term(
               name = name,
               pos = pos,
               kind = s.SymbolInformation.Kind.FIELD,
@@ -799,6 +806,7 @@ class JavacMtags(
                 if (isEnumMember) s.SymbolInformation.Property.ENUM.value
                 else 0
             )
+            mtags.onField(sym, name, getDocComment(node))
           }
         }
       }

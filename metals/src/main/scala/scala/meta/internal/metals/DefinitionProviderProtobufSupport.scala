@@ -455,7 +455,7 @@ final class DefinitionProviderProtobufSupport(
 
   private def capitalize(s: String): String = {
     if (s.isEmpty) s
-    else s.head.toUpper + s.tail
+    else s"${s.head.toUpper}${s.tail}"
   }
 
   /**

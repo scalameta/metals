@@ -4,10 +4,7 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 
 import scala.meta.*
-import scala.meta.Term
 import scala.meta.internal.metals.MetalsEnrichments.*
-import scala.meta.internal.metals.codeactions.CodeAction
-import scala.meta.internal.metals.codeactions.CodeActionBuilder
 import scala.meta.internal.parsing.Trees
 import scala.meta.pc.CancelToken
 import scala.meta.tokens.TokenExtensions
@@ -30,7 +27,7 @@ class RemoveInfixRefactor(trees: Trees) extends CodeAction {
         range.getStart(),
       )
       .map {
-        case func @ Term.ApplyInfix(lhs, op, _, argClause)
+        case func @ Term.ApplyInfix.After_4_6_0(lhs, op, _, argClause)
             if !op.tokens.exists(_.isSymbolicInfixOperator) =>
           val select: Term = Term.Select(lhs, op)
           val apply = Term.Apply(select, argClause)

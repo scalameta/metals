@@ -18,17 +18,6 @@ import scala.meta.internal.metals.JavaBinary
 import scala.meta.internal.metals.JavaFormatterConfig
 import scala.meta.internal.metals.JsonParser.parseJson
 import scala.meta.internal.metals.MetalsEnrichments.*
-import scala.meta.internal.metals.config.CompilerProgressConfig
-import scala.meta.internal.metals.config.DefinitionProviderConfig
-import scala.meta.internal.metals.config.EclipseFormatConfig
-import scala.meta.internal.metals.config.FallbackClasspathConfig
-import scala.meta.internal.metals.config.FallbackSourcepathConfig
-import scala.meta.internal.metals.config.JavaSymbolLoaderConfig
-import scala.meta.internal.metals.config.JavacServicesOverrides
-import scala.meta.internal.metals.config.MbtConfig
-import scala.meta.internal.metals.config.ReferenceProviderConfig
-import scala.meta.internal.metals.config.TurbineRecompileDelayConfig
-import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.config.option.ConfigContext
 import scala.meta.internal.metals.config.option.ConfigurationOption
 import scala.meta.internal.metals.config.option.CustomConfigurationOption

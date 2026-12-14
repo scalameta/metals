@@ -135,14 +135,14 @@ final class TargetData() {
     allTargetRoots.iterator
   }
   def all: Iterator[BuildTarget] =
-    buildTargetInfo.values.toIterator
+    buildTargetInfo.values.iterator
 
   def allBuildTargetIds: Seq[BuildTargetIdentifier] =
     buildTargetInfo.keys.toSeq
   def allScala: Iterator[ScalaTarget] =
-    scalaTargetInfo.values.toIterator
+    scalaTargetInfo.values.iterator
   def allJava: Iterator[JavaTarget] =
-    javaTargetInfo.values.toIterator
+    javaTargetInfo.values.iterator
   def scalaTarget(id: BuildTargetIdentifier): Option[ScalaTarget] =
     scalaTargetInfo.get(id)
   def javaTarget(id: BuildTargetIdentifier): Option[JavaTarget] =

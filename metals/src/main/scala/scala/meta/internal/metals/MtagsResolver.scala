@@ -8,7 +8,6 @@ import scala.concurrent.Future
 import scala.concurrent.duration.*
 import scala.util.control.NonFatal
 
-import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.semver.SemVer
 
 trait MtagsResolver {

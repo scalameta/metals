@@ -232,7 +232,6 @@ commands ++= Seq(
 // https://github.com/scala/bug/issues/10448
 def lintingOptions(scalaVersion: String) = {
   val unused213 = "-Wunused"
-  val unused3 = "-Wunused:all"
   val common = List(
     "-Xsource:3",
     // desugaring of for yield caused pattern var to complain
@@ -247,9 +246,11 @@ def lintingOptions(scalaVersion: String) = {
   crossSetting(
     scalaVersion,
     if213 = unused213 :: common,
+    // -Wall is not used, because in 3.3 it also enables the init checker, which crashes on Metals sources
     if3 = List(
-      unused3,
-      "-Winfer-union",
+      "-deprecation", "-feature", "-unchecked", "-Wunused:all",
+      "-Wenum-comment-discard", "-Winfer-union", "-Wrecurse-with-default",
+      "-Wwrong-arrow",
       // branches that end in a statement of another type are inferred as `Unit | T`
       "-Wconf:msg=(?s)inferred to be union type (Unit \\||.*\\| Unit( \\||\\n)):silent",
     ),
@@ -947,8 +948,8 @@ lazy val input3 = project
     scalacOptions ~= { options =>
       options.filter(!_.contains("-Wunused"))
     },
-    // the fixture deliberately uses a file name with a dot to test top-level definitions
-    scalacOptions += "-Wconf:src=.*dotted\\.filename\\.scala:silent",
+    // the fixtures are compared against expect files, so their syntax must not change
+    scalacOptions += "-Wconf:any:silent",
   )
   .disablePlugins(ScalafixPlugin)
 
@@ -1055,6 +1056,14 @@ def publishBinaryMtags =
 lazy val mtest = project
   .in(file("tests/mtest"))
   .settings(
+    // these modules are also built for Scala 2.12/2.13, where only the old syntax compiles
+    scalacOptions ++= crossSetting(
+      scalaVersion.value,
+      if3 = List(
+        "-Wconf:msg=no longer supported for vararg splices:silent",
+        "-Wconf:msg=is deprecated for wildcard arguments of types:silent",
+      ),
+    ),
     testSettings,
     sharedSettings,
     libraryDependencies ++=
@@ -1103,6 +1112,14 @@ lazy val mtest = project
 lazy val cross = project
   .in(file("tests/cross"))
   .settings(
+    // these modules are also built for Scala 2.12/2.13, where only the old syntax compiles
+    scalacOptions ++= crossSetting(
+      scalaVersion.value,
+      if3 = List(
+        "-Wconf:msg=no longer supported for vararg splices:silent",
+        "-Wconf:msg=is deprecated for wildcard arguments of types:silent",
+      ),
+    ),
     testSettings,
     sharedSettings,
     crossScalaVersions := V.supportedScalaVersions,

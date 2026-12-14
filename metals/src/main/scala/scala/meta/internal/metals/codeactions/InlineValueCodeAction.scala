@@ -12,7 +12,6 @@ import scala.meta.internal.metals.Compilers
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
-import scala.meta.internal.metals.codeactions.CodeAction
 import scala.meta.internal.parsing.JavaTrees
 import scala.meta.internal.parsing.Trees
 import scala.meta.io.AbsolutePath
@@ -135,7 +134,7 @@ class InlineValueCodeAction(
     ): List[Tree] =
       t match {
         case b: Term.Block => b.stats
-        case t: Template => t.stats
+        case t: Template => t.body.stats
         case _ => List()
       }
 

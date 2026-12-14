@@ -2,8 +2,7 @@ package scala.meta.bench
 
 import java.util.concurrent.TimeUnit
 
-import scala.meta.bench.PcBenchmark
-import scala.meta.bench.SourceRequest
+import scala.compiletime.uninitialized
 
 import org.eclipse.lsp4j.CompletionList
 import org.openjdk.jmh.annotations.Benchmark
@@ -75,10 +74,10 @@ class CompletionBench extends PcBenchmark {
 
   // to test different scenarios use the values from completionRequests
   @Param(Array("scopeOpen"))
-  var currentCompletionRequest: String = _
+  var currentCompletionRequest: String = uninitialized
 
   @Param(Array("3.3.1", "2.13.12"))
-  var scalaVersion: String = _
+  var scalaVersion: String = uninitialized
 
   @Benchmark
   @BenchmarkMode(Array(Mode.SingleShotTime))

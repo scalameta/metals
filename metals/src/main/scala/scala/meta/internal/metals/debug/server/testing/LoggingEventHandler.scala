@@ -31,7 +31,7 @@ class LoggingEventHandler(listener: DebuggeeListener)
 
   protected def formatMetrics(metrics: List[(Int, String)]): String = {
     val relevant = metrics.iterator.filter(_._1 > 0)
-    relevant.map { (value, metric) => value + " " + metric }.mkString(", ")
+    relevant.map { (value, metric) => s"$value $metric" }.mkString(", ")
   }
 
   override def handle(event: TestSuiteEvent): Unit = event match {

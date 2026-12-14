@@ -49,7 +49,7 @@ final class SuperMethodCodeLens(
         search,
         textDocument,
         path,
-      ).toIterable
+      ).toList
       range <-
         occurrence.range
           .flatMap(r => distance.toRevisedStrict(r).map(_.toLsp))

@@ -83,7 +83,9 @@ class SemVerSuite extends FunSuite {
         "3.7.0-RC1", "3.7-4972921", "3.7-6000000", "3.6.4", "3.7.0", "3.7.0-M1",
       )
     assertEquals(
-      versions.sortBy(SemVer.Version.fromString)(SemVer.Version.stableFirst),
+      versions.sortBy(SemVer.Version.fromString)(using
+        SemVer.Version.stableFirst
+      ),
       List(
         "3.7.0", "3.6.4", "3.7-6000000", "3.7-4972921", "3.7.0-RC1", "3.7.0-M1",
       ),

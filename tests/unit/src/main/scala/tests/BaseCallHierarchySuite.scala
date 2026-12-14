@@ -151,8 +151,8 @@ abstract class BaseCallHierarchySuite(name: String) extends BaseLspSuite(name) {
           base,
           mayItem.map(_.getUri()).filter(_ => isOutgoingCall),
           calls,
-          callGetter.getItem _,
-          callGetter.getFromRanges _,
+          callGetter.getItem,
+          callGetter.getFromRanges,
         )
         (remaining, checked + (id -> item))
       }

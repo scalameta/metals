@@ -337,7 +337,7 @@ class PackageProvider(
         lastRename: PackagePartsRenamer,
         filePackageParts: List[List[String]],
         acc: List[PackagePartsRenamer] = List.empty,
-        adjustNew: Boolean = true,
+        adjustNew: Boolean,
     ): List[PackagePartsRenamer] =
       filePackageParts match {
         case currentParts :: rest
@@ -347,6 +347,7 @@ class PackageProvider(
               lastRename.dropFromBoth(currentParts.length),
               rest,
               lastRename :: acc,
+              adjustNew = true,
             )
           else
             collectPackageRenames(
@@ -734,7 +735,9 @@ class PackageProvider(
 
     val optLastImport = for {
       lastPackage <- optLastPackage
-      lastImport <- lastPackage.stats.collect { case i: Import => i }.lastOption
+      lastImport <- lastPackage.body.stats.collect { case i: Import =>
+        i
+      }.lastOption
     } yield lastImport
 
     val optNewImportRange = optLastImport
@@ -855,8 +858,9 @@ class PackageProvider(
         acc: PackagesStructure = PackagesStructure.empty,
     ): PackagesStructure =
       tree match {
-        case p @ Pkg(_, Nil) => acc.addPackage(p)
-        case p @ Pkg(_, st :: _) => extractOuterPackage(st, acc.addPackage(p))
+        case p @ Pkg.After_4_9_9(_, Pkg.Body(Nil)) => acc.addPackage(p)
+        case p @ Pkg.After_4_9_9(_, Pkg.Body(st :: _)) =>
+          extractOuterPackage(st, acc.addPackage(p))
         case p: Pkg.Object => acc.withObject(p)
         case _ => acc
       }

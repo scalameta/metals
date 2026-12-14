@@ -226,7 +226,7 @@ case class MultilineString(userConfig: () => UserConfiguration)
       new Range(previousLinePosition, previousLinePosition),
       "\"" + " " + "+",
     )
-    val defaultIndent = previousLine.prefixLength(_ == ' ')
+    val defaultIndent = previousLine.segmentLength(_ == ' ')
     val indent =
       if (
         previousLineNumber > 1 && !splitLines(
@@ -343,7 +343,7 @@ case class MultilineString(userConfig: () => UserConfiguration)
     val startPos = params.startPos
     val endPos = params.endPos
     val sourceText = params.sourceText
-    tokens.toIterator.zipWithIndex
+    tokens.iterator.zipWithIndex
       .collect(collectStringAndInterpolations(tokens))
       .filter { td =>
         inToken(startPos, endPos, td.startPos, td.endPos) &&

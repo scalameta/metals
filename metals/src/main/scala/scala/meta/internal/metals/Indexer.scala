@@ -22,7 +22,6 @@ import scala.meta.internal.builds.WorkspaceReload
 import scala.meta.internal.metals.AdjustedLspData.LineColumn
 import scala.meta.internal.metals.Indexer.BackgroundJob
 import scala.meta.internal.metals.MetalsEnrichments.*
-import scala.meta.internal.metals.SemanticdbDefinition
 import scala.meta.internal.metals.mbt.MbtBuild
 import scala.meta.internal.metals.mbt.MbtBuildServer
 import scala.meta.internal.metals.mbt.OnDidChangeSymbolsParams

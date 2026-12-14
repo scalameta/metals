@@ -65,6 +65,7 @@ object PathTrie {
         paths
           .filter(_.nonEmpty)
           .groupBy(_.head)
+          .view
           .mapValues(_.map(_.tail))
           .toList
 

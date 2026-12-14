@@ -9,6 +9,7 @@ import java.io.EOFException
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 
+import scala.annotation.nowarn
 import scala.sys.process.Process
 import scala.sys.process.ProcessIO
 import scala.util.Try
@@ -108,7 +109,7 @@ object GitCat {
       private def fetchNext(): Unit = {
         // DataInputStream.readLine() is deprecated but this is what the LLM
         // generated and we don't have to deal with non-ASCII letter.
-        val header = inputStream.readLine()
+        val header = inputStream.readLine(): @nowarn("cat=deprecation")
 
         if (header == null) {
           nextEntry = None

@@ -37,7 +37,7 @@ import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.scalacli.ScalaCli.ScalaCliCommand
 import scala.meta.io.AbsolutePath
 
-import coursier.core.Version
+import coursier.version.Version
 
 // todo https://github.com/scalameta/metals/issues/4788
 // clean () =>, use plain values

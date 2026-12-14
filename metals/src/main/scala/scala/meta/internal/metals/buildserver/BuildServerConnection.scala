@@ -11,6 +11,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+import scala.annotation.nowarn
 import scala.build.bsp.WrappedSourcesItem
 import scala.build.bsp.WrappedSourcesParams
 import scala.build.bsp.WrappedSourcesResult
@@ -269,7 +270,11 @@ class BuildServerConnection private[metals] (
         )
       )
       register(
-        server => server.buildTargetScalaMainClasses(params),
+        // Metals doesn't use buildTarget/jvmRunEnvironment for main class discovery yet
+        server =>
+          server.buildTargetScalaMainClasses(params): @nowarn(
+            "cat=deprecation"
+          ),
         onFail,
         timeout(1),
         restartByDefault = true,
@@ -293,7 +298,11 @@ class BuildServerConnection private[metals] (
         )
       )
       register(
-        server => server.buildTargetScalaTestClasses(params),
+        // BSP has no non-deprecated request that lists test classes
+        server =>
+          server.buildTargetScalaTestClasses(params): @nowarn(
+            "cat=deprecation"
+          ),
         onFail,
         timeout(1),
         restartByDefault = true,

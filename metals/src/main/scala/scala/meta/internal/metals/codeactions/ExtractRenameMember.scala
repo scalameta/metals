@@ -20,7 +20,6 @@ import scala.meta.internal.metals.Buffers
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
-import scala.meta.internal.metals.codeactions.CodeAction
 import scala.meta.internal.metals.codeactions.ExtractRenameMember.CodeActionCommandNotFoundException
 import scala.meta.internal.metals.codeactions.ExtractRenameMember.getMemberType
 import scala.meta.internal.parsing.Trees
@@ -87,7 +86,7 @@ class ExtractRenameMember(
         }
 
         lazy val canExtractSingle = tree match {
-          case Source((Pkg(_, stats)) :: Nil) =>
+          case Source((Pkg.After_4_9_9(_, Pkg.Body(stats))) :: Nil) =>
             stats.length > 1
           case Source(stats) =>
             stats.length > 1
@@ -281,7 +280,7 @@ class ExtractRenameMember(
     object traverser extends SimpleTraverser {
       override def apply(tree: Tree): Unit = tree match {
         case p: Pkg if p.pos.toLsp.overlapsWith(range) =>
-          packages += Pkg(ref = p.ref, stats = Nil)
+          packages += Pkg.After_4_9_9(p.ref, Pkg.Body(Nil))
           super.apply(p.body)
         case i: Import =>
           imports += i
@@ -312,7 +311,8 @@ class ExtractRenameMember(
 
     val mergedTermsOpt = mergeNames(termNames.toList)
 
-    val pkg: Option[Pkg] = mergedTermsOpt.map(t => Pkg(ref = t, stats = Nil))
+    val pkg: Option[Pkg] =
+      mergedTermsOpt.map(t => Pkg.After_4_9_9(t, Pkg.Body(Nil)))
 
     def memberParts[T <: Tree](member: EndableDefn[T]) = {
       val endMarker =

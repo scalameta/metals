@@ -6,12 +6,6 @@ import java.nio.charset.StandardCharsets
 import scala.concurrent.ExecutionContext
 
 import scala.meta.internal.bsp.BspServers
-import scala.meta.internal.metals.Buffers
-import scala.meta.internal.metals.ClasspathSearch
-import scala.meta.internal.metals.MetalsServerConfig
-import scala.meta.internal.metals.MtagsResolver
-import scala.meta.internal.metals.ProgressTicks
-import scala.meta.internal.metals.Time
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.io.AbsolutePath
 

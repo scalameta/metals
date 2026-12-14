@@ -49,7 +49,7 @@ object Library {
     Library(
       "JDK",
       Classpath(PackageIndex.bootClasspath.map(AbsolutePath.apply)),
-      Classpath(JdkSources().right.get :: Nil),
+      Classpath(JdkSources().toOption.get :: Nil),
     )
 
   def catsDependency: Dependency =

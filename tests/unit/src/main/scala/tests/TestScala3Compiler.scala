@@ -14,10 +14,6 @@ import scala.meta.internal.metals.WorkDoneProgress
 import scala.meta.io.AbsolutePath
 import scala.meta.pc.PresentationCompiler
 
-import tests.InputProperties
-import tests.TestMtagsResolver
-import tests.TestingClient
-
 object TestScala3Compiler {
   def compiler(name: String, input: InputProperties)(using
       ec: ExecutionContext

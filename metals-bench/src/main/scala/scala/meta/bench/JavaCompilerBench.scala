@@ -13,6 +13,7 @@ import javax.tools.StandardJavaFileManager
 import javax.tools.ToolProvider
 
 import scala.collection.mutable.ArrayBuffer
+import scala.compiletime.uninitialized
 import scala.util.Using
 
 import scala.meta.inputs.Input
@@ -41,7 +42,7 @@ class JavaCompilerBench {
   val COMPILER: JavaCompiler = ToolProvider.getSystemJavaCompiler()
   val fileManager: StandardJavaFileManager =
     COMPILER.getStandardFileManager(null, null, null)
-  var library: Library = _
+  var library: Library = uninitialized
   val tmp: AbsolutePath = AbsolutePath(
     Files.createTempDirectory("metals-header-compiler")
   )
@@ -87,7 +88,7 @@ class JavaCompilerBench {
       .map(i => SourceJavaFileObject.make(i.text, URI.create(i.path.toString)))
       .asJava
     val noopDiagnosticListener = new DiagnosticListener[JavaFileObject] {
-      override def report(diagnostic: Diagnostic[_ <: JavaFileObject]): Unit = {
+      override def report(diagnostic: Diagnostic[? <: JavaFileObject]): Unit = {
         // noop
       }
     }

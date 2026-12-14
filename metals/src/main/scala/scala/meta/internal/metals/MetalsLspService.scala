@@ -31,7 +31,6 @@ import scala.meta.internal.implementation.ImplementationProvider
 import scala.meta.internal.implementation.Supermethods
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.metals.MetalsEnrichments.*
-import scala.meta.internal.metals.StdReportContext
 import scala.meta.internal.metals.callHierarchy.CallHierarchyProvider
 import scala.meta.internal.metals.clients.language.ConfiguredLanguageClient
 import scala.meta.internal.metals.clients.language.ForwardingMetalsBuildClient
@@ -87,7 +86,6 @@ import ch.epfl.scala.bsp4j.CompileReport
 import com.google.common.collect.HashBiMap
 import org.eclipse.lsp4j as l
 import org.eclipse.lsp4j.*
-import org.eclipse.lsp4j.ExecuteCommandParams
 import org.eclipse.lsp4j.jsonrpc.messages.Either as JEither
 
 /**
