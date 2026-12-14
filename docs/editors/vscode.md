@@ -53,7 +53,7 @@ project.
 
 ### Metals's server JDK
 
-Minimum supported version is `11`. The VS Code plugin will first search for
+Minimum supported version is `17`. The VS Code plugin will first search for
 `java` executable with version equal or greater than setting using `JAVA_HOME`
 environment variable (via
 [`locate-java-home`](https://www.npmjs.com/package/@viperproject/locate-java-home)).
@@ -64,7 +64,7 @@ If no matching Java found, a JDK will be downloaded using
 
 - `Java Version` - minimum JDK version accepted for running Metals server. If
   none found, this is also the version that will be downloaded using coursier.
-  Allows for one of: `11`, `17`, `21`, with `17` being the default.
+  Allows for one of: `17`, `21`, `25`, with `17` being the default.
 
 ### Project's JDK
 
@@ -90,10 +90,10 @@ To globally configure `$JAVA_HOME` for all GUI applications, see
 [this Stackoverflow answer](https://stackoverflow.com/questions/135688/setting-environment-variables-on-os-x).
 
 If you prefer to manually configure Java home through VS Code, run the following
-command to copy the Java 8 home path.
+command to copy the Java 17 home path.
 
 ```sh
-/usr/libexec/java_home -v 1.8 | pbcopy
+/usr/libexec/java_home -v 17 | pbcopy
 ```
 
 ## Custom artifact repositories (Maven or Ivy resolvers)

@@ -32,9 +32,9 @@ class RequirementsModifier extends SupportedScalaVersions with StringModifier {
       else
         s"""
            |
-           |**Java 11, 17 provided by OpenJDK or Oracle**. Eclipse OpenJ9 is not
+           |**Java 17, 21 or 25 provided by OpenJDK or Oracle**. Eclipse OpenJ9 is not
            |supported, please make sure the `JAVA_HOME` environment variable
-           |points to a valid Java 11 or 17 installation.
+           |points to a valid Java 17, 21 or 25 installation.
            |
            |""".stripMargin
     val scalaVersions: String = supportedVersionsString(
