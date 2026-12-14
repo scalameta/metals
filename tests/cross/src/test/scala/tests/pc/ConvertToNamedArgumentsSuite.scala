@@ -238,7 +238,7 @@ class ConvertToNamedArgumentsSuite extends BaseCodeActionSuite {
     val result = presentationCompiler
       .convertToNamedArguments(
         CompilerOffsetParams(URI.create(filename), code, offset, cancelToken),
-        argIndices.map(new Integer(_)).asJava
+        argIndices.map(Int.box).asJava
       )
       .get()
     result.asScala.toList
