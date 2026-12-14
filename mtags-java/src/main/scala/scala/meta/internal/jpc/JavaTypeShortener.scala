@@ -42,7 +42,8 @@ class JavaTypeShortener(
     declaredTypeNames: Set[String],
     wildcardImports: Set[String],
     elements: Elements,
-    // type parameters and local classes, which hide any other type of that name
+    // type parameters, local and member classes, which hide any other type of
+    // that name
     shadowedNames: Set[String] = Set.empty
 ) extends JavaTypeVisitor {
   // simpleName -> fully qualified name that the simple name currently resolves to
@@ -99,7 +100,10 @@ class JavaTypeShortener(
     val simpleName = element.getSimpleName().toString()
     val pkg =
       if (fqn.contains(".")) fqn.substring(0, fqn.lastIndexOf('.')) else ""
-    if (shadowedNames.contains(simpleName)) fqn
+    if (
+      shadowedNames.contains(simpleName) ||
+      pkg == "java.lang" && declaredTypeNames.contains(simpleName)
+    ) fqn
     else if (pkg == "java.lang" || pkg == currentPackage) {
       // Accessible without an import, but still claim the name so that a
       // later type with the same simple name stays fully qualified.
@@ -196,7 +200,7 @@ object JavaTypeShortener {
       topLevelTypeNames ++ memberTypeNames,
       wildcardImports,
       elements,
-      collectShadowedNames(path)
+      collectShadowedNames(path) ++ memberTypeNames
     )
   }
 

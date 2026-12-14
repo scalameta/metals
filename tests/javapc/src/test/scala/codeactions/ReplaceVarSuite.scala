@@ -164,4 +164,40 @@ class ReplaceVarSuite extends BaseJavaPCSuite {
        |}
        |""".stripMargin,
   )
+
+  check(
+    "shadowed-by-member-type",
+    """|class A {
+       |    static class String {}
+       |    void run() {
+       |        var x@@ = "a";
+       |    }
+       |}
+       |""".stripMargin,
+    """|class A {
+       |    static class String {}
+       |    void run() {
+       |        java.lang.String x = "a";
+       |    }
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "shadowed-by-top-level-type",
+    """|class String {}
+       |class A {
+       |    void run() {
+       |        var x@@ = "a";
+       |    }
+       |}
+       |""".stripMargin,
+    """|class String {}
+       |class A {
+       |    void run() {
+       |        java.lang.String x = "a";
+       |    }
+       |}
+       |""".stripMargin,
+  )
 }
