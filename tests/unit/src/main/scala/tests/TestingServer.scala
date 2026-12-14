@@ -14,7 +14,6 @@ import java.util.Collections
 import java.util.List as juList
 import java.util.concurrent.ScheduledExecutorService
 
-import scala.annotation.nowarn
 import scala.collection.concurrent.TrieMap
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
@@ -178,7 +177,7 @@ final case class TestingServer(
   languageServer.connectToLanguageClient(client)
 
   lazy val fullServer: WorkspaceLspService =
-    languageServer.getOldMetalsLanguageServer: @nowarn("cat=deprecation")
+    languageServer.getOldMetalsLanguageServer
   def server: MetalsLspService =
     if (fullServer.folderServices.isEmpty) fullServer.fallbackService
     else headServer

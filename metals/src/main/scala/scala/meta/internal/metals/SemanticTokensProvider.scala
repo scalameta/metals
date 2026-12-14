@@ -2,7 +2,6 @@ package scala.meta.internal.metals
 
 import java.util.Optional
 
-import scala.annotation.nowarn
 import scala.annotation.switch
 import scala.annotation.tailrec
 import scala.collection.mutable.ListBuffer
@@ -744,7 +743,6 @@ object SemanticTokensProvider {
 
   def adjustForScala3Worksheet(tokens: List[Integer]): List[Integer] = {
     @tailrec
-    @nowarn
     def loop(
         remaining: List[Integer],
         acc: List[List[Integer]],
@@ -762,6 +760,7 @@ object SemanticTokensProvider {
             loop(
               next.drop(2),
               adjusted :: acc,
+              0,
             )
           }
           // for multiline strings, we highlight the entire line inluding leading whitespace
@@ -784,7 +783,10 @@ object SemanticTokensProvider {
           loop(
             next.drop(3),
             adjusted :: acc,
+            0,
           )
+        // tokens come in groups of five, anything shorter is left untouched
+        case _ => acc.reverse.flatten ++ remaining
       }
     }
 

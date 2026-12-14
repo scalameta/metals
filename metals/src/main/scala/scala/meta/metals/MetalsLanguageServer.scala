@@ -356,7 +356,6 @@ class MetalsLanguageServer(
   override val getScalaService: ScalaLspService = metalsService
 
   // todo https://github.com/scalameta/metals/issues/4785
-  @deprecated
   def getOldMetalsLanguageServer: WorkspaceLspService = serverState.get match {
     case ServerState.Initialized(service) => service
     case _ => throw new IllegalStateException("Server is not initialized")

@@ -9,7 +9,6 @@ import java.io.EOFException
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 
-import scala.annotation.nowarn
 import scala.sys.process.Process
 import scala.sys.process.ProcessIO
 import scala.util.Try
@@ -107,16 +106,29 @@ object GitCat {
       }
 
       private def fetchNext(): Unit = {
-        // DataInputStream.readLine() is deprecated but this is what the LLM
-        // generated and we don't have to deal with non-ASCII letter.
-        val header = inputStream.readLine(): @nowarn("cat=deprecation")
-
-        if (header == null) {
-          nextEntry = None
-          closeStream()
-          return
+        readHeader() match {
+          case None =>
+            nextEntry = None
+            closeStream()
+          case Some(header) => readEntry(header)
         }
+      }
 
+      // Headers are plain ASCII, so a byte-wise read until the newline is enough.
+      private def readHeader(): Option[String] = {
+        val bytes = new ByteArrayOutputStream()
+        var byte = inputStream.read()
+        if (byte == -1) None
+        else {
+          while (byte != -1 && byte != '\n') {
+            bytes.write(byte)
+            byte = inputStream.read()
+          }
+          Some(bytes.toString(StandardCharsets.ISO_8859_1))
+        }
+      }
+
+      private def readEntry(header: String): Unit = {
         header match {
           case s"$oid blob ${Number(size)}" =>
             val content = new Array[Byte](size)
