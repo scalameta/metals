@@ -10,7 +10,6 @@ import scala.meta.internal.metals.testProvider.FullyQualifiedName
 import scala.meta.internal.metals.testProvider.TestCaseEntry
 import scala.meta.internal.metals.testProvider.frameworks.ScalatestStyle.*
 import scala.meta.internal.metals.testProvider.frameworks.ScalatestTestFinder.*
-import scala.meta.internal.metals.testProvider.frameworks.TreeUtils
 import scala.meta.internal.mtags
 import scala.meta.internal.parsing.Trees
 import scala.meta.internal.semanticdb.ClassSignature

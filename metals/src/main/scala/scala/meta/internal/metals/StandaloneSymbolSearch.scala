@@ -238,9 +238,9 @@ object StandaloneSymbolSearch {
   ): (Seq[AbsolutePath], Seq[AbsolutePath]) = {
     val download =
       if (ScalaVersions.isScala3Version(scalaVersion))
-        Embedded.downloadScala3Sources _
+        Embedded.downloadScala3Sources
       else
-        Embedded.downloadScalaSources _
+        Embedded.downloadScalaSources
 
     download(scalaVersion).toSeq
       .map(path => AbsolutePath(path))

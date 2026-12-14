@@ -956,6 +956,8 @@ lazy val input3 = project
     scalacOptions ~= { options =>
       options.filter(!_.contains("-Wunused"))
     },
+    // the fixtures are compared against expect files, so their syntax must not change
+    scalacOptions += "-Wconf:any:silent",
   )
   .disablePlugins(ScalafixPlugin)
 
@@ -1062,6 +1064,14 @@ def publishBinaryMtags =
 lazy val mtest = project
   .in(file("tests/mtest"))
   .settings(
+    // these modules are also built for Scala 2.12/2.13, where only the old syntax compiles
+    scalacOptions ++= crossSetting(
+      scalaVersion.value,
+      if3 = List(
+        "-Wconf:msg=no longer supported for vararg splices:silent",
+        "-Wconf:msg=is deprecated for wildcard arguments of types:silent",
+      ),
+    ),
     testSettings,
     sharedSettings,
     libraryDependencies ++=
@@ -1110,6 +1120,14 @@ lazy val mtest = project
 lazy val cross = project
   .in(file("tests/cross"))
   .settings(
+    // these modules are also built for Scala 2.12/2.13, where only the old syntax compiles
+    scalacOptions ++= crossSetting(
+      scalaVersion.value,
+      if3 = List(
+        "-Wconf:msg=no longer supported for vararg splices:silent",
+        "-Wconf:msg=is deprecated for wildcard arguments of types:silent",
+      ),
+    ),
     testSettings,
     sharedSettings,
     crossScalaVersions := V.supportedScalaVersions,

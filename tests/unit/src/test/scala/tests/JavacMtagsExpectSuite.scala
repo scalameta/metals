@@ -9,8 +9,6 @@ import scala.meta.internal.mtags.SemanticdbPrinter
 import scala.meta.internal.mtags.SemanticdbRanges.*
 import scala.meta.internal.semanticdb as s
 
-import tests.InputFile
-
 class JavacMtagsExpectSuite(assertCompat: Boolean)
     extends DirectoryExpectSuite("mtags-javac") {
   def this() = this(true)
@@ -33,7 +31,7 @@ class JavacMtagsExpectSuite(assertCompat: Boolean)
           includeMembers = true,
           includeFuzzyReferences = true,
           includeUniqueFuzzyReferences = false,
-        )(EmptyReportContext)
+        )(using EmptyReportContext)
 
         val sdoc = indexer.index()
         val mdoc = Semanticdb.TextDocument.parseFrom(sdoc.toByteArray)
@@ -54,7 +52,7 @@ class JavacMtagsExpectSuite(assertCompat: Boolean)
       includeMembers = true,
       includeFuzzyReferences = true,
       includeUniqueFuzzyReferences = false,
-    )(EmptyReportContext)
+    )(using EmptyReportContext)
     val mtagsNewDoc = mtagsNew.index()
     val mtagsNewDocClean = mtagsNewDoc.copy(
       symbols = Nil,

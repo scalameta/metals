@@ -4,7 +4,8 @@ import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
-import scala.meta.bench.PcBenchmark
+import scala.compiletime.uninitialized
+
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.metals.CompilerInlayHintsParams
 import scala.meta.internal.metals.CompilerRangeParams
@@ -31,7 +32,7 @@ class InlayHintsBench extends PcBenchmark {
     )
   }
 
-  var trees: Trees = _
+  var trees: Trees = uninitialized
   def beforeAll(): Unit = {
     val akka = Corpus.akka()
     val replicator =
@@ -67,10 +68,10 @@ class InlayHintsBench extends PcBenchmark {
   @Param(
     Array("ClusterDaemon.scala", "Typers.scala", "Exprs.scala")
   )
-  var currentInlayHintsRequest: String = _
+  var currentInlayHintsRequest: String = uninitialized
 
   @Param(Array("3.3.1", "2.13.12"))
-  var scalaVersion: String = _
+  var scalaVersion: String = uninitialized
 
   @Benchmark
   @BenchmarkMode(Array(Mode.SingleShotTime))

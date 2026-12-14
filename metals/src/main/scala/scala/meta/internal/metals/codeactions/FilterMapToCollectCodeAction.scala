@@ -7,8 +7,6 @@ import scala.meta.*
 import scala.meta.internal.metals.Compilers
 import scala.meta.internal.metals.JsonParser.*
 import scala.meta.internal.metals.MetalsEnrichments.*
-import scala.meta.internal.metals.codeactions.CodeAction
-import scala.meta.internal.metals.codeactions.CodeActionBuilder
 import scala.meta.internal.parsing.Trees
 import scala.meta.pc.CancelToken
 

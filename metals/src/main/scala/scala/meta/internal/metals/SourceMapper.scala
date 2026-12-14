@@ -34,7 +34,7 @@ final case class SourceMapper(
       val viaBuildTargets =
         buildTargets.mappedTo(path).map(_.update(input.value))
       viaBuildTargets.getOrElse(
-        (input, identity[l.Position] _, AdjustedLspData.default)
+        (input, identity[l.Position], AdjustedLspData.default)
       )
     }
 

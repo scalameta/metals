@@ -268,7 +268,7 @@ class CompilerConfiguration(
           .asJava
         // set wasResolved to avoid races on timeout below
         val classpathSeq = classpath.toAbsoluteClasspath.map(_.toNIO).toSeq
-        val result = newCompiler(classpathSeq, sourceFiles _)
+        val result = newCompiler(classpathSeq, () => sourceFiles())
         // Request finished, we can remove and shut down the fallback
         Option(presentationCompilerRef.getAndSet(result))
           .foreach { oldCompiler =>
@@ -296,7 +296,7 @@ class CompilerConfiguration(
         .map(_.toNIO)
         .toSeq
         .asJava
-      newCompiler(embedded.scalaLibraries(scalaVersion), sourceItems _)
+      newCompiler(embedded.scalaLibraries(scalaVersion), () => sourceItems())
     }
 
     protected def awaitCompiler: PresentationCompiler = {
