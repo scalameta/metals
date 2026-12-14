@@ -1,6 +1,7 @@
 package tests.feature
 
 import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 
 import scala.meta.internal.metals.BuildInfo as V
@@ -1305,7 +1306,8 @@ object FileDecoderProviderLspSuite {
 
   def PrintableSemanticDBFile(coursierCacheDir: Path): String = {
     val jarURI = URLEncoder.encode(
-      s"jar:${coursierCacheDir.toUri}v1/https/repo1.maven.org/maven2/org/scalameta/munit_2.13/0.7.29/munit_2.13-0.7.29-sources.jar!/munit/Printable.scala"
+      s"jar:${coursierCacheDir.toUri}v1/https/repo1.maven.org/maven2/org/scalameta/munit_2.13/0.7.29/munit_2.13-0.7.29-sources.jar!/munit/Printable.scala",
+      StandardCharsets.UTF_8,
     )
     s"""|$jarURI
         |${"-" * jarURI.length}

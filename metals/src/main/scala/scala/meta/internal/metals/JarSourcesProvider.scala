@@ -148,7 +148,7 @@ object JarSourcesProvider {
       // Each jar on the classpath is handled separately, so we only need the
       // sources of this exact dependency. Resolving transitive dependencies is
       // slower and can fail for artifacts we don't even need.
-      .withDependencies(Seq(dependency.withTransitive(false)))
+      .withDependencies(Seq(dependency.copy(transitive = false)))
       .addClassifiers(Classifier.sources)
       .future()
       .map(_.map(_.toPath()).toList)
