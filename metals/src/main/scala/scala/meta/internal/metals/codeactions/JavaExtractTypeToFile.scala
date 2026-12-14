@@ -117,7 +117,9 @@ object JavaExtractTypeToFile {
       // after the previous comment end. Searching after the previous
       // declaration keeps string literals out.
       val previousComment = before.lastIndexOf("*/", before.length - 3)
-      val from = math.max(tpe.previousEnd, previousComment + 2)
+      val from =
+        if (previousComment < 0) tpe.previousEnd
+        else math.max(tpe.previousEnd, previousComment + 2)
       val open = before.indexOf("/*", from)
       if (open >= 0 && before.startsWith("/**", open)) open else start
     } else start

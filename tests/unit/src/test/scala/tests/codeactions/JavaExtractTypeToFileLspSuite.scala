@@ -320,4 +320,25 @@ class JavaExtractTypeToFileLspSuite
          |""".stripMargin,
     ),
   )
+
+  check(
+    "javadoc-at-file-start",
+    """|/** Helper docs. */
+       |class <<Helper>> {}
+       |
+       |public class Example {}
+       |""".stripMargin,
+    s"""|${JavaExtractTypeToFile.title("Helper")}
+        |""".stripMargin,
+    """|public class Example {}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = isExtract,
+    extraOperations = assertFile(
+      "Helper.java",
+      """|/** Helper docs. */
+         |class Helper {}
+         |""".stripMargin,
+    ),
+  )
 }
