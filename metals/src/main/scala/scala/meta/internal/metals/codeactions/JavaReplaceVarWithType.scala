@@ -3,9 +3,9 @@ package scala.meta.internal.metals.codeactions
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 
-import scala.meta.internal.metals.Buffers
 import scala.meta.internal.metals.Compilers
 import scala.meta.internal.metals.MetalsEnrichments.*
+import scala.meta.internal.parsing.JavaTrees
 import scala.meta.pc.CancelToken
 import scala.meta.pc.CodeActionId
 
@@ -16,7 +16,7 @@ import org.eclipse.lsp4j as l
  */
 class JavaReplaceVarWithType(
     compilers: Compilers,
-    buffers: Buffers,
+    javaTrees: JavaTrees,
 ) extends CodeAction {
 
   override def kind: String = l.CodeActionKind.RefactorRewrite
@@ -31,37 +31,39 @@ class JavaReplaceVarWithType(
   )(implicit ec: ExecutionContext): Future[Seq[l.CodeAction]] = {
     val path = params.getTextDocument().getUri().toAbsolutePath
     val position = params.getRange().getStart()
-    // avoid compiling the file unless the line declares a `var`
-    val declaresVar = buffers
-      .get(path)
-      .flatMap(_.linesIterator.drop(position.getLine()).nextOption())
-      .exists(line =>
-        JavaReplaceVarWithType.VarDeclaration.findFirstIn(line).isDefined
-      )
-    if (!declaresVar) Future.successful(Nil)
-    else
-      compilers
-        .codeAction(
-          new l.TextDocumentPositionParams(params.getTextDocument(), position),
-          token,
-          CodeActionId.InsertInferredType,
-          None,
-        )
-        .map { edits =>
-          if (edits.isEmpty()) Nil
-          else
-            Seq(
-              CodeActionBuilder.build(
-                JavaReplaceVarWithType.title,
-                kind,
-                changes = Seq(path -> edits.asScala.toSeq),
+    // avoid compiling the file unless the cursor is in a `var` declaration
+    Future(
+      javaTrees
+        .findEnclosingJavaVariable(path, position, onNameOnly = false)
+        .exists(_.typ == "var")
+    ).flatMap {
+      case false => Future.successful(Nil)
+      case true =>
+        compilers
+          .codeAction(
+            new l.TextDocumentPositionParams(
+              params.getTextDocument(),
+              position,
+            ),
+            token,
+            CodeActionId.InsertInferredType,
+            None,
+          )
+          .map { edits =>
+            if (edits.isEmpty()) Nil
+            else
+              Seq(
+                CodeActionBuilder.build(
+                  JavaReplaceVarWithType.title,
+                  kind,
+                  changes = Seq(path -> edits.asScala.toSeq),
+                )
               )
-            )
-        }
+          }
+    }
   }
 }
 
 object JavaReplaceVarWithType {
   val title = "Replace `var` with explicit type"
-  private val VarDeclaration = """(^|[^\w$])var\s+[\w$]+\s*[=:]""".r
 }

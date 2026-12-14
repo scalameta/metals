@@ -50,6 +50,33 @@ class JavaReplaceVarWithTypeLspSuite
   )
 
   check(
+    "type-to-var-multiline",
+    """|package a;
+       |
+       |public class Example {
+       |  public void run() {
+       |    String
+       |        na<<>>me =
+       |            "hello";
+       |  }
+       |}
+       |""".stripMargin,
+    s"${JavaReplaceTypeWithVar.title}\n",
+    """|package a;
+       |
+       |public class Example {
+       |  public void run() {
+       |    var
+       |        name =
+       |            "hello";
+       |  }
+       |}
+       |""".stripMargin,
+    fileName = "Example.java",
+    filterAction = onlyReplaceTypeWithVar,
+  )
+
+  check(
     "not-offered-for-selection-in-initializer",
     """|package a;
        |
