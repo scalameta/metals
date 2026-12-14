@@ -185,7 +185,7 @@ like:
 
 ```
 jcenter.from=https://repo1.maven.org/maven2
-jcenter.to=https://artifactory.mycomany.com/maven2
+jcenter.to=https://artifactory.mycompany.com/maven2
 
 typesafe.from=https://repo.typesafe.com/typesafe/ivy-releases
 typesafe.to=https://artifactory.mycompany.com/typesafe-ivy-releases/
