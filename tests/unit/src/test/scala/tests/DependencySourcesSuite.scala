@@ -61,6 +61,29 @@ class DependencySourcesSuite extends BaseTablesSuite {
     assert(buildTargets.isDependencySource(realFile))
   }
 
+  test("dependency-source-jar-symlink-not-dealiased") {
+    val buildTarget = new BuildTargetIdentifier("core")
+    val data = new TargetData()
+    val real = workspace.resolve("cache/repo")
+    Files.createDirectories(real.toNIO)
+    Files.writeString(real.resolve("lib-sources.jar").toNIO, "")
+    val external = workspace.resolve("external")
+    Files.createDirectories(external.toNIO)
+    Files.createSymbolicLink(external.resolve("repo").toNIO, real.toNIO)
+    val aliasJar = external.resolve("repo/lib-sources.jar")
+    data.addDependencySource(aliasJar, buildTarget)
+    val buildTargets = BuildTargets.from(workspace, data, tables)
+
+    assertEquals(
+      buildTargets.inverseDependencySource(aliasJar).toSet,
+      Set(buildTarget),
+    )
+    assertEquals(
+      data.sourceJarNameToJarFile.get("lib-sources.jar"),
+      Some(aliasJar),
+    )
+  }
+
   test("generated-source-symlink-target-lookup") {
     val buildTarget = new BuildTargetIdentifier("core")
     val data = new TargetData()
