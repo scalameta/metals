@@ -70,7 +70,6 @@ import scala.meta.internal.metals.testProvider.BuildTargetUpdate
 import scala.meta.internal.mtags.Semanticdbs
 import scala.meta.internal.semanticdb as s
 import scala.meta.internal.semanticdb.Scala.*
-import scala.meta.internal.semanticdb.Scala.Symbols
 import scala.meta.internal.tvp.TreeViewChildrenParams
 import scala.meta.internal.tvp.TreeViewNodeCollapseDidChangeParams
 import scala.meta.internal.tvp.TreeViewProvider

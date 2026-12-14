@@ -6,15 +6,6 @@ import scala.meta.internal.metals.ExcludedPackagesHandler
 import scala.meta.internal.metals.InlayHintsOptions
 import scala.meta.internal.metals.JavaFormatterConfig
 import scala.meta.internal.metals.MetalsEnrichments.*
-import scala.meta.internal.metals.config.CompilerProgressConfig
-import scala.meta.internal.metals.config.DefinitionProviderConfig
-import scala.meta.internal.metals.config.EclipseFormatConfig
-import scala.meta.internal.metals.config.FallbackClasspathConfig
-import scala.meta.internal.metals.config.FallbackSourcepathConfig
-import scala.meta.internal.metals.config.JavaSymbolLoaderConfig
-import scala.meta.internal.metals.config.ReferenceProviderConfig
-import scala.meta.internal.metals.config.TurbineRecompileDelayConfig
-import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.config.option.*
 import scala.meta.internal.mtags.Symbol
 import scala.meta.pc.PresentationCompilerConfig

@@ -104,7 +104,7 @@ abstract class BaseSuite extends munit.FunSuite with Assertions {
       .collectFirst {
         case (ver, process) if scalaVersion.startsWith(ver) => process
       }
-      .getOrElse(identity[String] _)
+      .getOrElse((s: String) => s)
 
     val result = compatOrDefault(default, compat, scalaVersion)
 

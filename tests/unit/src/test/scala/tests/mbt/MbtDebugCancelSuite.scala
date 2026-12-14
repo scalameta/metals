@@ -179,7 +179,7 @@ class MbtDebugCancelSuite extends BaseSuite {
             jvmOptions = Nil,
           )
         )
-        Await.result(Future(())(callbacks), 10.seconds)
+        Await.result(Future(())(using callbacks), 10.seconds)
         assertEquals(adapterCreationAttempts.get(), 0)
       } finally {
         callbacks.shutdownNow()

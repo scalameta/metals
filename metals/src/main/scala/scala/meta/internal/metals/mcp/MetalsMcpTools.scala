@@ -603,7 +603,7 @@ trait MetalsMcpTools extends Cancelable {
               Left("Error: `files` must contain at least one non-empty path.")
             case (Some(files), false) =>
               val missing = files.filterNot(file =>
-                AbsolutePath(Path.of(file))(projectPath).exists
+                AbsolutePath(Path.of(file))(using projectPath).exists
               )
               Either.cond(
                 missing.isEmpty,

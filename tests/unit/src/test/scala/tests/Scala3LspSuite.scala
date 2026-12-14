@@ -4,8 +4,6 @@ import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.codeactions.ExplainDiagnostic
 import scala.meta.io.RelativePath
 
-import tests.BaseLspSuite
-
 class Scala3LspSuite extends BaseLspSuite("scala3") {
 
   val scalaVersion: String = V.latestScala3Next

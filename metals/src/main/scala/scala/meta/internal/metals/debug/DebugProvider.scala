@@ -972,7 +972,7 @@ class DebugProvider(
   private def reportOtherBuildTargets(
       className: String,
       buildTarget: b.BuildTarget,
-      others: List[(_, b.BuildTarget)],
+      others: List[(?, b.BuildTarget)],
       mainOrTest: String,
   ) = {
     val otherTargets = others.map(_._2.getDisplayName())

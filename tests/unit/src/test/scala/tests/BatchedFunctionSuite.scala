@@ -75,7 +75,7 @@ class BatchedFunctionSuite extends BaseSuite {
                   Thread.sleep(1)
                 }
                 "loop-result"
-              }(ec2)
+              }(using ec2)
               CancelableFuture[String](future, Cancelable { () => i = 2 })
             case _ =>
               CancelableFuture[String](

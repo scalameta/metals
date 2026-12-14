@@ -2,6 +2,8 @@ package scala.meta.bench
 
 import java.util.concurrent.TimeUnit
 
+import scala.compiletime.uninitialized
+
 import scala.meta.dialects
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.EmptyReportContext
@@ -23,7 +25,7 @@ import tests.TreeUtils
 
 @State(Scope.Benchmark)
 class ClasspathSymbolsBench {
-  var classpath: Seq[AbsolutePath] = _
+  var classpath: Seq[AbsolutePath] = uninitialized
 
   @Setup
   def setup(): Unit = {

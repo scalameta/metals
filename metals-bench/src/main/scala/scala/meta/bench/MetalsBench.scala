@@ -145,8 +145,7 @@ class MetalsBench {
   def scalaTokenize(): Unit = {
     scalaDependencySources.foreach { input =>
       val scanner = new LegacyScanner(input, Trees.defaultTokenizerDialect)
-      var i = 0
-      scanner.foreach(_ => i += 1)
+      scanner.foreach(_ => ())
     }
   }
 
@@ -163,7 +162,7 @@ class MetalsBench {
   @BenchmarkMode(Array(Mode.SingleShotTime))
   def mtagsJavacParse(): Unit = {
     javaDependencySources.foreach { input =>
-      new JavacMtags(input, includeMembers = true)(EmptyReportContext)
+      new JavacMtags(input, includeMembers = true)(using EmptyReportContext)
         .index()
     }
   }
@@ -196,7 +195,8 @@ class MetalsBench {
   @BenchmarkMode(Array(Mode.SingleShotTime))
   def mtagsJavacToplevelParse(): Unit = {
     javaDependencySources.foreach { input =>
-      new JavacMtags(input, includeMembers = false)(EmptyReportContext).index()
+      new JavacMtags(input, includeMembers = false)(using EmptyReportContext)
+        .index()
     }
   }
 
@@ -209,7 +209,7 @@ class MetalsBench {
         includeMembers = true,
         includeFuzzyReferences = true,
         includeUniqueFuzzyReferences = true,
-      )(EmptyReportContext).index()
+      )(using EmptyReportContext).index()
     }
   }
 
@@ -218,7 +218,7 @@ class MetalsBench {
   def mtagsJavaToplevelParse(): Unit = {
     javaDependencySources.inputs.foreach { case (input, _) =>
       new JavaToplevelMtags(input, includeInnerClasses = true)(
-        LoggerReportContext
+        using LoggerReportContext
       ).index()
     }
   }
@@ -250,7 +250,7 @@ class MetalsBench {
         includeMembers = true,
         dialects.Scala213,
         collectIdentifiers = true,
-      )(EmptyReportContext).indexRoot()
+      )(using EmptyReportContext).indexRoot()
     }
   }
 
@@ -271,7 +271,7 @@ class MetalsBench {
         includeMembers = true,
         dialects.Scala213,
         collectIdentifiers = true,
-      )(EmptyReportContext)
+      )(using EmptyReportContext)
 
       indexer.indexRoot()
 

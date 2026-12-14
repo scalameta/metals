@@ -3,7 +3,6 @@ package tests
 import java.nio.file.Paths
 
 import scala.meta.*
-import scala.meta.dialects
 import scala.meta.internal.builds.SbtBuildTool
 import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.BuildTargets

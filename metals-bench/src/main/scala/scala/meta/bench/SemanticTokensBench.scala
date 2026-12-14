@@ -5,7 +5,8 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Paths
 import java.util.concurrent.TimeUnit
 
-import scala.meta.bench.PcBenchmark
+import scala.compiletime.uninitialized
+
 import scala.meta.internal.io.FileIO
 import scala.meta.internal.jdk.CollectionConverters._
 import scala.meta.internal.metals.CompilerVirtualFileParams
@@ -69,10 +70,10 @@ class SemanticTokensBench extends PcBenchmark {
   @Param(
     Array("A.scala", "ClusterDaemon.scala", "Typers.scala", "Exprs.scala")
   )
-  var currentHighlightRequest: String = _
+  var currentHighlightRequest: String = uninitialized
 
   @Param(Array("3.3.1", "2.13.12"))
-  var scalaVersion: String = _
+  var scalaVersion: String = uninitialized
 
   @Benchmark
   @BenchmarkMode(Array(Mode.SingleShotTime))

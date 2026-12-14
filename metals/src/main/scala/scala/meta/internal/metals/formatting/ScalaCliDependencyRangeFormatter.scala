@@ -1,7 +1,5 @@
 package scala.meta.internal.metals.formatting
 
-import scala.meta.internal.metals.formatting.RangeFormatter
-import scala.meta.internal.metals.formatting.RangeFormatterParams
 import scala.meta.internal.metals.scalacli.DependencyConverter
 
 import org.eclipse.lsp4j as l
