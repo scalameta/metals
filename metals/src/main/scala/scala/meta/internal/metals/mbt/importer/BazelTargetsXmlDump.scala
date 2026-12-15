@@ -77,7 +77,17 @@ class BazelTargetsXmlDump(xmlDump: String) {
         value = (input \ "@name").text
         if value.nonEmpty
       } yield value
-      val labels = (ruleInputs ++ labelsFromRuleAttribute(rule, None)).distinct
+      val dependencyLabels =
+        labelsFromRuleAttributes(rule)(name => !nonDependencyAttributes(name))
+      // Labels that only appear in metadata attributes (e.g. license targets)
+      // are not needed to compile the target. They still show up as
+      // `rule-input`, so they need to be removed from there as well.
+      val metadataOnlyLabels =
+        labelsFromRuleAttributes(rule)(nonDependencyAttributes).toSet --
+          dependencyLabels
+      val labels = (ruleInputs ++ dependencyLabels).distinct.filterNot(label =>
+        metadataOnlyLabels(label) || isPackageSpecification(label)
+      )
       target -> labels.toList
     }
     targetLabels.toMap
@@ -115,6 +125,22 @@ class BazelTargetsXmlDump(xmlDump: String) {
     } yield target -> labelsFromRuleAttribute(rule, Some("srcjar")).headOption
     targetLabels.toMap
   }
+
+  /**
+   * Attributes whose labels are not dependencies needed to build the target.
+   * `visibility` contains package specifications (`//pkg:__pkg__`,
+   * `//pkg:__subpackages__`) which are not targets at all, so passing them to
+   * `bazel fetch` makes it fail with exit code 2.
+   */
+  private val nonDependencyAttributes = Set(
+    "visibility",
+    "applicable_licenses",
+    "licenses",
+    "package_metadata",
+  )
+
+  private def isPackageSpecification(label: String): Boolean =
+    label.endsWith(":__pkg__") || label.endsWith(":__subpackages__")
 
   private def isExternalDep(label: String): Boolean =
     label.startsWith("@") && !label.startsWith("@@")
@@ -197,10 +223,15 @@ class BazelTargetsXmlDump(xmlDump: String) {
       rule: scala.xml.Node,
       attributeName: Option[String],
   ): Seq[String] =
+    labelsFromRuleAttributes(rule)(name => attributeName.forall(_ == name))
+
+  private def labelsFromRuleAttributes(
+      rule: scala.xml.Node
+  )(includeAttribute: String => Boolean): Seq[String] =
     for {
       attribute <- rule \ "_"
       name = (attribute \ "@name").text
-      if attributeName.forall(_ == name)
+      if includeAttribute(name)
       label <- attribute \\ "label"
       value = (label \ "@value").text
       if value.nonEmpty

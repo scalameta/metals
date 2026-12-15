@@ -43,6 +43,43 @@ class BazelTargetsXmlDumpSuite extends FunSuite {
     assertEquals(externalDeps("//app:app"), mid)
   }
 
+  test("external-deps-skip-visibility-and-licenses") {
+    val xml =
+      """|<query version="2">
+         |  <rule class="java_library" name="//:app">
+         |    <list name="deps">
+         |      <label value="//:gson"/>
+         |      <label value="@dep//:lib"/>
+         |    </list>
+         |    <list name="applicable_licenses">
+         |      <label value="@rules_java//:license"/>
+         |    </list>
+         |    <rule-input name="//:gson"/>
+         |    <rule-input name="@dep//:lib"/>
+         |    <rule-input name="@rules_java//:license"/>
+         |  </rule>
+         |  <rule class="java_import" name="//:gson">
+         |    <list name="jars">
+         |      <label value="@gson_jar//file:file"/>
+         |    </list>
+         |    <rule-input name="@gson_jar//file:file"/>
+         |  </rule>
+         |  <rule class="java_library" name="@dep//:lib">
+         |    <list name="visibility">
+         |      <label value="@dep//sub:__subpackages__"/>
+         |      <label value="@dep//other:__pkg__"/>
+         |    </list>
+         |  </rule>
+         |</query>""".stripMargin
+
+    val dump = new BazelTargetsXmlDump(xml)
+    val externalDeps = dump.externalDepsByTarget(List("//:app"))
+    assertEquals(
+      externalDeps("//:app"),
+      List("@dep//:lib", "@gson_jar//file:file"),
+    )
+  }
+
   test("reachable-imports-and-missing-targets") {
     val xml =
       """|<query version="2">
