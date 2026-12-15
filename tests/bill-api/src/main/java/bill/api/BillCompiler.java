@@ -5,8 +5,8 @@ import java.util.List;
 /**
  * The compiler used by Bill.
  *
- * <p>It is written in Java and has no dependencies, because it is the only part of the compiler that
- * is shared between the classloader of Bill and the one of the compiler.
+ * <p>It is written in Java and has no dependencies, because it is the only part of the compiler
+ * that is shared between the classloader of Bill and the one of the compiler.
  */
 public interface BillCompiler {
 
