@@ -1213,6 +1213,10 @@ lazy val unit = project
   .settings(scala213OnlyScalafix)
   .in(file("tests/unit"))
   .settings(
+    // Scalafix scans the test classes, which would otherwise be copied
+    // concurrently, see the `.tmp` files of the atomic copy.
+    Test / scalafix :=
+      (Test / scalafix).dependsOn(Test / copyResources).evaluated,
     testSettings,
     Test / testOptions ++= Seq(
       Tests.Filter(name => isInTestShard(name))
