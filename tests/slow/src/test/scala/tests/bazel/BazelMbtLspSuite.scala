@@ -15,6 +15,7 @@ import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.mbt.MbtBuildServer
 import scala.meta.io.AbsolutePath
 
+import tests.BaseBazelServerSuite
 import tests.BaseLspSuite
 import tests.BaseMbtSuite
 import tests.BazelBuildLayout
@@ -31,7 +32,8 @@ class BazelMbtLspSuite
     extends BaseLspSuite("bazel-mbt", MbtTestInitializer)
     with TestHovers
     with ScriptsAssertions
-    with BaseMbtSuite {
+    with BaseMbtSuite
+    with BaseBazelServerSuite {
 
   private val bazelVersion = "8.2.1"
 
@@ -54,6 +56,13 @@ class BazelMbtLspSuite
     )
 
   override def initializeGitRepo: Boolean = true
+
+  // Each test workspace starts its own Bazel server, shut it down so they
+  // don't accumulate and exhaust the CI runner's memory.
+  override def afterEach(context: AfterEach): Unit = {
+    super.afterEach(context)
+    cleanBazelServer()
+  }
 
   private val catsVersion = "2.13.0"
   private val jsoupVersion = "1.21.1"
