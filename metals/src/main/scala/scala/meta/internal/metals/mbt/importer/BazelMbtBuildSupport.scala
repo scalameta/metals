@@ -51,11 +51,6 @@ object BazelMbtBuildSupport {
   ): MbtBuild = {
     val depModules = new ju.ArrayList[MbtDependencyModule]()
     dependencyModules.foreach(depModules.add)
-    // The latest Scala version used anywhere in the project, used as a fallback
-    // for namespaces whose targets declare no version.
-    val fallbackScalaVersion = BazelScalaVersionResolver.maxVersion(
-      scalaVersionByTarget.values.flatten
-    )
     if (targetLabels.isEmpty) {
       if (granularity == BazelMbtNamespaceMode.Workspace) {
         MbtBuild(
@@ -63,7 +58,7 @@ object BazelMbtBuildSupport {
           singleNamespace(
             workspaceNamespaceName,
             Set.empty,
-            fallbackScalaVersion,
+            scalaVersion = None,
           ),
           uncheckedSources = ju.Collections.emptyList(),
         )
@@ -185,10 +180,9 @@ object BazelMbtBuildSupport {
                 "Split mixed-version targets into separate packages for correct " +
                 "analysis."
             )
+          // Namespaces with only Java targets don't get a Scala version.
           val nsScalaVersion =
-            BazelScalaVersionResolver
-              .maxVersion(nsScalaVersions)
-              .orElse(fallbackScalaVersion)
+            BazelScalaVersionResolver.maxVersion(nsScalaVersions)
           putNamespace(
             namespaces,
             namespace,
@@ -215,7 +209,6 @@ object BazelMbtBuildSupport {
           .maxVersion(
             targetLabels.flatMap(scalaVersionByTarget.getOrElse(_, None))
           )
-          .orElse(fallbackScalaVersion)
         putNamespace(
           namespaces,
           workspaceNamespaceName,

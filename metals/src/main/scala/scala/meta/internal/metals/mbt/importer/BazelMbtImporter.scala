@@ -162,18 +162,21 @@ abstract class BazelMbtImporter(
         importDepModules,
       )
       scalaVersions = targetsXmlDump.getStrings("scala_version")
-      effectiveScalaVersion <- BazelScalaVersionResolver.resolve(
-        queryEnv,
-        outputBase,
-        allDependencyModules,
-        scalaVersions,
-        userConfig(),
-      )
+      effectiveScalaVersion <-
+        BazelScalaVersionResolver.resolve(
+          queryEnv,
+          outputBase,
+          allDependencyModules,
+          scalaVersions,
+          userConfig(),
+        )
       scalaVersionByTarget = targets.map { target =>
-        target -> scalaVersions
-          .get(target)
-          .flatMap(BazelScalaVersionResolver.maxVersion)
-          .orElse(effectiveScalaVersion)
+        val scalaVersion =
+          scalaVersions
+            .get(target)
+            .flatMap(BazelScalaVersionResolver.maxVersion)
+            .orElse(effectiveScalaVersion)
+        target -> scalaVersion
       }.toMap
       build = BazelMbtBuildSupport.fromDiscovery(
         namespaceMode,
