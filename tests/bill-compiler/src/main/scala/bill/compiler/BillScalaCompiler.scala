@@ -34,7 +34,10 @@ final class BillScalaCompiler(classpath: String, outDir: String)
   override def compile(sources: JList[BillSource]): JList[BillDiagnostic] = {
     reporter.reset()
     val batch = sources.asScala.toList.map { source =>
-      new BatchSourceFile(new VirtualFile(source.uri), source.text.toCharArray)
+      new BatchSourceFile(
+        new VirtualFile(source.uri()),
+        source.text().toCharArray,
+      )
     }
     new global.Run().compileSources(batch)
     reporter.infos.toList.flatMap { info =>

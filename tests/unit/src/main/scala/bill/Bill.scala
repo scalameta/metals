@@ -297,7 +297,7 @@ object Bill {
 
     private val hasError = mutable.Set.empty[String]
     def publishDiagnostics(compilerDiagnostics: List[BillDiagnostic]): Unit = {
-      val byFile = compilerDiagnostics.groupBy(_.uri)
+      val byFile = compilerDiagnostics.groupBy(_.uri())
       val fixedErrors = hasError.filterNot(byFile.contains)
       fixedErrors.foreach { uri =>
         client.onBuildPublishDiagnostics(
@@ -313,11 +313,11 @@ object Bill {
       byFile.foreach { (uri, rows) =>
         val diagnostics = rows.map { d =>
           val range = new b.Range(
-            new b.Position(d.startLine, d.startColumn),
-            new b.Position(d.endLine, d.endColumn),
+            new b.Position(d.startLine(), d.startColumn()),
+            new b.Position(d.endLine(), d.endColumn()),
           )
-          val diagnostic = new Diagnostic(range, d.message)
-          diagnostic.setSeverity(d.severity match {
+          val diagnostic = new Diagnostic(range, d.message())
+          diagnostic.setSeverity(d.severity() match {
             case Severity.ERROR => DiagnosticSeverity.ERROR
             case Severity.WARNING => DiagnosticSeverity.WARNING
             case Severity.INFO => DiagnosticSeverity.INFORMATION

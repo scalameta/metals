@@ -1216,7 +1216,7 @@ lazy val `bill-api` = project
     publish / skip := true,
     autoScalaLibrary := false,
     crossPaths := false,
-    javacOptions := Seq("--release", "8"),
+    javacOptions := Seq("--release", "17"),
   )
   .disablePlugins(ScalafixPlugin)
 
