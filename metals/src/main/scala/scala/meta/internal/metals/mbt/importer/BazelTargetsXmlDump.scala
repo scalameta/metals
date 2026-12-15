@@ -86,7 +86,8 @@ class BazelTargetsXmlDump(xmlDump: String) {
         labelsFromRuleAttributes(rule)(nonDependencyAttributes).toSet --
           dependencyLabels
       val labels = (ruleInputs ++ dependencyLabels).distinct.filterNot(label =>
-        metadataOnlyLabels(label) || isPackageSpecification(label)
+        metadataOnlyLabels(label) ||
+          (isPackageSpecification(label) && !dependencyLabels.contains(label))
       )
       target -> labels.toList
     }
