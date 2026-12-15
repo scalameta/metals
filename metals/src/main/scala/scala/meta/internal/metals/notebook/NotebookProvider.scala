@@ -255,7 +255,8 @@ final class NotebookProvider(
       target: Option[b.BuildTargetIdentifier],
   ): Unit = {
     val version = almondVersion()
-    val binaryVersion = for {
+    // A def, so that it's looked up again once a download finishes.
+    def binaryVersion = for {
       id <- target
       scalaTarget <- buildTargets.scalaTarget(id)
     } yield ScalaVersions.scalaBinaryVersionFromFullVersion(
@@ -289,10 +290,11 @@ final class NotebookProvider(
               update(None)
             Future(AlmondApi.resolve(version, binary)).foreach { resolution =>
               // Skip it if the notebook was closed, moved to another target
-              // or configured for another Almond version in the meantime:
-              // whatever changed that refreshes it itself.
+              // or Scala version, or configured for another Almond version in
+              // the meantime: whatever changed that refreshes it itself.
               val stillCurrent = notebooks.contains(ipynbPath) &&
                 bestTarget(ipynbPath) == target &&
+                binaryVersion.contains(binary) &&
                 almondVersion() == version
               if (stillCurrent && update(resolution.toOption))
                 triggerDiagnostics(ipynbPath)
