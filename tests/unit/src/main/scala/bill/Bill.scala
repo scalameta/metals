@@ -14,6 +14,8 @@ import java.util
 import java.util.Collections
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import java.util.function.Function
+import java.util.function.Supplier
 import java.util.stream.Collectors
 
 import scala.collection.mutable
@@ -78,25 +80,20 @@ object Bill {
       tests.BuildInfo.billCompilerClasspath.map(_.toURI.toURL).toArray,
       ClassLoader.getPlatformClassLoader,
     )
-    private val compilerClass =
-      loader.loadClass("bill.compiler.BillScalaCompiler")
-    private val compiler = compilerClass
+    private val compiler = loader
+      .loadClass("bill.compiler.BillScalaCompiler")
       .getConstructor(classOf[String], classOf[String])
       .newInstance(classpath, outDir)
-    private val compileMethod =
-      compilerClass.getMethod("compile", classOf[Array[String]])
-    private val hasErrorsMethod = compilerClass.getMethod("hasErrors")
+    private val compileFunction =
+      compiler.asInstanceOf[Function[Array[String], Array[Array[String]]]]
 
-    def compile(sources: List[(String, String)]): Array[Array[String]] = {
-      val uriAndText: Array[String] =
+    def compile(sources: List[(String, String)]): Array[Array[String]] =
+      compileFunction(
         sources.flatMap { case (uri, text) => List(uri, text) }.toArray
-      compileMethod
-        .invoke(compiler, uriAndText)
-        .asInstanceOf[Array[Array[String]]]
-    }
+      )
 
     def hasErrors: Boolean =
-      hasErrorsMethod.invoke(compiler).asInstanceOf[Boolean]
+      compiler.asInstanceOf[Supplier[java.lang.Boolean]].get()
   }
 
   class Server() extends BuildServer with ScalaBuildServer {
@@ -316,12 +313,7 @@ object Bill {
               new b.Position(endLine.toInt, endColumn.toInt),
             )
             val diagnostic = new Diagnostic(range, msg)
-            diagnostic.setSeverity(severity match {
-              case "ERROR" => DiagnosticSeverity.ERROR
-              case "WARNING" => DiagnosticSeverity.WARNING
-              case "INFO" => DiagnosticSeverity.INFORMATION
-              case _ => DiagnosticSeverity.HINT
-            })
+            diagnostic.setSeverity(DiagnosticSeverity.forValue(severity.toInt))
             diagnostic
         }.toList
         val params =

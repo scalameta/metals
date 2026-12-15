@@ -1,5 +1,8 @@
 package bill.compiler
 
+import java.util.function.Function
+import java.util.function.Supplier
+
 import scala.reflect.internal.util.BatchSourceFile
 import scala.reflect.io.VirtualFile
 import scala.tools.nsc
@@ -10,11 +13,15 @@ import scala.tools.nsc.reporters.StoreReporter
  *
  * It must not share a classloader with the Scala 3 standard library of the
  * server, so Bill loads it in a separate one and talks to it only through JDK
- * types: sources are passed as alternating uri and text, and every diagnostic
- * comes back as `uri, severity, startLine, startColumn, endLine, endColumn,
- * message`.
+ * types: it is a `Function` from sources, passed as alternating uri and text,
+ * to diagnostics, each of them `uri, severity, startLine, startColumn, endLine,
+ * endColumn, message` where severity is the value of the BSP
+ * `DiagnosticSeverity`. As a `Supplier` it tells whether the last run had
+ * errors.
  */
-final class BillScalaCompiler(classpath: String, outDir: String) {
+final class BillScalaCompiler(classpath: String, outDir: String)
+    extends Function[Array[String], Array[Array[String]]]
+    with Supplier[java.lang.Boolean] {
   private val reporter = new StoreReporter(new nsc.Settings())
   private val global: nsc.Global = {
     val settings = new nsc.Settings()
@@ -24,7 +31,7 @@ final class BillScalaCompiler(classpath: String, outDir: String) {
     new nsc.Global(settings, reporter)
   }
 
-  def compile(uriAndText: Array[String]): Array[Array[String]] = {
+  override def apply(uriAndText: Array[String]): Array[Array[String]] = {
     reporter.reset()
     val sources = uriAndText.grouped(2).map { case Array(uri, text) =>
       new BatchSourceFile(new VirtualFile(uri), text.toCharArray)
@@ -39,10 +46,10 @@ final class BillScalaCompiler(classpath: String, outDir: String) {
         val start = if (pos.isRange) pos.start else pos.point
         val end = if (pos.isRange) pos.end else pos.point
         val severity = info.severity match {
-          case reporter.ERROR => "ERROR"
-          case reporter.WARNING => "WARNING"
-          case reporter.INFO => "INFO"
-          case _ => "HINT"
+          case reporter.ERROR => "1"
+          case reporter.WARNING => "2"
+          case reporter.INFO => "3"
+          case _ => "4"
         }
         Some(
           Array(
@@ -59,5 +66,5 @@ final class BillScalaCompiler(classpath: String, outDir: String) {
     }
   }
 
-  def hasErrors: Boolean = reporter.hasErrors
+  override def get(): java.lang.Boolean = reporter.hasErrors
 }
