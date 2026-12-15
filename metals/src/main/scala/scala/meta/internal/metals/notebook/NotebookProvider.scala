@@ -446,15 +446,13 @@ final class NotebookProvider(
     // concurrently with that change could otherwise be cached with the
     // wrong header after the change invalidated the cache.
     val withPrelude = almondApis.contains(ipynbPath)
-    combinedCache.get(ipynbPath).filter(_.hasPrelude == withPrelude) match {
-      case Some(cached) => cached
-      case None =>
-        val header =
-          if (withPrelude) AlmondApi.prelude + wrapperHeader
-          else wrapperHeader
-        val combined = computeCombined(header, cellPaths, withPrelude)
-        combinedCache.put(ipynbPath, combined)
-        combined
+    combinedCache.get(ipynbPath).filter(_.hasPrelude == withPrelude).getOrElse {
+      val header =
+        if (withPrelude) AlmondApi.prelude + wrapperHeader
+        else wrapperHeader
+      val combined = computeCombined(header, cellPaths, withPrelude)
+      combinedCache.put(ipynbPath, combined)
+      combined
     }
   }
 
