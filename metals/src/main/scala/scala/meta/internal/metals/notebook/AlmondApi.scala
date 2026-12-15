@@ -25,13 +25,23 @@ import scala.meta.internal.semver.SemVer
  */
 object AlmondApi {
 
-  final case class Jars(classpath: List[Path], sources: List[Path])
+  private[notebook] sealed trait AlmondJarResolution {
+    def toOption: Option[Jars] = this match {
+      case AlmondJarResolution.Ready(jars) => Some(jars)
+      case AlmondJarResolution.Unsupported | AlmondJarResolution.Downloading |
+          AlmondJarResolution.Failed =>
+        None
+    }
+  }
 
-  /**
-   * The outcome of resolving Almond API: None if this Almond version has none
-   * (it predates [[minimumVersion]]) or its jar couldn't be fetched.
-   */
-  private[notebook] type AlmondJarResolution = Option[Jars]
+  private[notebook] object AlmondJarResolution {
+    case object Unsupported extends AlmondJarResolution
+    case object Downloading extends AlmondJarResolution
+    case object Failed extends AlmondJarResolution
+    final case class Ready(jars: Jars) extends AlmondJarResolution
+  }
+
+  final case class Jars(classpath: List[Path], sources: List[Path])
 
   private val minimumVersion = "0.16.0"
 
@@ -50,7 +60,7 @@ object AlmondApi {
       almondVersion: String,
       scalaBinaryVersion: String,
   ): AlmondJarResolution =
-    if (!isSupported(almondVersion)) None
+    if (!isSupported(almondVersion)) AlmondJarResolution.Unsupported
     else
       resolved.getOrElseUpdate(
         (almondVersion, scalaBinaryVersion),
@@ -58,15 +68,19 @@ object AlmondApi {
       )
 
   /**
-   * What [[resolve]] would return, without blocking: None if the jar hasn't
-   * been fetched yet, so only [[resolve]] can tell.
+   * What [[resolve]] would return, without blocking:
+   * [[AlmondJarResolution.Downloading]] if the jar hasn't been fetched yet.
    */
   private[notebook] def resolvedNow(
       almondVersion: String,
       scalaBinaryVersion: String,
-  ): Option[AlmondJarResolution] =
-    if (!isSupported(almondVersion)) Some(None)
-    else resolved.get((almondVersion, scalaBinaryVersion))
+  ): AlmondJarResolution =
+    if (!isSupported(almondVersion)) AlmondJarResolution.Unsupported
+    else
+      resolved.getOrElse(
+        (almondVersion, scalaBinaryVersion),
+        AlmondJarResolution.Downloading,
+      )
 
   private def fetch(
       almondVersion: String,
@@ -83,10 +97,12 @@ object AlmondApi {
       scribe.warn(
         s"Could not fetch the Almond $almondVersion API for Scala $scalaBinaryVersion, notebook cells won't see it"
       )
-      None
+      AlmondJarResolution.Failed
     } else
       // Only for hover docs and go to definition, cells typecheck without it.
-      Some(Jars(classpath, download(Seq("sources")).filter(isSourcesJar)))
+      AlmondJarResolution.Ready(
+        Jars(classpath, download(Seq("sources")).filter(isSourcesJar))
+      )
   }
 
   private def isSourcesJar(path: Path): Boolean =

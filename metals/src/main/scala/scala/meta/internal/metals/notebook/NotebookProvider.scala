@@ -22,6 +22,7 @@ import scala.meta.internal.metals.TargetData
 import scala.meta.internal.metals.TextEdits
 import scala.meta.internal.metals.UserConfiguration
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
+import scala.meta.internal.metals.notebook.AlmondApi.AlmondJarResolution
 import scala.meta.io.AbsolutePath
 
 import ch.epfl.scala.{bsp4j => b}
@@ -256,11 +257,9 @@ final class NotebookProvider(
       scalaTarget.scalaVersion
     )
 
-    def update(jars: AlmondApi.AlmondJarResolution): Boolean = {
-      val next = for {
-        id <- target
-        jars <- jars
-      } yield (id, jars)
+    def update(jars: Option[AlmondApi.Jars]): Boolean = {
+      val next = target.zip(jars)
+
       val changed = almondApis.get(ipynbPath) != next
       if (changed) {
         next match {
@@ -276,23 +275,24 @@ final class NotebookProvider(
       case None => update(None)
       case Some(binary) =>
         AlmondApi.resolvedNow(version, binary) match {
-          case Some(jars) => update(jars)
-          case None =>
+          case AlmondJarResolution.Downloading =>
             // Until the download finishes, cells fall back to the new
             // target's plain compiler, not the previous target's API.
             if (
               almondApis.get(ipynbPath).exists(api => !target.contains(api._1))
             )
               update(None)
-            Future(AlmondApi.resolve(version, binary)).foreach { jars =>
+            Future(AlmondApi.resolve(version, binary)).foreach { resolution =>
               // Skip it if the notebook was closed, moved to another target
               // or configured for another Almond version in the meantime:
               // whatever changed that refreshes it itself.
               val stillCurrent = notebooks.contains(ipynbPath) &&
                 bestTarget(ipynbPath) == target &&
                 almondVersion() == version
-              if (stillCurrent && update(jars)) triggerDiagnostics(ipynbPath)
+              if (stillCurrent && update(resolution.toOption))
+                triggerDiagnostics(ipynbPath)
             }
+          case resolution => update(resolution.toOption)
         }
     }
   }
