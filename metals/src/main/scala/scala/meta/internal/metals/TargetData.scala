@@ -481,14 +481,13 @@ final class TargetData() {
       sourcesJar: AbsolutePath,
       target: BuildTargetIdentifier,
   ): Unit = {
-    val dealiasedSourcesJar = sourcesJar.dealias
-    sourceJarNameToJarFile(dealiasedSourcesJar.filename) = dealiasedSourcesJar
-    val acc =
-      inverseDependencySources.getOrElseUpdate(dealiasedSourcesJar, Set(target))
+    val source = if (sourcesJar.isJar) sourcesJar else sourcesJar.dealias
+    sourceJarNameToJarFile(source.filename) = source
+    val acc = inverseDependencySources.getOrElseUpdate(source, Set(target))
     dependencySourceBuildTargetsCache.clear()
     // avoid relatively expensive TrieMap updates if the target is already in the set
     if (!acc.contains(target)) {
-      inverseDependencySources(dealiasedSourcesJar) = acc + target
+      inverseDependencySources(source) = acc + target
     }
   }
 
