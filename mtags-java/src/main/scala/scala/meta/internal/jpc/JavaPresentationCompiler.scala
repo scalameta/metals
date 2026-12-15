@@ -346,6 +346,17 @@ case class JavaPresentationCompiler(
         request(params, util.Collections.emptyList[TextEdit]()) { pc =>
           new JavaReplaceTypeWithVarProvider(pc, params).textEdits().asJava
         }
+      case CodeActionId.ExtractValue =>
+        val selection =
+          if (codeActionPayload.isPresent())
+            codeActionPayload.get() match {
+              case range: lsp4j.Range => Some(range)
+              case _ => None
+            }
+          else None
+        request(params, util.Collections.emptyList[TextEdit]()) { pc =>
+          new JavaExtractValueProvider(pc, params, selection).textEdits().asJava
+        }
       case CodeActionId.InlineValue =>
         val default: Either[String, util.List[TextEdit]] =
           Right(util.Collections.emptyList[TextEdit]())
@@ -370,7 +381,8 @@ case class JavaPresentationCompiler(
       CodeActionId.ChangeVariableType,
       CodeActionId.InlineValue,
       CodeActionId.InsertInferredType,
-      CodeActionId.ReplaceTypeWithVar
+      CodeActionId.ReplaceTypeWithVar,
+      CodeActionId.ExtractValue
     ).asJava
   }
 
