@@ -14,8 +14,6 @@ import java.util
 import java.util.Collections
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
-import java.util.function.Function
-import java.util.function.Supplier
 import java.util.stream.Collectors
 
 import scala.collection.mutable
@@ -36,6 +34,10 @@ import scala.meta.internal.metals.RecursivelyDelete
 import scala.meta.internal.mtags
 import scala.meta.io.AbsolutePath
 
+import bill.api.BillCompiler
+import bill.api.BillDiagnostic
+import bill.api.BillDiagnostic.Severity
+import bill.api.BillSource
 import ch.epfl.scala.bsp4j as b
 import ch.epfl.scala.bsp4j.*
 import com.google.gson.GsonBuilder
@@ -78,22 +80,33 @@ object Bill {
   private class Scala2Compiler(classpath: String, outDir: String) {
     private val loader = new URLClassLoader(
       tests.BuildInfo.billCompilerClasspath.map(_.toURI.toURL).toArray,
-      ClassLoader.getPlatformClassLoader,
+      new SharedApiClassLoader,
     )
     private val compiler = loader
       .loadClass("bill.compiler.BillScalaCompiler")
       .getConstructor(classOf[String], classOf[String])
       .newInstance(classpath, outDir)
-    private val compileFunction =
-      compiler.asInstanceOf[Function[Array[String], Array[Array[String]]]]
+      .asInstanceOf[BillCompiler]
 
-    def compile(sources: List[(String, String)]): Array[Array[String]] =
-      compileFunction(
-        sources.flatMap { case (uri, text) => List(uri, text) }.toArray
-      )
+    def compile(sources: List[BillSource]): List[BillDiagnostic] =
+      compiler.compile(sources.asJava).asScala.toList
 
-    def hasErrors: Boolean =
-      compiler.asInstanceOf[Supplier[java.lang.Boolean]].get()
+    def hasErrors: Boolean = compiler.hasErrors()
+  }
+
+  /**
+   * Gives the classloader of the compiler the classes of `bill-api` from Bill
+   * and nothing else, so that both sides see the same interface.
+   */
+  private class SharedApiClassLoader
+      extends ClassLoader(ClassLoader.getPlatformClassLoader) {
+    override protected def loadClass(
+        name: String,
+        resolve: Boolean,
+    ): Class[?] =
+      if (name.startsWith("bill.api."))
+        classOf[BillCompiler].getClassLoader.loadClass(name)
+      else super.loadClass(name, resolve)
   }
 
   class Server() extends BuildServer with ScalaBuildServer {
@@ -283,8 +296,8 @@ object Bill {
     ): CompletableFuture[ResourcesResult] = ???
 
     private val hasError = mutable.Set.empty[String]
-    def publishDiagnostics(compilerDiagnostics: Array[Array[String]]): Unit = {
-      val byFile = compilerDiagnostics.groupBy(_(0))
+    def publishDiagnostics(compilerDiagnostics: List[BillDiagnostic]): Unit = {
+      val byFile = compilerDiagnostics.groupBy(_.uri)
       val fixedErrors = hasError.filterNot(byFile.contains)
       fixedErrors.foreach { uri =>
         client.onBuildPublishDiagnostics(
@@ -298,24 +311,20 @@ object Bill {
       }
       hasError --= fixedErrors
       byFile.foreach { (uri, rows) =>
-        val diagnostics = rows.map {
-          case Array(
-                _,
-                severity,
-                startLine,
-                startColumn,
-                endLine,
-                endColumn,
-                msg,
-              ) =>
-            val range = new b.Range(
-              new b.Position(startLine.toInt, startColumn.toInt),
-              new b.Position(endLine.toInt, endColumn.toInt),
-            )
-            val diagnostic = new Diagnostic(range, msg)
-            diagnostic.setSeverity(DiagnosticSeverity.forValue(severity.toInt))
-            diagnostic
-        }.toList
+        val diagnostics = rows.map { d =>
+          val range = new b.Range(
+            new b.Position(d.startLine, d.startColumn),
+            new b.Position(d.endLine, d.endColumn),
+          )
+          val diagnostic = new Diagnostic(range, d.message)
+          diagnostic.setSeverity(d.severity match {
+            case Severity.ERROR => DiagnosticSeverity.ERROR
+            case Severity.WARNING => DiagnosticSeverity.WARNING
+            case Severity.INFO => DiagnosticSeverity.INFORMATION
+            case Severity.HINT => DiagnosticSeverity.HINT
+          })
+          diagnostic
+        }
         val params =
           new PublishDiagnosticsParams(
             new TextDocumentIdentifier(uri),
@@ -337,7 +346,7 @@ object Bill {
         )
       }
       CompletableFuture.completedFuture {
-        val sources: List[(String, String)] =
+        val sources: List[BillSource] =
           if (Files.isDirectory(src)) {
             Files
               .walk(src)
@@ -348,7 +357,7 @@ object Bill {
               .map(path => {
                 val text =
                   new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
-                (path.toUri.toString, text)
+                new BillSource(path.toUri.toString, text)
               })
               .toList
           } else {

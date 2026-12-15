@@ -1209,6 +1209,17 @@ lazy val metalsDependencies = project
   )
   .disablePlugins(ScalafixPlugin)
 
+// The interface of the compiler of Bill, shared by the classloaders of Bill and of the compiler
+lazy val `bill-api` = project
+  .in(file("tests/bill-api"))
+  .settings(
+    publish / skip := true,
+    autoScalaLibrary := false,
+    crossPaths := false,
+    javacOptions := Seq("--release", "8"),
+  )
+  .disablePlugins(ScalafixPlugin)
+
 // The Scala 2.13 compiler that Bill uses, loaded in its own classloader
 lazy val `bill-compiler` = project
   .in(file("tests/bill-compiler"))
@@ -1218,6 +1229,7 @@ lazy val `bill-compiler` = project
     libraryDependencies +=
       "org.scala-lang" % "scala-compiler" % V.scala213,
   )
+  .dependsOn(`bill-api`)
   .disablePlugins(ScalafixPlugin)
 
 lazy val unit = project
@@ -1259,7 +1271,7 @@ lazy val unit = project
       },
     ),
   )
-  .dependsOn(mtest, metals)
+  .dependsOn(mtest, metals, `bill-api`)
   .enablePlugins(BuildInfoPlugin)
 
 lazy val slow = project
