@@ -24,7 +24,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
       - name: Create the aggregated test report
-        uses: dorny/test-reporter@a49bbc60f4a8d81cf3800a2307b345f7b841c22a
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525
         with:
           name: Aggregated test report
           path: "artifacts/**/target/test-reports/*.xml"
