@@ -52,9 +52,17 @@ object AlmondApi {
     catch { case NonFatal(_) => false }
 
   /**
+   * Forgets failures, allowing retries.
+   */
+  private[notebook] def forgetFailures(): Unit =
+    for ((key, AlmondJarResolution.Failed) <- resolved)
+      resolved.remove(key, AlmondJarResolution.Failed)
+
+  /**
    * Blocking, it may download the jar. Without a jar, cells are typechecked
-   * without the Almond API. Remembered either way, so a failure isn't
-   * retried on every cell edit.
+   * without the Almond API.
+   *
+   * Resolve caches failures too.
    */
   private[notebook] def resolve(
       almondVersion: String,

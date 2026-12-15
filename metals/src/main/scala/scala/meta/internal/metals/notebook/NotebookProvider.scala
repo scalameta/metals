@@ -84,6 +84,7 @@ final class NotebookProvider(
   def didOpen(
       params: DidOpenNotebookDocumentParams
   ): CellChanges = {
+
     val result = for {
       ipynbPath <- notebookPath(params.getNotebookDocument.getUri)
       languageById =
@@ -104,6 +105,8 @@ final class NotebookProvider(
         .toMapBy(_.getUri, _.getText)
     } yield {
       val closed = forgetNotebook(ipynbPath)
+      // Reopening a notebook retries an Almond API download that failed before.
+      AlmondApi.forgetFailures()
       val opened = registerCells(ipynbPath, order, scalaUris, initialText)
       reregisterTargetData(ipynbPath)
       triggerDiagnostics(ipynbPath)
@@ -211,6 +214,8 @@ final class NotebookProvider(
    * `Compilers.loadCompiler` to pick up its real classpath unmodified.
    * `combinedMarkerPath` is registered too, since `triggerDiagnostics` uses
    * that path for its own, separate `compilers().didChange` call.
+   *
+   * It also triggers a refresh of the Almond API.
    */
   private def reregisterTargetData(ipynbPath: AbsolutePath): Unit = {
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
