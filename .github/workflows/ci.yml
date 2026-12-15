@@ -45,7 +45,20 @@ jobs:
           git config --global user.email "ci@scalameta.org"
           git config --global user.name "CI Bot"
       - name: Run unit tests
+        # Shorter than the job timeout so that reports and heap dumps are still
+        # uploaded when a test hangs.
+        timeout-minutes: 25
         run: |
+          # Print thread dumps of all JVMs shortly before the step timeout, so
+          # that a hanging test can be diagnosed from the logs.
+          (
+            sleep $((23 * 60))
+            echo "::warning::Unit tests are still running after 23 minutes, dumping threads"
+            for pid in $(jps -q); do
+              echo "===== jstack $pid: $(jps -l | grep "^$pid ")"
+              jstack -l "$pid" || true
+            done
+          ) &
           bin/test.sh unit/test
         env:
           JAVA_VERSION: ${{ matrix.java }}
