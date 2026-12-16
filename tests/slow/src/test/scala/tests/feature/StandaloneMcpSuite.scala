@@ -1,7 +1,6 @@
 package tests.feature
 
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContextExecutorService
@@ -39,20 +38,14 @@ class StandaloneMcpSuite extends BaseLspSuite("standalone-metals-suite") {
   }
 
   override def afterAll(): Unit = {
-    ec.shutdown()
-    scheduledExecutor.shutdown()
-    try {
-      if (!ec.awaitTermination(5, TimeUnit.SECONDS)) {
-        ec.shutdownNow()
-      }
-      if (!scheduledExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
-        scheduledExecutor.shutdownNow()
-      }
-    } catch {
-      case _: InterruptedException =>
-        ec.shutdownNow()
-        scheduledExecutor.shutdownNow()
-    }
+    // munit may run `afterAll` on an `ec` thread (the one that completed the
+    // last test's Future), so awaiting `ec` termination here would only time
+    // out, and `shutdownNow` interrupts the current thread. Clear the flag:
+    // otherwise sbt 2's forked test worker closes its IPC channel on the next
+    // write and every following test event is lost.
+    ec.shutdownNow()
+    scheduledExecutor.shutdownNow()
+    Thread.interrupted()
   }
 
   test("standalone-mcp-service-initialization") {
