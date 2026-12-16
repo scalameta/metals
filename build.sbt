@@ -1,4 +1,3 @@
-import scala.util.Random
 import scala.collection.mutable
 import scala.sys.process._
 import Developers._
@@ -971,9 +970,13 @@ lazy val testSettings: Seq[Def.Setting[_]] = List(
   Test / javaOptions ++= sharedJavaOptions,
   Test / javaOptions ++= Seq(
     "-XX:-OmitStackTraceInFastThrow", "-Dmetals.telemetry=disabled",
-    "-Dmetals.env=testing", "-Xmx16G", "-XX:+HeapDumpOnOutOfMemoryError",
+    "-Dmetals.env=testing", "-XX:+HeapDumpOnOutOfMemoryError",
     "-XX:+ExitOnOutOfMemoryError",
   ),
+  // GitHub-hosted runners have 16GB of RAM shared with sbt and Bloop. With a
+  // 16GB test heap the runner swaps until the job times out instead of
+  // failing fast with a heap dump.
+  Test / javaOptions += (if (isCI) "-Xmx8G" else "-Xmx16G"),
 )
 
 def runMtagsPublishLocal(
@@ -1165,22 +1168,32 @@ lazy val protopc = project
   )
   .dependsOn(mtest, `mtags-protobuf`)
 
-def isInTestShard(name: String): Boolean = {
+/**
+ * Selects the suites to run in the current CI shard.
+ *
+ * Suites are assigned round-robin over their sorted names, so every shard
+ * gets the same number of suites (±1) and suites from the same package, which
+ * tend to have similar cost, are spread across shards.
+ */
+def testShardFilter(testNames: Seq[String]): Seq[TestOption] = {
   (
     Option(System.getenv("TEST_SHARD_COUNT")),
     Option(System.getenv("TEST_SHARD")),
   ) match {
     case (Some(shardCount), Some(oneBasedTestShard)) =>
       val testShard = oneBasedTestShard.toInt - 1
-      val nameShard = new Random(name.hashCode).nextInt(shardCount.toInt)
-      nameShard == testShard
+      val count = shardCount.toInt
+      val selected = testNames.sorted.zipWithIndex.collect {
+        case (name, index) if index % count == testShard => name
+      }.toSet
+      Seq(Tests.Filter(selected))
     case _ =>
       if (isCI) {
         throw new Exception(
           s"TEST_SHARD_COUNT and TEST_SHARD must be set when running in CI."
         )
       }
-      true
+      Nil
   }
 }
 
@@ -1218,9 +1231,7 @@ lazy val unit = project
     Test / scalafix :=
       (Test / scalafix).dependsOn(Test / copyResources).evaluated,
     testSettings,
-    Test / testOptions ++= Seq(
-      Tests.Filter(name => isInTestShard(name))
-    ),
+    Test / testOptions ++= testShardFilter((Test / definedTestNames).value),
     sharedSettings,
     libraryDependencies ++= List(
       "io.get-coursier" %% "coursier" % V.coursier, // for jars

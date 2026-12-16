@@ -12,6 +12,7 @@ import scala.annotation.unused
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContextExecutorService
 import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 import scala.meta as m
@@ -416,7 +417,7 @@ class Compilers(
     }
 
   def didClose(path: AbsolutePath): Unit = {
-    inFlightDidChange.remove(path).foreach(_.cancel())
+    inFlightDidChange.remove(path).foreach(_.token.cancel())
     loadCompiler(path).foreach(_.didClose(path.toNIO.toUri()))
   }
 
@@ -424,38 +425,40 @@ class Compilers(
     val maybeDiagnostics =
       for (pc <- loadCompiler(path))
         yield {
-          val token = new CompletableCancelToken()
-          inFlightDidChange.put(path, token).foreach(_.cancel())
-          timerProvider
-            .withTimer(
-              s"[${pc.buildTargetId()}] computed diagnostics",
-              reportStatus = false,
-              onlyIf = serverConfig.statistics.isDiagnostics,
-            ) {
-              didChangePc(
-                path,
-                shouldReturnDiagnostics =
-                  userConfig().presentationCompilerDiagnostics,
-                token,
-              )
-            }
-            .transformWith {
-              case Success((timer, result)) =>
-                metrics.recordEvent(
-                  Event
-                    .duration("diagnostics", timer.elapsed)
-                    .withLanguage(path.toJLanguage)
+          val request = startDiagnosticsRequest(path)
+          val token = request.token
+          completeWhenDone(request) {
+            timerProvider
+              .withTimer(
+                s"[${pc.buildTargetId()}] computed diagnostics",
+                reportStatus = false,
+                onlyIf = serverConfig.statistics.isDiagnostics,
+              ) {
+                didChangePc(
+                  path,
+                  shouldReturnDiagnostics =
+                    userConfig().presentationCompilerDiagnostics,
+                  token,
                 )
-                if (token.isCancelled) Future.successful(None)
-                else {
-                  diagnostics.publishDiagnosticsNotAdjusted(path, result)
-                  Future.successful(Some(result))
-                }
-              case Failure(_) if token.isCancelled =>
-                Future.successful(None)
-              case Failure(error) =>
-                Future.failed(error)
-            }
+              }
+              .transformWith {
+                case Success((timer, result)) =>
+                  metrics.recordEvent(
+                    Event
+                      .duration("diagnostics", timer.elapsed)
+                      .withLanguage(path.toJLanguage)
+                  )
+                  if (token.isCancelled) awaitNewerDiagnostics(path, request)
+                  else {
+                    diagnostics.publishDiagnosticsNotAdjusted(path, result)
+                    Future.successful(Some(result))
+                  }
+                case Failure(_) if token.isCancelled =>
+                  awaitNewerDiagnostics(path, request)
+                case Failure(error) =>
+                  Future.failed(error)
+              }
+          }
         }
 
     maybeDiagnostics.getOrElse {
@@ -464,8 +467,70 @@ class Compilers(
     }
   }
 
+  /**
+   * A diagnostics request for a single file.
+   *
+   * @param token cancelled when a newer request for the same file starts
+   * @param done completed once this request either published its diagnostics
+   *             or was cancelled
+   */
+  private case class DiagnosticsRequest(
+      token: CompletableCancelToken,
+      done: Promise[Unit],
+  )
+
   private val inFlightDidChange =
-    TrieMap.empty[AbsolutePath, CompletableCancelToken]
+    TrieMap.empty[AbsolutePath, DiagnosticsRequest]
+
+  private def startDiagnosticsRequest(
+      path: AbsolutePath
+  ): DiagnosticsRequest = {
+    val request =
+      DiagnosticsRequest(new CompletableCancelToken(), Promise[Unit]())
+    inFlightDidChange.put(path, request).foreach(_.token.cancel())
+    request
+  }
+
+  /**
+   * Completes `request.done` once `body` finishes, whatever the outcome, also
+   * when `body` throws before returning a future. Otherwise an older request
+   * waiting in [[awaitNewerDiagnostics]] would never complete.
+   *
+   * `done` is completed successfully even on failure: waiters only need to
+   * know that the request finished, and they check its token to see whether
+   * an even newer request replaced it.
+   */
+  private def completeWhenDone[T](
+      request: DiagnosticsRequest
+  )(body: => Future[T]): Future[T] = {
+    val result =
+      try body
+      catch { case NonFatal(error) => Future.failed(error) }
+    result.andThen { case _ => request.done.trySuccess(()) }
+  }
+
+  /**
+   * A cancelled `didFocus` request returns only once the request that replaced
+   * it is done, so that the diagnostics for the file are published by the time
+   * the returned future completes. For example, a compilation finishing right
+   * after `didFocus` triggers another `didFocus` for the focused document,
+   * which would otherwise make the first one return before anything is
+   * published.
+   */
+  private def awaitNewerDiagnostics(
+      path: AbsolutePath,
+      cancelled: DiagnosticsRequest,
+  ): Future[Option[List[Diagnostic]]] =
+    inFlightDidChange.get(path) match {
+      case Some(newer) if newer ne cancelled =>
+        newer.done.future.flatMap { _ =>
+          // the newer request might have been cancelled as well
+          if (newer.token.isCancelled) awaitNewerDiagnostics(path, newer)
+          else Future.successful(None)
+        }
+      case _ => Future.successful(None)
+    }
+
   private val diagnosticsDebouncerDelay: FiniteDuration =
     if (Testing.isEnabled) 0.millis
     else sys.Prop[Int]("metals.errors-delay").option.getOrElse(500).millis
@@ -478,37 +543,37 @@ class Compilers(
             for {
               file <- changedFiles.distinct
             } yield {
-              val token = new CompletableCancelToken()
-              inFlightDidChange.put(file, token).foreach { old =>
-                old.cancel()
-              }
-              timerProvider
-                .withTimer(
-                  "computed diagnostics",
-                  reportStatus = false,
-                  onlyIf = false,
-                ) {
-                  didChangePc(file, token = token)
-                }
-                .transformWith {
-                  case Success((timer, reportedDiagnostics)) =>
-                    metrics.recordEvent(
-                      Event
-                        .duration("diagnostics", timer.elapsed)
-                        .withLanguage(file.toJLanguage)
-                    )
-                    if (!token.isCancelled) {
-                      diagnostics.publishDiagnosticsNotAdjusted(
-                        file,
-                        reportedDiagnostics,
+              val request = startDiagnosticsRequest(file)
+              val token = request.token
+              completeWhenDone(request) {
+                timerProvider
+                  .withTimer(
+                    "computed diagnostics",
+                    reportStatus = false,
+                    onlyIf = false,
+                  ) {
+                    didChangePc(file, token = token)
+                  }
+                  .transformWith {
+                    case Success((timer, reportedDiagnostics)) =>
+                      metrics.recordEvent(
+                        Event
+                          .duration("diagnostics", timer.elapsed)
+                          .withLanguage(file.toJLanguage)
                       )
-                    }
-                    Future.unit
-                  case Failure(_) if token.isCancelled =>
-                    Future.unit
-                  case Failure(error) =>
-                    Future.failed(error)
-                }
+                      if (!token.isCancelled) {
+                        diagnostics.publishDiagnosticsNotAdjusted(
+                          file,
+                          reportedDiagnostics,
+                        )
+                      }
+                      Future.unit
+                    case Failure(_) if token.isCancelled =>
+                      Future.unit
+                    case Failure(error) =>
+                      Future.failed(error)
+                  }
+              }
             }
           _ <- Future.sequence(futures)
         } yield ()
