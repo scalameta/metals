@@ -375,7 +375,7 @@ class Compilers(
     }
 
   def loadedPresentationCompilerCount(): Int =
-    cache.values.count(_.await.isLoaded())
+    cache.values.count(_.current.exists(_.isLoaded()))
 
   override def cancel(): Unit = {
     presentationCompilerCache.invalidateAll()
