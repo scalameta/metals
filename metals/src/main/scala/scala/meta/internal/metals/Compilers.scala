@@ -418,7 +418,37 @@ class Compilers(
 
   def didClose(path: AbsolutePath): Unit = {
     inFlightDidChange.remove(path).foreach(_.token.cancel())
-    loadCompiler(path).foreach(_.didClose(path.toNIO.toUri()))
+    // Loading a compiler here can undo idle eviction. Even a cached compiler
+    // can start a fresh compiler session on didClose if it isn't loaded.
+    if (path.isScalaFilename || path.isJavaFilename) {
+      cachedCompiler(path)
+        .flatMap(_.current)
+        .filter(_.isLoaded())
+        .foreach(_.didClose(path.toNIO.toUri()))
+    }
+  }
+
+  private def cachedCompiler(
+      path: AbsolutePath
+  ): Option[MtagsPresentationCompiler] = {
+    worksheetsCache.get(path).orElse {
+      val target = buildTargets.inverseSources(path).orElse {
+        // Resolve the owner without regenerating a deleted Java outline.
+        if (path.isJavaFilename)
+          ProtoGeneratedJavaFiles
+            .protoPathFor(workspace, path)
+            .flatMap(buildTargets.inverseSources)
+        else None
+      }
+      target
+        .flatMap { id =>
+          val key =
+            if (path.isJavaFilename) PresentationCompilerKey.JavaBuildTarget(id)
+            else PresentationCompilerKey.ScalaBuildTarget(id)
+          cache.get(key)
+        }
+        .orElse(cache.get(PresentationCompilerKey.Default(path.toLanguage)))
+    }
   }
 
   def didFocus(path: AbsolutePath): Future[Option[List[Diagnostic]]] = {
