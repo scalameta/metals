@@ -492,7 +492,8 @@ object BazelMbtBuildSupport {
 
   private def isJvmSource(relativePath: String): Boolean =
     relativePath.endsWith(".java") ||
-      relativePath.endsWith(".scala")
+      relativePath.endsWith(".scala") ||
+      relativePath.endsWith(".kt")
 
   private def frameworkFromModuleIds(
       moduleIds: Seq[String]

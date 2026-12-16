@@ -50,13 +50,19 @@ object MbtTestClassVerifier {
   ): Boolean = {
     val doc =
       if (path.isScala) mtags.ScalaMtags.index(path.toInput, Scala3).index()
+      else if (path.isKotlinFilename)
+        new mtags.kotlin.KotlinMtags(path.toInput, includeMembers = false)(using
+          EmptyReportContext
+        ).index()
       else new mtags.JavacMtags(path.toInput)(using EmptyReportContext).index()
     val testClassSymbol =
       mtags.Symbol.fromToplevelClassName(testClass.className)
     doc.symbols.find { symbol =>
       symbol.symbol == testClassSymbol.value
     } match {
-      case Some(value) if !value.isAbstract =>
+      // A Kotlin sealed class is abstract.
+      case Some(value)
+          if !value.isAbstract && !(path.isKotlinFilename && value.isSealed) =>
         true
       case _ =>
         false
