@@ -268,8 +268,10 @@ class CompilersLspSuite
         server.server.loadedPresentationCompilerCount() > 0,
         "expected at least one loaded presentation compiler",
       )
-      // Advance time past the 30s idle timeout and trigger eviction
-      _ = fakeTime.elapse(31, TimeUnit.SECONDS)
+      // Sampling compiler metrics before the idle deadline must not extend it.
+      _ = fakeTime.elapse(29, TimeUnit.SECONDS)
+      _ = assert(server.server.loadedPresentationCompilerCount() > 0)
+      _ = fakeTime.elapse(2, TimeUnit.SECONDS)
       _ = server.server.evictIdleCompilers()
       _ = assertEquals(
         server.server.loadedPresentationCompilerCount(),
