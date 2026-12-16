@@ -320,22 +320,17 @@ object SbtBuildTool {
 
   /**
    * The runner script and its options, or `None` for the embedded launcher.
-   * An `sbt` found on `PATH` gets `--server` for sbt 2, as the embedded
-   * launcher does; a script set by the user is run as is.
+   * For sbt 2 the script gets `--server`, as the embedded launcher does; a
+   * script set by the user is expected to accept it too.
    */
   def scriptArgs(
       userScript: Option[String],
       pathScript: => Option[String],
       isSbt2: Boolean,
-  ): Option[List[String]] = {
-    val script = userScript match {
-      case Some(script) => Some(script.trim() -> Nil)
-      case None => pathScript.map(_.trim() -> serverArgs(isSbt2))
+  ): Option[List[String]] =
+    userScript.orElse(pathScript).map(_.trim()).collect {
+      case path if path.nonEmpty => path :: serverArgs(isSbt2)
     }
-    script.collect {
-      case (path, options) if path.nonEmpty => path :: options
-    }
-  }
 
   // Note: (ckipp01) first version was actually 1.4.0, but there is some issues
   // with bsp discovery with it. So we instead are going with 1.4.1 being the

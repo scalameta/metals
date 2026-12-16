@@ -18,12 +18,23 @@ class SbtScriptArgsSuite extends BaseSuite {
     )
   }
 
-  test("user-script") {
+  test("user-script-sbt-2") {
     assertEquals(
       SbtBuildTool.scriptArgs(
         Some(" /opt/my-sbt "),
         Some("/usr/bin/sbt"),
         isSbt2 = true,
+      ),
+      Some(List("/opt/my-sbt", "--server")),
+    )
+  }
+
+  test("user-script-sbt-1") {
+    assertEquals(
+      SbtBuildTool.scriptArgs(
+        Some(" /opt/my-sbt "),
+        Some("/usr/bin/sbt"),
+        isSbt2 = false,
       ),
       Some(List("/opt/my-sbt")),
     )
