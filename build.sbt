@@ -841,7 +841,6 @@ lazy val metals = project
       "sbt2Version" -> V.sbt2Version,
       "scalametaVersion" -> V.scalameta,
       "semanticdbVersion" -> V.semanticdb(scalaVersion.value),
-      "javaSemanticdbVersion" -> V.javaSemanticdb,
       "scalafmtVersion" -> V.scalafmt,
       "scalafixVersion" -> V.scalafix,
       "scalaCliVersion" -> V.scalaCli,
@@ -880,7 +879,7 @@ lazy val `sbt-metals` = project
     buildInfoPackage := "scala.meta.internal.sbtmetals",
     buildInfoKeys := Seq[BuildInfoKey](
       "semanticdbVersion" -> V.semanticdb(scalaVersion.value),
-      "javaSemanticdbVersion" -> V.javaSemanticdb,
+      "metalsVersion" -> version.value,
       "lastSupportedSemanticdb" -> SemanticDbSupport.last,
     ),
     scalaVersion := V.scala212,
@@ -1048,6 +1047,11 @@ def publishAllMtags(
       crossPublishLocal(head).dependsOn(publishAllMtags(tl))
   }
 }
+
+// Metals resolves `org.scalameta:semanticdb-javac:<metalsVersion>` at runtime,
+// so both the plugin and its `jsemanticdb` dependency need to be published.
+def publishJavaSemanticdb =
+  (`semanticdb-javac` / publishLocal).dependsOn(jsemanticdb / publishLocal)
 
 def publishBinaryMtags =
   (interfaces / publishLocal)
@@ -1258,6 +1262,12 @@ lazy val unit = project
           "mtagsClasspath" -> jars.map(_.data)
       },
     ),
+    Test / testOnly := (Test / testOnly)
+      .dependsOn(publishJavaSemanticdb)
+      .evaluated,
+    Test / test := (Test / test)
+      .dependsOn(publishJavaSemanticdb)
+      .value,
   )
   .dependsOn(mtest, metals)
   .enablePlugins(BuildInfoPlugin)
@@ -1274,6 +1284,7 @@ lazy val slow = project
         `sbt-metals` / publishLocal,
         `gradle-extractor` / publishLocal,
         publishBinaryMtags,
+        publishJavaSemanticdb,
       )
       .evaluated,
     Test / test := (Test / test)
@@ -1282,6 +1293,7 @@ lazy val slow = project
         `maven-metals` / publishLocal,
         `gradle-extractor` / publishLocal,
         publishBinaryMtags,
+        publishJavaSemanticdb,
       )
       .value,
   )
