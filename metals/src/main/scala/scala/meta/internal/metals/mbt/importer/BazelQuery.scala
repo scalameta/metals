@@ -126,6 +126,7 @@ object BazelQuery {
     List(
       "scala_library", "java_library", "scala_binary", "java_binary",
       "scala_test", "java_test", "scala_import", "java_import",
+      "kt_jvm_library", "kt_jvm_binary", "kt_jvm_test", "kt_jvm_import",
     )
 
 }
