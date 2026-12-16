@@ -953,6 +953,21 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     "c8" -> "implicitly[almond.api.JupyterApi].silent(true)",
   )
 
+  // `nextCellDiagnostics` only warns on timeout, so a cell with nothing
+  // published must not count as clean: require an empty list for each.
+  private def cellsPublishedClean(ids: Seq[String]): Boolean =
+    ids.forall(id => client.diagnostics.get(cellPath(id)).contains(Seq.empty))
+
+  private def assertCellsPublishedClean(ids: Seq[String])(implicit
+      loc: munit.Location
+  ): Unit =
+    for (id <- ids)
+      assertEquals(
+        client.diagnostics.get(cellPath(id)),
+        Some(Seq.empty),
+        s"cell $id should have empty diagnostics published",
+      )
+
   private def checkAlmondApi(name: String, scalaVersion: Option[String])(
       implicit loc: munit.Location
   ): Unit =
@@ -975,18 +990,9 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
         // last one's waiter sees every cell's final diagnostics.
         _ <- nextCellDiagnostics(
           cellPath(almondApiCells.last._1),
-          _ =>
-            almondApiCells.forall { case (id, _) =>
-              client.diagnostics.getOrElse(cellPath(id), Seq.empty).isEmpty
-            },
+          _ => cellsPublishedClean(almondApiCells.map(_._1)),
         )
-      } yield
-        for ((id, _) <- almondApiCells)
-          assertEquals(
-            client.diagnostics.getOrElse(cellPath(id), Seq.empty),
-            Seq.empty,
-            s"cell $id",
-          )
+      } yield assertCellsPublishedClean(almondApiCells.map(_._1))
     }
 
   checkAlmondApi("almond-api-is-in-scope", scalaVersion = None)
@@ -1011,18 +1017,9 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
       )
       _ <- nextCellDiagnostics(
         cellPath("c3"),
-        _ =>
-          Seq("c1", "c2", "c3").forall { id =>
-            client.diagnostics.getOrElse(cellPath(id), Seq.empty).isEmpty
-          },
+        _ => cellsPublishedClean(Seq("c1", "c2", "c3")),
       )
-    } yield
-      for (id <- Seq("c1", "c2", "c3"))
-        assertEquals(
-          client.diagnostics.getOrElse(cellPath(id), Seq.empty),
-          Seq.empty,
-          s"cell $id",
-        )
+    } yield assertCellsPublishedClean(Seq("c1", "c2", "c3"))
   }
 
   test("almond-api-hover-and-completion") {
