@@ -1119,4 +1119,71 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     )
   }
 
+  /**
+   * A notebook using the notebook's own compiler (the Almond API resolved,
+   * proven by the `Html` cell typechecking) with cell `c1` referring to
+   * documented project code, `a.A.foo`.
+   */
+  private def openNotebookUsingProjectCode(): Future[Unit] =
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/a/A.scala
+            |package a
+            |object A {
+            |  /** Documented foo. */
+            |  def foo: Int = 1
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      // Compiles `a`, putting `a.A` on the cells' classpath.
+      _ <- server.didOpen("a/src/main/scala/a/A.scala")
+      _ = openNotebook(
+        "c0" -> "Html(\"<b>bold</b>\")",
+        "c1" -> "val n = a.A.foo",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c1"),
+        d =>
+          d.isEmpty &&
+            client.diagnostics.get(cellPath("c0")).contains(Seq.empty),
+      )
+    } yield assertEquals(
+      client.diagnostics.get(cellPath("c0")),
+      Some(Seq.empty),
+      "the Almond API should be available",
+    )
+
+  test("project-definition-from-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      locations <- definitionAt("c1", 0, 13)
+    } yield {
+      assert(!locations.isEmpty, "expected a definition location for a.A.foo")
+      val location = locations.get(0)
+      assertEquals(
+        location.getUri,
+        server.toPath("a/src/main/scala/a/A.scala").toURI.toString,
+      )
+      assertEquals(location.getRange.getStart.getLine, 3)
+    }
+  }
+
+  test("project-scaladoc-hover-from-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      hover <- hoverAt("c1", 0, 13, "val n = a.A.foo")
+    } yield assert(
+      hover.contains("Documented foo"),
+      s"expected scaladoc in hover, got:\n$hover",
+    )
+  }
+
 }
