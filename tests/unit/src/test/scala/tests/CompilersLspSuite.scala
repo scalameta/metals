@@ -242,23 +242,24 @@ class CompilersLspSuite
     } yield ()
   }
 
-  test("evict-idle-pc") {
+  private def openWithCompletion(): Future[String] = {
     cleanWorkspace()
+    val file = "a/src/main/scala/a/A.scala"
     for {
       _ <- initialize(
-        """/metals.json
-          |{
-          |  "a": {}
-          |}
-          |/a/src/main/scala/a/A.scala
-          |package a
-          |class A {
-          |  // @@
-          |  def hello() = 42
-          |}
-          |""".stripMargin
+        s"""/metals.json
+           |{
+           |  "a": {}
+           |}
+           |/$file
+           |package a
+           |class A {
+           |  // @@
+           |  def hello() = 42
+           |}
+           |""".stripMargin
       )
-      _ <- server.didOpen("a/src/main/scala/a/A.scala")
+      _ <- server.didOpen(file)
       _ = assertNoDiagnostics()
       _ <- assertCompletion(
         "hell@@",
@@ -268,6 +269,24 @@ class CompilersLspSuite
         server.server.loadedPresentationCompilerCount() > 0,
         "expected at least one loaded presentation compiler",
       )
+    } yield file
+  }
+
+  test("close-after-eviction") {
+    for {
+      file <- openWithCompletion()
+      _ = fakeTime.elapse(31, TimeUnit.SECONDS)
+      _ = server.server.evictIdleCompilers()
+      cache = server.server.compilers.jcache
+      _ = assert(cache.isEmpty)
+      _ <- server.didClose(file)
+      _ = assert(cache.isEmpty, "closing a file recreated its compiler")
+    } yield ()
+  }
+
+  test("evict-idle-pc") {
+    for {
+      _ <- openWithCompletion()
       // Sampling compiler metrics before the idle deadline must not extend it.
       _ = fakeTime.elapse(29, TimeUnit.SECONDS)
       _ = assert(server.server.loadedPresentationCompilerCount() > 0)
