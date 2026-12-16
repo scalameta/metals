@@ -18,6 +18,7 @@ import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.io.AbsolutePath
 
 import com.sun.source.tree.AnnotationTree
+import com.sun.source.tree.BlockTree
 import com.sun.source.tree.ClassTree
 import com.sun.source.tree.CompilationUnitTree
 import com.sun.source.tree.IdentifierTree
@@ -188,6 +189,18 @@ class JavaTrees(buffers: Buffers) {
         visitor.result
       }
     } yield result
+
+  /** Whether `pos` is inside a block, the only place for local variables. */
+  def isInsideBlock(source: AbsolutePath, pos: l.Position): Boolean =
+    (for {
+      text <- text(source)
+      tree <- get(source)
+      block <- {
+        val visitor = new EnclosingBlockFinder(tree, text, pos)
+        visitor.scan(tree, ())
+        visitor.result
+      }
+    } yield block).isDefined
 
   def findTypeCast(
       source: AbsolutePath,
@@ -645,6 +658,18 @@ class JavaTrees(buffers: Buffers) {
         }
         super.visitClass(node, p)
       }
+    }
+  }
+
+  private class EnclosingBlockFinder(
+      cu: CompilationUnitTree,
+      text: String,
+      targetPos: l.Position,
+  ) extends EnclosingFinder[BlockTree](cu, text, targetPos) {
+    override def visitBlock(node: BlockTree, p: Unit): Unit = {
+      if (positionContains(targetOffset, pos.startPos(node), pos.endPos(node)))
+        _result = Some(node)
+      super.visitBlock(node, p)
     }
   }
 

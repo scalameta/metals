@@ -1,6 +1,6 @@
 package scala.meta.internal.mtags
 
-import java.nio.file.Paths
+import java.net.URI
 import java.util.Optional
 
 import scala.annotation.tailrec
@@ -1284,7 +1284,7 @@ class ScalaToplevelMtags(
           failMessage(expected),
           s"expected $expected; obtained $currentToken",
           id = Optional.of(s"""${input.path}:${newPosition}"""),
-          path = Optional.of(Paths.get(input.path).toUri())
+          path = Optional.of(URI.create(input.path))
         )
       )
   }

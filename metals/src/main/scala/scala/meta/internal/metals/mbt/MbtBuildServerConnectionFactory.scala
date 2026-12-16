@@ -54,9 +54,16 @@ abstract class MbtBuildServerConnectionFactory(
   override protected def connect()(using
       ec: ExecutionContextExecutorService
   ): Future[SocketConnection] = Future.successful {
-    val clientInput = new PipedInputStream()
+    // The default PipedInputStream buffer is 1 KB, which makes transferring
+    // large BSP responses (hundreds of MB for big Bazel workspaces) very slow
+    // since the writer and reader hand off data 1 KB at a time.
+    val clientInput = new PipedInputStream(
+      MbtBuildServerConnectionFactory.PipeBufferSize
+    )
     val serverOutput = new PipedOutputStream(clientInput)
-    val serverInput = new PipedInputStream()
+    val serverInput = new PipedInputStream(
+      MbtBuildServerConnectionFactory.PipeBufferSize
+    )
     val clientOutput = new PipedOutputStream(serverInput)
     val finished = Promise[Unit]()
     def eagerBuild() = {
@@ -101,4 +108,8 @@ abstract class MbtBuildServerConnectionFactory(
     )
   }
 
+}
+
+object MbtBuildServerConnectionFactory {
+  private val PipeBufferSize: Int = 1 << 20 // 1 MB
 }

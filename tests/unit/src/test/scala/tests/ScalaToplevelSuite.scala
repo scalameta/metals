@@ -883,4 +883,14 @@ class ScalaToplevelSuite extends BaseToplevelSuite {
     mode = All,
     dialect = dialects.Scala3,
   )
+
+  check(
+    "broken",
+    """|package a
+       |class B
+       |object
+       |""".stripMargin,
+    List("a/B#"),
+    errorExpected = true,
+  )
 }

@@ -46,6 +46,8 @@ class JavaExtractMethodLspSuite
        |}
        |""".stripMargin,
     fileName = "Example.java",
+    // an expression selection also offers "Extract expression as local variable"
+    filterAction = _.getTitle() == JavaExtractMethodCodeAction.title("main"),
   )
 
   check(
