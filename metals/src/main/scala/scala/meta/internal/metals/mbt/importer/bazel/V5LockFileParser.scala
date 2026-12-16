@@ -58,12 +58,29 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
       .filter(_.isJsonPrimitive)
       .map(_.getAsString)
 
-    // `"shasums": {"jar": null}` marks an artifact without a JAR (e.g. a POM-only
-    // dependency), so there is nothing to look up. Entries without `shasums` are still looked up.
-    val hasNoJar = Option(info.get("shasums"))
+    val shasums = Option(info.get("shasums"))
       .filter(_.isJsonObject)
       .map(_.getAsJsonObject)
-      .exists(shasums => shasums.has("jar") && shasums.get("jar").isJsonNull)
+
+    // `"shasums": {"jar": null}` marks an artifact without a JAR (e.g. a POM-only
+    // dependency), so there is nothing to look up. Entries without `shasums` are still looked up.
+    val hasNoJar =
+      shasums.exists(s => s.has("jar") && s.get("jar").isJsonNull)
+
+    // Some artifacts have no plain JAR, only classifier JARs, e.g.
+    // `"shasums": {"uber": "...", "sources": "..."}` or platform-specific
+    // `{"linux-x86_64": "...", "linux-aarch_64": "..."}`. rules_jvm_external
+    // fetches those into per-classifier repositories, and usually only some
+    // of them (e.g. the one matching the host platform) are on disk.
+    val jarClassifiers = shasums match {
+      case Some(s) if !s.has("jar") =>
+        s.keySet()
+          .asScala
+          .toSeq
+          .filterNot(V5LockFileParser.nonJarClassifiers)
+          .sorted
+      case _ => Nil
+    }
 
     version.flatMap { v =>
       if (v.contains("SNAPSHOT")) {
@@ -81,7 +98,19 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
 
           // Find JAR file path
           val jarPath =
-            findJarPath(groupId, artifactId, v, repositoryNames, extDirs)
+            if (jarClassifiers.isEmpty)
+              findJarPath(groupId, artifactId, v, repositoryNames, extDirs)
+            else
+              jarClassifiers.view.flatMap { classifier =>
+                findClassifierJarPath(
+                  groupId,
+                  artifactId,
+                  v,
+                  classifier,
+                  repositoryNames,
+                  extDirs,
+                )
+              }.headOption
 
           val module = jarPath.map { jar =>
             val sourcesPath =
@@ -105,4 +134,11 @@ class V5LockFileParser private[bazel] (artifacts: JsonObject)
     }
   }
 
+}
+
+object V5LockFileParser {
+
+  /** `shasums` keys that don't hold the artifact's classes. */
+  private val nonJarClassifiers: Set[String] =
+    Set("sources", "jar_sources", "javadoc")
 }

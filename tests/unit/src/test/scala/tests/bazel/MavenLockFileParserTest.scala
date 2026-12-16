@@ -341,15 +341,15 @@ class MavenLockFileParserTest extends BaseSuite {
     val workspaceRoot =
       AbsolutePath(Files.createTempDirectory("warn-flood-test"))
     val previousLogger = scribe.Logger.root
-    val warnings = ListBuffer.empty[String]
+    val debugs = ListBuffer.empty[String]
     val capturingWriter = new Writer {
       override def write(
           record: LogRecord,
           output: LogOutput,
           outputFormat: OutputFormat,
       ): Unit = {
-        if (record.level.value >= Level.Warn.value) {
-          warnings += output.plainText
+        if (record.level.value >= Level.Debug.value) {
+          debugs += output.plainText
         }
       }
     }
@@ -385,7 +385,7 @@ class MavenLockFileParserTest extends BaseSuite {
         .get
         .parse(Seq("maven"), Seq(scanned))
       assertEquals(resolvedOut.size, 1)
-      assertEquals(warnings.toList, Nil)
+      assertEquals(debugs.toList, Nil)
 
       // Case 2: 3 missing binary JARs -> exactly 1 summary warning (not 2-4 per artifact)
       val missingJson = gson.fromJson(
@@ -404,10 +404,10 @@ class MavenLockFileParserTest extends BaseSuite {
         .get
         .parse(Seq("maven"), Seq(scanned))
       assertEquals(missingOut, Seq.empty)
-      assertEquals(warnings.size, 1)
+      assertEquals(debugs.size, 1)
       assert(
-        warnings.head.contains("3 Maven artifact JAR(s) not found locally"),
-        s"Unexpected warning: ${warnings.head}",
+        debugs.head.contains("3 Maven artifact JAR(s) not found locally"),
+        s"Unexpected warning: ${debugs.head}",
       )
 
       // Case 3: explicit `"jar": null` is skipped (not reported as missing),
@@ -439,16 +439,16 @@ class MavenLockFileParserTest extends BaseSuite {
         nullJarOut.map(_.id),
         Seq("org.example.wrapped9025:no-sources:9999.0-empty"),
       )
-      assertEquals(warnings.size, 2)
+      assertEquals(debugs.size, 2)
       assert(
-        warnings.last.contains(
+        debugs.last.contains(
           "1 Maven artifact JAR(s) not found locally: org.example.nonexistent9025:missing-d:0.0.1"
         ),
-        s"Unexpected warning: ${warnings.last}",
+        s"Unexpected warning: ${debugs.last}",
       )
       assert(
-        !warnings.last.contains("pom-only"),
-        s"Unexpected warning: ${warnings.last}",
+        !debugs.last.contains("pom-only"),
+        s"Unexpected warning: ${debugs.last}",
       )
     } finally {
       previousLogger.replace()
@@ -487,6 +487,75 @@ class MavenLockFileParserTest extends BaseSuite {
             jar.toURI.toString,
             null,
           )
+        ),
+      )
+    } finally {
+      workspaceRoot.deleteRecursively()
+    }
+  }
+
+  test("classifier-only-artifacts") {
+    val workspaceRoot =
+      AbsolutePath(Files.createTempDirectory("classifier-only-test"))
+    try {
+      val extDir = workspaceRoot.resolve("external")
+      extDir.resolve("rules_jvm_external++maven+maven").createDirectories()
+      val uberJar = extDir.resolve(
+        "rules_jvm_external++maven+com_cedarpolicy_cedar_java_uber_4_9_0/file/v1/com/cedarpolicy/cedar-java/4.9.0/cedar-java-4.9.0-uber.jar"
+      )
+      // Only the platform jar matching the host gets fetched
+      val epollJar = extDir.resolve(
+        "rules_jvm_external++maven+io_netty_netty_transport_native_epoll_linux_x86_64_4_1_138_Final/file/v1/io/netty/netty-transport-native-epoll/4.1.138.Final/netty-transport-native-epoll-4.1.138.Final-linux-x86_64.jar"
+      )
+      val gsonJar = extDir.resolve(
+        "rules_jvm_external++maven+com_google_code_gson_gson_2_10_1/file/v1/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar"
+      )
+      Seq(uberJar, epollJar, gsonJar).foreach(
+        _.writeBytes(Array.emptyByteArray)
+      )
+      val lockJson = gson.fromJson(
+        """|{
+           |  "artifacts": {
+           |    "com.cedarpolicy:cedar-java": {
+           |      "shasums": { "sources": "d2ff", "uber": "02fa" },
+           |      "version": "4.9.0"
+           |    },
+           |    "io.netty:netty-transport-native-epoll": {
+           |      "shasums": { "linux-aarch_64": "e641", "linux-x86_64": "6455", "sources": "0880" },
+           |      "version": "4.1.138.Final"
+           |    },
+           |    "com.google.code.gson:gson": {
+           |      "shasums": { "jar": "4241" },
+           |      "version": "2.10.1"
+           |    }
+           |  }
+           |}
+           |""".stripMargin,
+        classOf[JsonObject],
+      )
+      val scanned = ScannedExtDir(extDir, extDir.list.toList)
+      val modules = MavenLockFileParser
+        .create(lockJson)
+        .get
+        .parse(Seq("maven"), Seq(scanned))
+      assertEquals(
+        modules,
+        Seq(
+          MbtDependencyModule(
+            "com.cedarpolicy:cedar-java:4.9.0",
+            uberJar.toURI.toString,
+            null,
+          ),
+          MbtDependencyModule(
+            "io.netty:netty-transport-native-epoll:4.1.138.Final",
+            epollJar.toURI.toString,
+            null,
+          ),
+          MbtDependencyModule(
+            "com.google.code.gson:gson:2.10.1",
+            gsonJar.toURI.toString,
+            null,
+          ),
         ),
       )
     } finally {
