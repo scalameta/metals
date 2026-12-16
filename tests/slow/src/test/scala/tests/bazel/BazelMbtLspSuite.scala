@@ -850,6 +850,14 @@ class BazelMbtLspSuite
     } yield ()
   }
 
+  private def writeEmptyJar(path: AbsolutePath): Unit = {
+    val jos = new java.util.jar.JarOutputStream(
+      new java.io.FileOutputStream(path.toString),
+      new java.util.jar.Manifest(),
+    )
+    jos.close()
+  }
+
   private def scalaImportBazelWorkspaceLayout: String =
     """|/.bazelproject
        |targets:
@@ -902,13 +910,6 @@ class BazelMbtLspSuite
           bazelVersion,
         ),
         runAdditionalCommands = { workspace =>
-          def writeEmptyJar(path: AbsolutePath): Unit = {
-            val jos = new java.util.jar.JarOutputStream(
-              new java.io.FileOutputStream(path.toString),
-              new java.util.jar.Manifest(),
-            )
-            jos.close()
-          }
           writeEmptyJar(workspace.resolve("third_party/mylib.jar"))
           writeEmptyJar(workspace.resolve("third_party/mylib-sources.jar"))
           writeEmptyJar(workspace.resolve("third_party/myother.jar"))
@@ -952,6 +953,229 @@ class BazelMbtLspSuite
             |      "dependencyModules": [
             |        "third_party:mylib.jar:local",
             |        "third_party:myother.jar:local"
+            |      ],
+            |      "scalaVersion": "2.13.18",
+            |      "dependsOn": [
+            |        "//third_party"
+            |      ],
+            |      "classDirectories": []
+            |    }
+            |  },
+            |  "uncheckedSources": []
+            |}""".stripMargin,
+      )
+    } yield ()
+  }
+
+  private def kotlinBazelWorkspaceLayout: String =
+    """|/.bazelproject
+       |targets:
+       |    //...
+       |
+       |/third_party/BUILD
+       |load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_import")
+       |
+       |kt_jvm_import(
+       |    name = "kotlinlib",
+       |    jar = "kotlinlib.jar",
+       |    srcjar = "kotlinlib-sources.jar",
+       |    visibility = ["//visibility:public"],
+       |)
+       |
+       |kt_jvm_import(
+       |    name = "kotlinother",
+       |    jars = ["kotlinother.jar"],
+       |    visibility = ["//visibility:public"],
+       |)
+       |
+       |/lib/BUILD
+       |load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
+       |
+       |kt_jvm_library(
+       |    name = "lib",
+       |    srcs = ["Lib.kt"],
+       |    deps = ["//third_party:kotlinlib", "//third_party:kotlinother"],
+       |    visibility = ["//visibility:public"],
+       |)
+       |
+       |/lib/Lib.kt
+       |package lib
+       |
+       |fun greeting(): String = "hello"
+       |
+       |/javalib/BUILD
+       |java_library(
+       |    name = "javalib",
+       |    srcs = ["Use.java"],
+       |    deps = ["//third_party:kotlinlib"],
+       |)
+       |
+       |/javalib/Use.java
+       |package javalib;
+       |
+       |public class Use {}
+       |
+       |/app/BUILD
+       |load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary")
+       |
+       |kt_jvm_binary(
+       |    name = "main",
+       |    srcs = ["Main.kt"],
+       |    main_class = "app.MainKt",
+       |    deps = ["//lib"],
+       |)
+       |
+       |/app/Main.kt
+       |package app
+       |
+       |fun main() = println(lib.greeting())
+       |
+       |/apptest/BUILD
+       |load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_test")
+       |
+       |kt_jvm_test(
+       |    name = "main_test",
+       |    srcs = ["MainTest.kt"],
+       |    test_class = "apptest.MainTest",
+       |    deps = ["//lib"],
+       |)
+       |
+       |/apptest/MainTest.kt
+       |package apptest
+       |
+       |class MainTest
+       |""".stripMargin
+
+  test("bazel-import-mbt-kotlin") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        BazelBuildLayout(
+          kotlinBazelWorkspaceLayout,
+          V.scala213,
+          bazelVersion,
+        ),
+        runAdditionalCommands = { workspace =>
+          workspace
+            .resolve("MODULE.bazel")
+            .appendText(
+              "\nbazel_dep(name = \"rules_kotlin\", version = \"1.9.6\")\n"
+            )
+          writeEmptyJar(workspace.resolve("third_party/kotlinlib.jar"))
+          writeEmptyJar(workspace.resolve("third_party/kotlinlib-sources.jar"))
+          writeEmptyJar(workspace.resolve("third_party/kotlinother.jar"))
+        },
+      )
+      _ <- server.headServer.connectionProvider.buildServerPromise.future
+      mbtFile = workspace.resolve(".metals/mbt.json").readText
+      _ = assert(mbtFile.contains("/bin/app/main.jar\""), mbtFile)
+      _ = assert(mbtFile.contains("/bin/apptest/main_test.jar\""), mbtFile)
+      _ = assert(
+        mbtFile.contains("/third_party/kotlinlib-sources.jar\""),
+        mbtFile,
+      )
+      _ = assertNoDiff(
+        escapeMbtFile(mbtFile),
+        s"""|{
+            |  "dependencyModules": [
+            |    {
+            |      "id": "third_party:kotlinlib.jar:local",
+            |      "jar": "<jar-path>",
+            |      "sources": "<sources-path>"
+            |    },
+            |    {
+            |      "id": "third_party:kotlinother.jar:local",
+            |      "jar": "<jar-path>"
+            |    }
+            |  ],
+            |  "namespaces": {
+            |    "//apptest": {
+            |      "sources": [
+            |        "apptest/MainTest.kt"
+            |      ],
+            |      "scalacOptions": [],
+            |      "javacOptions": [],
+            |      "dependencyModules": [
+            |        "third_party:kotlinlib.jar:local",
+            |        "third_party:kotlinother.jar:local"
+            |      ],
+            |      "scalaVersion": "2.13.18",
+            |      "dependsOn": [
+            |        "//lib"
+            |      ],
+            |      "classDirectories": ["<classDirectories-path>"],
+            |      "configurations": [
+            |        "//apptest:main_test"
+            |      ],
+            |      "testClasses": [
+            |        {
+            |          "className": "apptest.MainTest",
+            |          "sourcePath": "apptest/MainTest.kt",
+            |          "configuration": "//apptest:main_test"
+            |        }
+            |      ]
+            |    },
+            |    "//third_party": {
+            |      "sources": [],
+            |      "scalacOptions": [],
+            |      "javacOptions": [],
+            |      "dependencyModules": [
+            |        "third_party:kotlinlib.jar:local",
+            |        "third_party:kotlinother.jar:local"
+            |      ],
+            |      "scalaVersion": "2.13.18",
+            |      "dependsOn": [],
+            |      "classDirectories": []
+            |    },
+            |    "//lib": {
+            |      "sources": [
+            |        "lib/Lib.kt"
+            |      ],
+            |      "scalacOptions": [],
+            |      "javacOptions": [],
+            |      "dependencyModules": [
+            |        "third_party:kotlinlib.jar:local",
+            |        "third_party:kotlinother.jar:local"
+            |      ],
+            |      "scalaVersion": "2.13.18",
+            |      "dependsOn": [
+            |        "//third_party"
+            |      ],
+            |      "classDirectories": []
+            |    },
+            |    "//app": {
+            |      "sources": [
+            |        "app/Main.kt"
+            |      ],
+            |      "scalacOptions": [],
+            |      "javacOptions": [],
+            |      "dependencyModules": [
+            |        "third_party:kotlinlib.jar:local",
+            |        "third_party:kotlinother.jar:local"
+            |      ],
+            |      "scalaVersion": "2.13.18",
+            |      "dependsOn": [
+            |        "//lib"
+            |      ],
+            |      "classDirectories": ["<classDirectories-path>"],
+            |      "configurations": [
+            |        "//app:main"
+            |      ],
+            |      "mainClasses": [
+            |        {
+            |          "className": "app.MainKt",
+            |          "configuration": "//app:main"
+            |        }
+            |      ]
+            |    },
+            |    "//javalib": {
+            |      "sources": [
+            |        "javalib/Use.java"
+            |      ],
+            |      "scalacOptions": [],
+            |      "javacOptions": [],
+            |      "dependencyModules": [
+            |        "third_party:kotlinlib.jar:local"
             |      ],
             |      "scalaVersion": "2.13.18",
             |      "dependsOn": [
