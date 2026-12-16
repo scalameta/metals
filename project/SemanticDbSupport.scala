@@ -1,5 +1,3 @@
-import scala.jdk.CollectionConverters._
-
 object SemanticDbSupport {
 
   private val Scala211Versions = getVersions(2, 11, 12 to 12)
@@ -11,59 +9,51 @@ object SemanticDbSupport {
   private val AllScalaVersions =
     Scala213Versions ++ Scala212Versions ++ Scala211Versions
 
-  private val latestVersion = Version
-    .parse(V.scalameta)
-    .getOrElse(sys.error("Failed to parse V.scalameta version"))
+  /**
+   * The last semanticdb-scalac release for Scala versions which are no longer
+   * published with V.scalameta. All other versions use V.scalameta.
+   *
+   * This used to be computed by querying Maven Central on every build load,
+   * which got rate limited on CI (HTTP 429). To update it after changing
+   * V.scalameta, check the latest version for each Scala version with:
+   *
+   *   cs complete-dep org.scalameta:semanticdb-scalac_<scala-version>:
+   *
+   * NOTE: When updating supported Scala versions, ensure V.scalameta is recent
+   * enough to have semanticdb-scalac published for those versions. This is
+   * especially important when sbt updates its meta-build Scala version.
+   */
+  private val lastPublished: Map[String, String] = Map(
+    "2.11.12" -> "4.16.2",
+    "2.12.9" -> "4.8.4",
+    "2.12.10" -> "4.8.4",
+    "2.12.11" -> "4.8.4",
+    "2.12.12" -> "4.8.4",
+    "2.12.13" -> "4.8.4",
+    "2.12.14" -> "4.8.4",
+    "2.12.15" -> "4.9.0",
+    "2.12.16" -> "4.9.9",
+    "2.12.17" -> "4.14.2",
+    "2.13.1" -> "4.8.4",
+    "2.13.2" -> "4.8.4",
+    "2.13.3" -> "4.8.4",
+    "2.13.4" -> "4.8.4",
+    "2.13.5" -> "4.8.4",
+    "2.13.6" -> "4.8.4",
+    "2.13.7" -> "4.8.4",
+    "2.13.8" -> "4.8.10",
+    "2.13.9" -> "4.9.0",
+    "2.13.10" -> "4.9.3",
+    "2.13.11" -> "4.9.9",
+    "2.13.12" -> "4.12.3",
+    "2.13.13" -> "4.13.10",
+    "2.13.14" -> "4.14.1",
+  )
 
-  // NOTE: When updating supported Scala versions, ensure V.scalameta is recent enough
-  // to have semanticdb-scalac published for those versions. This is especially important
-  // when SBT updates its meta-build Scala version (e.g., 2.12.21 in SBT 1.12.0).
-  val last: Map[String, String] = {
-    val result = AllScalaVersions.flatMap { scalaVersion =>
-      val available = coursierapi.Complete
-        .create()
-        .withScalaVersion(scalaVersion)
-        .withScalaBinaryVersion(scalaVersion.split('.').take(2).mkString("."))
-        .withInput(s"org.scalameta:semanticdb-scalac_$scalaVersion:")
-        .complete()
-        .getCompletions()
-        .asScala
-        .toList
-
-      available.reverse
-        .collectFirst {
-          case version if Version.parse(version).exists(latestVersion >= _) =>
-            version
-        }
-        .orElse {
-          // Fallback: if no version <= latestVersion exists, use the earliest available
-          if (available.nonEmpty) {
-            System.err.println(
-              s"WARNING: No semanticdb-scalac version <= ${V.scalameta} found for Scala $scalaVersion. " +
-                s"Using earliest available: ${available.head}. Consider updating V.scalameta."
-            )
-            Some(available.head)
-          } else {
-            System.err.println(
-              s"ERROR: No semanticdb-scalac versions found for Scala $scalaVersion!"
-            )
-            None
-          }
-        }
-        .map(scalaVersion -> _)
+  val last: Map[String, String] =
+    AllScalaVersions.map { scalaVersion =>
+      scalaVersion -> lastPublished.getOrElse(scalaVersion, V.scalameta)
     }.toMap
-
-    // Validate that all Scala versions have a mapping
-    val missing = AllScalaVersions.filterNot(result.contains)
-    if (missing.nonEmpty) {
-      sys.error(
-        s"Failed to find semanticdb-scalac versions for: ${missing.mkString(", ")}. " +
-          s"This may happen if V.scalameta (${V.scalameta}) is too old."
-      )
-    }
-
-    result
-  }
 
   // returns versions from newest to oldest
   private def getVersions(major: Int, minor: Int, range: Range) = {
