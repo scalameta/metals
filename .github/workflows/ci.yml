@@ -12,8 +12,42 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Fetch all dependencies once per OS and save them in the coursier cache,
+  # before the unit test shards start. Otherwise, whenever the build changes
+  # (and the cache key with it), every shard downloads the same missing
+  # artifacts from Maven Central at the same time and gets rate limited
+  # (HTTP 429). A failed job also never saves the cache, so this would repeat
+  # on every run until one of the shards got lucky.
+  warm-cache:
+    name: ${{ matrix.os }} jdk-${{ matrix.java }} fetch dependencies
+    runs-on:
+      labels: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-v2') && fromJson('["ubuntu-latest", "windows-latest"]') || fromJson('["ubuntu-latest"]') }}
+        java: ["17"]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: coursier/setup-action@v3
+        with:
+          apps: ''
+      - uses: actions/setup-java@v6.0.0
+        with:
+          distribution: 'temurin'
+          java-version: ${{ matrix.java }}
+      - uses: coursier/cache-action@v8
+        with:
+          ignoreJob: true
+          ignoreMatrix: true
+      - uses: sbt/setup-sbt@v1
+      - name: Fetch dependencies
+        run: bin/test.sh unit/Test/update
+        shell: bash
   unit:
     name: ${{ matrix.os }} jdk-${{ matrix.java }} unit tests ${{ matrix.shard }} / ${{ matrix.shardCount }}
+    needs: warm-cache
     runs-on:
       labels: ${{ matrix.os }}
     strategy:
@@ -38,6 +72,8 @@ jobs:
         with:
           ignoreJob: true
           ignoreMatrix: true
+          # The cache is saved by the warm-cache job, shards only restore it
+          cacheMode: read
       - uses: sbt/setup-sbt@v1
       - name: Configure git
         run: |
