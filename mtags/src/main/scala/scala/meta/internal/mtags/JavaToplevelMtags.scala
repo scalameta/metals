@@ -1,6 +1,6 @@
 package scala.meta.internal.mtags
 
-import java.nio.file.Paths
+import java.net.URI
 import java.util.Optional
 
 import scala.annotation.tailrec
@@ -54,7 +54,7 @@ class JavaToplevelMtags(
                   |```
                   |""".stripMargin,
               s"Java indexer failed with and exception.",
-              path = Optional.of(Paths.get(input.path).toUri()),
+              path = Optional.of(URI.create(input.path)),
               id = Optional.of(input.path),
               error = Some(e)
             )

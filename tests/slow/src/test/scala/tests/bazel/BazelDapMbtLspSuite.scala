@@ -26,6 +26,7 @@ import scala.meta.io.AbsolutePath
 import ch.epfl.scala.bsp4j.DebugSessionParamsDataKind
 import ch.epfl.scala.bsp4j.ScalaMainClass
 import ch.epfl.scala.bsp4j.TestParamsDataKind
+import tests.BaseBazelServerSuite
 import tests.BaseDapSuite
 import tests.BazelBuildLayout
 import tests.MbtTestInitializer
@@ -35,7 +36,8 @@ class BazelDapMbtLspSuite
       "bazel-mbt-dap",
       MbtTestInitializer,
       BazelBuildLayout,
-    ) {
+    )
+    with BaseBazelServerSuite {
 
   private val bazelVersion = "8.2.1"
 
@@ -52,6 +54,13 @@ class BazelDapMbtLspSuite
     )
 
   override def initializeGitRepo: Boolean = true
+
+  // Each test workspace starts its own Bazel server, shut it down so they
+  // don't accumulate and exhaust the CI runner's memory.
+  override def afterEach(context: AfterEach): Unit = {
+    super.afterEach(context)
+    cleanBazelServer()
+  }
 
   private def awaitMbtTestClassDiscovery(testFile: String): Future[Unit] = {
     val metals = server.server

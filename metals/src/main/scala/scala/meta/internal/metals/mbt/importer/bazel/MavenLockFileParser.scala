@@ -70,8 +70,20 @@ object MavenLockFileParser {
       version: String,
   ): Seq[String] =
     Seq("sources", "jar_sources").map(classifier =>
-      s"${escape(groupId)}_${escape(artifactId)}_${classifier}_${escape(version)}"
+      toBzlmodClassifierDir(groupId, artifactId, classifier, version)
     )
+
+  /**
+   * Convert artifact coordinates with a classifier to Bzlmod directory name format.
+   * Example: com.cedarpolicy:cedar-java:uber:4.9.0 -> com_cedarpolicy_cedar_java_uber_4_9_0
+   */
+  private def toBzlmodClassifierDir(
+      groupId: String,
+      artifactId: String,
+      classifier: String,
+      version: String,
+  ): String =
+    s"${escape(groupId)}_${escape(artifactId)}_${escape(classifier)}_${escape(version)}"
 }
 
 trait MavenLockFileParser {
@@ -88,7 +100,7 @@ trait MavenLockFileParser {
       val more =
         if (missingIds.sizeIs > 5) s" (and ${missingIds.size - 5} more)"
         else ""
-      scribe.warn(
+      scribe.debug(
         s"bazel-mbt: ${missingIds.size} Maven artifact JAR(s) not found locally: $preview$more"
       )
     }
@@ -172,6 +184,30 @@ trait MavenLockFileParser {
       version,
       fileName = s"$artifactId-$version.jar",
       bzlmodDirs = Seq(toBzlmodArtifactDir(groupId, artifactId, version)),
+      repositoryNames,
+      extDirs,
+    )
+
+  /**
+   * Find a JAR with a classifier, such as `uber`, `shaded` or `linux-x86_64`,
+   * fetched by rules_jvm_external as e.g.
+   * `{ext_prefix}com_cedarpolicy_cedar_java_uber_4_9_0/file/v1/.../cedar-java-4.9.0-uber.jar`.
+   */
+  protected def findClassifierJarPath(
+      groupId: String,
+      artifactId: String,
+      version: String,
+      classifier: String,
+      repositoryNames: Seq[String],
+      extDirs: Seq[ScannedExtDir],
+  ): Option[String] =
+    findArtifactPath(
+      groupId,
+      artifactId,
+      version,
+      fileName = s"$artifactId-$version-$classifier.jar",
+      bzlmodDirs =
+        Seq(toBzlmodClassifierDir(groupId, artifactId, classifier, version)),
       repositoryNames,
       extDirs,
     )
