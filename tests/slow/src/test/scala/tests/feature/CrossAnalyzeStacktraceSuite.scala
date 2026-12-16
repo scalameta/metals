@@ -4,8 +4,8 @@ import scala.meta.internal.metals.{BuildInfo => V}
 
 import tests.BaseAnalyzeStacktraceSuite
 
-class CrossAnalyzeStacktraceSuite
-    extends BaseAnalyzeStacktraceSuite("analyzestacktrace") {
+abstract class BaseCrossAnalyzeStacktraceSuite(scala3Version: String)
+    extends BaseAnalyzeStacktraceSuite(s"analyzestacktrace-$scala3Version") {
 
   check(
     "simple",
@@ -26,7 +26,7 @@ class CrossAnalyzeStacktraceSuite
        |at a.main.main(other.scala:6)
        |""".stripMargin,
     filename = "other.scala",
-    scalaVersion = V.scala3,
+    scalaVersion = scala3Version,
   )
 
   check(
@@ -48,7 +48,7 @@ class CrossAnalyzeStacktraceSuite
        |at main.main(other.scala:6)
        |""".stripMargin,
     filename = "other.scala",
-    scalaVersion = V.scala3,
+    scalaVersion = scala3Version,
   )
 
   check(
@@ -72,6 +72,12 @@ class CrossAnalyzeStacktraceSuite
        |at main.main(other.scala:8)
        |""".stripMargin,
     filename = "other.scala",
-    scalaVersion = V.scala3,
+    scalaVersion = scala3Version,
   )
 }
+
+class CrossAnalyzeStacktraceSuite
+    extends BaseCrossAnalyzeStacktraceSuite(V.scala3)
+
+class CrossAnalyzeStacktrace39Suite
+    extends BaseCrossAnalyzeStacktraceSuite(V.scalaLTS39)

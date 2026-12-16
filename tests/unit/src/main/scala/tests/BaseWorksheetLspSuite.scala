@@ -415,6 +415,9 @@ abstract class BaseWorksheetLspSuite(
             "3.3" ->
               s"""|max(that: Int): Int
                   |""".stripMargin,
+            "3.9" ->
+              s"""|max(that: Int): Int
+                  |""".stripMargin,
             "3" ->
               s"""|MaxValue: 2147483647
                   |max(that: Int): Int

@@ -4,9 +4,10 @@ import scala.meta.internal.metals.{BuildInfo => V}
 
 import tests.BaseCodeLensLspSuite
 
-class CrossCodeLensLspSuite extends BaseCodeLensLspSuite("cross-code-lens") {
+abstract class BaseCrossCodeLensLspSuite(scala3Version: String)
+    extends BaseCodeLensLspSuite(s"cross-code-lens-$scala3Version") {
 
-  check("main-method-scala3", scalaVersion = Some(V.scala3))(
+  check("main-method-scala3", scalaVersion = Some(scala3Version))(
     """|package foo
        |
        |<<run>><<debug>>
@@ -23,7 +24,7 @@ class CrossCodeLensLspSuite extends BaseCodeLensLspSuite("cross-code-lens") {
         s"""|/metals.json
             |{
             |  "a": {
-            |    "scalaVersion": "${V.scala3}"
+            |    "scalaVersion": "${scala3Version}"
             |  }
             |}
             |/a/src/main/scala/a/A.scala
@@ -118,3 +119,7 @@ class CrossCodeLensLspSuite extends BaseCodeLensLspSuite("cross-code-lens") {
   }
 
 }
+
+class CrossCodeLensLspSuite extends BaseCrossCodeLensLspSuite(V.scala3)
+
+class CrossCodeLensLsp39Suite extends BaseCrossCodeLensLspSuite(V.scalaLTS39)

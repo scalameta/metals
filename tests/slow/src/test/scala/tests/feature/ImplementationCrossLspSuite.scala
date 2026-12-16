@@ -4,9 +4,61 @@ import scala.meta.internal.metals.{BuildInfo => V}
 
 import tests.BaseImplementationSuite
 
-class ImplementationCrossLspSuite
-    extends BaseImplementationSuite("implementation-cross") {
+abstract class BaseImplementationCrossLspSuite(scala3Version: String)
+    extends BaseImplementationSuite(s"implementation-cross-$scala3Version") {
 
+  check(
+    "basic-method-params",
+    """|/a/src/main/scala/a/Main.scala
+       |package a
+       |trait LivingBeing{
+       |  def sound: Int
+       |  def s@@ound(times : Int): Int = 1
+       |  def sound(start : Long): Int =  1
+       |}
+       |abstract class Animal extends LivingBeing{}
+       |class Dog extends Animal{
+       |  def sound = 1
+       |  override def sound(times : Long) = 1
+       |  override def <<sound>>(times : Int) = 1
+       |}
+       |class Cat extends Animal{
+       |  override def <<sound>>(times : Int) = 1
+       |  override def sound = 1
+       |}
+       |""".stripMargin,
+    scalaVersion = Some(scala3Version),
+  )
+
+  check(
+    "empty-pkg",
+    """|/a/src/main/scala/a/Main.scala
+       |trait A@@A
+       |class <<B>> extends A@@A
+       |""".stripMargin,
+    scalaVersion = Some(scala3Version),
+  )
+
+  check(
+    "self-type-intersection",
+    """|/a/src/main/scala/a/Main.scala
+       |trait C
+       |trait A:
+       |  def a@@a: Unit
+       |trait B:
+       | this : A & C =>
+       |  override def <<aa>>: Unit = ()
+       |""".stripMargin,
+    scalaVersion = Some(scala3Version),
+  )
+
+}
+
+class ImplementationCrossLspSuite
+    extends BaseImplementationCrossLspSuite(V.scala3) {
+
+  // TODO: on Scala 3.8+ (stdlib compiled with Scala 3) most stdlib
+  // implementations are not found, so this only runs for 3.3
   checkSymbols(
     "seqFactory",
     """package a
@@ -52,50 +104,7 @@ class ImplementationCrossLspSuite
        |""".stripMargin,
     scalaVersion = V.scala3,
   )
-
-  check(
-    "basic-method-params",
-    """|/a/src/main/scala/a/Main.scala
-       |package a
-       |trait LivingBeing{
-       |  def sound: Int
-       |  def s@@ound(times : Int): Int = 1
-       |  def sound(start : Long): Int =  1
-       |}
-       |abstract class Animal extends LivingBeing{}
-       |class Dog extends Animal{
-       |  def sound = 1
-       |  override def sound(times : Long) = 1
-       |  override def <<sound>>(times : Int) = 1
-       |}
-       |class Cat extends Animal{
-       |  override def <<sound>>(times : Int) = 1
-       |  override def sound = 1
-       |}
-       |""".stripMargin,
-    scalaVersion = Some(V.scala3),
-  )
-
-  check(
-    "empty-pkg",
-    """|/a/src/main/scala/a/Main.scala
-       |trait A@@A
-       |class <<B>> extends A@@A
-       |""".stripMargin,
-    scalaVersion = Some(V.scala3),
-  )
-
-  check(
-    "self-type-intersection",
-    """|/a/src/main/scala/a/Main.scala
-       |trait C
-       |trait A:
-       |  def a@@a: Unit
-       |trait B:
-       | this : A & C =>
-       |  override def <<aa>>: Unit = ()
-       |""".stripMargin,
-    scalaVersion = Some(V.scala3),
-  )
-
 }
+
+class ImplementationCrossLsp39Suite
+    extends BaseImplementationCrossLspSuite(V.scalaLTS39)

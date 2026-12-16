@@ -4,7 +4,8 @@ import scala.meta.internal.metals.{BuildInfo => V}
 
 import tests.BaseLspSuite
 
-class CrossDiagnosticsSuite extends BaseLspSuite("slow-diagnostics") {
+abstract class BaseCrossDiagnosticsSuite(scala3Version: String)
+    extends BaseLspSuite(s"slow-diagnostics-$scala3Version") {
 
   test("kind-projector") {
     cleanWorkspace()
@@ -13,7 +14,7 @@ class CrossDiagnosticsSuite extends BaseLspSuite("slow-diagnostics") {
         s"""
            |/metals.json
            |{
-           |  "a": { "scalaVersion": "${V.scala3}" }
+           |  "a": { "scalaVersion": "${scala3Version}" }
            |}
            |/a/src/main/scala/a/A.scala
            |
@@ -30,3 +31,7 @@ class CrossDiagnosticsSuite extends BaseLspSuite("slow-diagnostics") {
     } yield ()
   }
 }
+
+class CrossDiagnosticsSuite extends BaseCrossDiagnosticsSuite(V.scala3)
+
+class CrossDiagnostics39Suite extends BaseCrossDiagnosticsSuite(V.scalaLTS39)

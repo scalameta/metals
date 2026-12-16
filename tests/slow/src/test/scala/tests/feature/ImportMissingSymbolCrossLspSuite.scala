@@ -12,8 +12,14 @@ import scala.meta.internal.metals.{BuildInfo => V}
 import org.eclipse.lsp4j.CodeActionKind
 import tests.codeactions.BaseCodeActionLspSuite
 
-class ImportMissingSymbolCrossLspSuite
-    extends BaseCodeActionLspSuite("importMissingSymbol-cross") {
+abstract class BaseImportMissingSymbolCrossLspSuite(scala3Version: String)
+    extends BaseCodeActionLspSuite(
+      s"importMissingSymbol-cross-$scala3Version"
+    ) {
+
+  // Newer Scala 3 versions hint at `-explain` for missing symbols
+  private val explainAction =
+    if (scala3Version == V.scala3) "" else s"\n${ExplainDiagnostic.title}"
 
   test("scala3-import-from-deps") {
     val path = "b/src/main/scala/x/B.scala"
@@ -21,9 +27,9 @@ class ImportMissingSymbolCrossLspSuite
       _ <- initialize(
         s"""|/metals.json
             |{
-            |  "a":{"scalaVersion" : "${V.scala3}"},
+            |  "a":{"scalaVersion" : "${scala3Version}"},
             |  "b":{
-            |    "scalaVersion" : "${V.scala3}",
+            |    "scalaVersion" : "${scala3Version}",
             |    "dependsOn": ["a"]
             |  }
             |}
@@ -43,7 +49,7 @@ class ImportMissingSymbolCrossLspSuite
             |""".stripMargin,
         s"""|${ImportMissingSymbol.title("A", "example")}
             |${SourceAddMissingImports.title}
-            |${CreateNewSymbol.title("A")}""".stripMargin,
+            |${CreateNewSymbol.title("A")}$explainAction""".stripMargin,
         Nil,
       )
     } yield ()
@@ -53,9 +59,9 @@ class ImportMissingSymbolCrossLspSuite
     "extension-import",
     s"""|/metals.json
         |{
-        |  "a":{"scalaVersion" : "${V.scala3}"},
+        |  "a":{"scalaVersion" : "${scala3Version}"},
         |  "b":{
-        |    "scalaVersion" : "${V.scala3}",
+        |    "scalaVersion" : "${scala3Version}",
         |    "dependsOn": ["a"]
         |  }
         |}
@@ -72,7 +78,7 @@ class ImportMissingSymbolCrossLspSuite
         |""".stripMargin,
     // https://github.com/scalameta/metals/issues/7998
     s"""|${ImportMissingSymbol.title("incr", "example.IntEnrichment")}
-        |${CreateNewSymbol.method("incr")}
+        |${CreateNewSymbol.method("incr")}$explainAction
         |${ExtractValueCodeAction.title("1.incr")}
         |${ConvertToNamedArguments.title("println(...)")}
         |""".stripMargin,
@@ -93,9 +99,9 @@ class ImportMissingSymbolCrossLspSuite
     "toplevel-extension-import",
     s"""|/metals.json
         |{
-        |  "a":{"scalaVersion" : "${V.scala3}"},
+        |  "a":{"scalaVersion" : "${scala3Version}"},
         |  "b":{
-        |    "scalaVersion" : "${V.scala3}",
+        |    "scalaVersion" : "${scala3Version}",
         |    "dependsOn": ["a"]
         |  }
         |}
@@ -114,7 +120,7 @@ class ImportMissingSymbolCrossLspSuite
         |  println(1.<<incr>>)
         |""".stripMargin,
     s"""|${ImportMissingSymbol.title("incr", "example.A$package")}
-        |${CreateNewSymbol.method("incr")}
+        |${CreateNewSymbol.method("incr")}$explainAction
         |${ExtractValueCodeAction.title("1.incr")}
         |${ConvertToNamedArguments.title("println(...)")}
         |""".stripMargin,
@@ -135,9 +141,9 @@ class ImportMissingSymbolCrossLspSuite
     "6180",
     s"""|/metals.json
         |{
-        |  "a":{"scalaVersion" : "${V.scala3}"},
+        |  "a":{"scalaVersion" : "${scala3Version}"},
         |  "b":{
-        |    "scalaVersion" : "${V.scala3}",
+        |    "scalaVersion" : "${scala3Version}",
         |    "dependsOn": ["a"]
         |  }
         |}
@@ -152,7 +158,7 @@ class ImportMissingSymbolCrossLspSuite
         |) extends <<F>>oo
         |""".stripMargin,
     s"""|${ImportMissingSymbol.title("Foo", "example")}
-        |${CreateNewSymbol.title("Foo")}
+        |${CreateNewSymbol.title("Foo")}$explainAction
         |""".stripMargin,
     s"""|package x
         |
@@ -173,7 +179,7 @@ class ImportMissingSymbolCrossLspSuite
        |""".stripMargin,
     s"""|${ImportMissingSymbol.title("Future", "scala.concurrent")}
         |${SourceAddMissingImports.title}
-        |${CreateNewSymbol.title("Future")}
+        |${CreateNewSymbol.title("Future")}$explainAction
         |""".stripMargin,
     """|package a
        |
@@ -183,7 +189,7 @@ class ImportMissingSymbolCrossLspSuite
        |  val f = Future.successful(2)
        |}
        |""".stripMargin,
-    scalaVersion = V.scala3,
+    scalaVersion = scala3Version,
     scalacOptions = List("-explain"),
   )
 
@@ -200,7 +206,7 @@ class ImportMissingSymbolCrossLspSuite
        |}
        |""".stripMargin,
     s"""|${ImportMissingSymbol.title("CreateLatestCommentByItemSubscriber", "com.scalaFakePackage.test.latestCommentByItem.domain.projection.latestCommentByItemView.subscriber")}
-        |${CreateNewSymbol.title("CreateLatestCommentByItemSubscriber")}""".stripMargin,
+        |${CreateNewSymbol.title("CreateLatestCommentByItemSubscriber")}$explainAction""".stripMargin,
     """|package com.scalaFakePackage.test.latestCommentByItem.domain.projection.latestCommentByItemView
        |
        |import com.scalaFakePackage.test.latestCommentByItem.domain.projection.latestCommentByItemView.subscriber.CreateLatestCommentByItemSubscriber
@@ -213,7 +219,7 @@ class ImportMissingSymbolCrossLspSuite
        |  }
        |}
        |""".stripMargin,
-    scalaVersion = V.scala3,
+    scalaVersion = scala3Version,
     kind = List(ImportMissingSymbolQuickFix.kind),
   )
 
@@ -233,7 +239,7 @@ class ImportMissingSymbolCrossLspSuite
          "DeleteLatestCommentByItemViewOnLatestCommentByItemDeleted",
          "com.randomMetalsTest.app.latestCommentByItem.domain.projection.latestCommentByItemView.subscriber",
        )}
-        |${CreateNewSymbol.title("DeleteLatestCommentByItemViewOnLatestCommentByItemDeleted")}
+        |${CreateNewSymbol.title("DeleteLatestCommentByItemViewOnLatestCommentByItemDeleted")}$explainAction
         |""".stripMargin,
     """|package com.randomMetalsTest.app.latestCommentByItem.domain.projection.latestCommentByItemView
        |
@@ -247,7 +253,7 @@ class ImportMissingSymbolCrossLspSuite
        |  }
        |}
        |""".stripMargin,
-    scalaVersion = V.scala3,
+    scalaVersion = scala3Version,
     kind = List(ImportMissingSymbolQuickFix.kind),
   )
 
@@ -336,3 +342,9 @@ class ImportMissingSymbolCrossLspSuite
     scalaVersion = V.latestScala3Next,
   )
 }
+
+class ImportMissingSymbolCrossLspSuite
+    extends BaseImportMissingSymbolCrossLspSuite(V.scala3)
+
+class ImportMissingSymbolCrossLsp39Suite
+    extends BaseImportMissingSymbolCrossLspSuite(V.scalaLTS39)
