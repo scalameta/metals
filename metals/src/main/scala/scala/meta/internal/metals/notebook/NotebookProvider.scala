@@ -403,9 +403,11 @@ final class NotebookProvider(
       textDocument <- closed.asScala
       path = uriToPath(textDocument.getUri)
     } yield {
+      // Close before forgetting the cell, so that it's routed to the
+      // notebook's compiler rather than to the target's own one.
+      compilers().didClose(path)
       cells.remove(path)
       buffers.remove(path)
-      compilers().didClose(path)
       clearDiagnostics(textDocument.getUri)
       path
     }
@@ -422,18 +424,22 @@ final class NotebookProvider(
    * synthetic paths (notebook cells skip `textDocument/didClose` entirely).
    */
   private def forgetNotebook(ipynbPath: AbsolutePath): Vector[AbsolutePath] = {
+    // Close before forgetting the notebook, so that its cells and combined
+    // script are routed to the notebook's compiler, see [[almondApiFor]],
+    // rather than to the target's own one.
+    val markerPath = combinedMarkerPath(ipynbPath)
+    compilers().didClose(markerPath)
     val closed = for {
       paths <- notebooks.remove(ipynbPath).toVector
       path <- paths
-      ref <- cells.remove(path).toVector
+      ref <- cells.get(path).toVector
     } yield {
+      compilers().didClose(path)
+      cells.remove(path)
       clearDiagnostics(ref.uri)
       buffers.remove(path)
-      compilers().didClose(path)
       path
     }
-    val markerPath = combinedMarkerPath(ipynbPath)
-    compilers().didClose(markerPath)
     combinedCache.remove(ipynbPath)
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
     almondApis.remove(ipynbPath)

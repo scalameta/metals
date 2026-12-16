@@ -6,6 +6,7 @@ import java.{util => ju}
 
 import scala.concurrent.Future
 
+import scala.meta.internal.metals.Compilers.PresentationCompilerKey
 import scala.meta.internal.metals.HoverExtParams
 import scala.meta.internal.metals.MetalsEnrichments._
 import scala.meta.internal.metals.ServerCommands
@@ -1183,6 +1184,51 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     } yield assert(
       hover.contains("Documented foo"),
       s"expected scaladoc in hover, got:\n$hover",
+    )
+  }
+
+  private def scalaTargetCompilerKeys: Set[PresentationCompilerKey] =
+    server.headServer.compilers.jcache
+      .keySet()
+      .asScala
+      .collect { case key: PresentationCompilerKey.ScalaBuildTarget => key }
+      .toSet
+
+  /**
+   * Drops the target's own compiler, so that one appearing again shows
+   * something asked for it, e.g. a cell close routed to it rather than to
+   * the notebook's compiler, the one the cell was actually opened in.
+   */
+  private def dropScalaTargetCompilers(): Unit = {
+    server.headServer.compilers.jcache
+      .keySet()
+      .removeIf(_.isInstanceOf[PresentationCompilerKey.ScalaBuildTarget])
+    assertEquals(scalaTargetCompilerKeys, Set.empty[PresentationCompilerKey])
+  }
+
+  test("notebook-close-goes-to-the-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      _ = dropScalaTargetCompilers()
+      _ = closeNotebook()
+    } yield assertEquals(
+      scalaTargetCompilerKeys,
+      Set.empty[PresentationCompilerKey],
+      "closing the notebook should not load the target's own compiler",
+    )
+  }
+
+  test("cell-close-via-structure-change-goes-to-the-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      _ = dropScalaTargetCompilers()
+      _ = structureChange(start = 1, deleteCount = 1, closed = List("c1"))
+    } yield assertEquals(
+      scalaTargetCompilerKeys,
+      Set.empty[PresentationCompilerKey],
+      "closing a cell should not load the target's own compiler",
     )
   }
 
