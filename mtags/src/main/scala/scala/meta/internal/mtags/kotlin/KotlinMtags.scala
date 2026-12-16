@@ -1,6 +1,6 @@
 package scala.meta.internal.mtags.kotlin
 
-import java.nio.file.Paths
+import java.net.URI
 import java.util.Locale
 import java.util.Optional
 
@@ -80,7 +80,7 @@ class KotlinMtags(
                   |```
                   |""".stripMargin,
               "Kotlin indexer failed with an exception.",
-              path = Optional.of(Paths.get(input.path).toUri()),
+              path = Optional.of(URI.create(input.path)),
               id = Optional.of(input.path),
               error = Some(e)
             )
