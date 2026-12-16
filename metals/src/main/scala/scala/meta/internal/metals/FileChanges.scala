@@ -80,11 +80,13 @@ class FileChanges(
       assumeDidNotChange: Boolean = false,
   ): Future[Option[BuildTargetIdentifier]] = {
     expand(path).map(
-      _.filter(bt =>
-        userConfig().buildOnFocus && dirtyBuildTargets.contains(
-          bt
-        ) || (!assumeDidNotChange && didContentChange(path, fingerprint, bt))
-      )
+      _.filter { bt =>
+        // Always check for changes first, since it also marks the inverse
+        // dependencies as dirty, even if the target itself is already dirty
+        val didChange =
+          !assumeDidNotChange && didContentChange(path, fingerprint, bt)
+        didChange || userConfig().buildOnFocus && dirtyBuildTargets.contains(bt)
+      }
     )
   }
 

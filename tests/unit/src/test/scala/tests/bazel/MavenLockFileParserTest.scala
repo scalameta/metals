@@ -348,8 +348,10 @@ class MavenLockFileParserTest extends BaseSuite {
           output: LogOutput,
           outputFormat: OutputFormat,
       ): Unit = {
-        if (record.level.value >= Level.Debug.value) {
-          debugs += output.plainText
+        // Only capture the missing JARs summary, other debug logs are expected
+        val text = output.plainText
+        if (text.contains("Maven artifact JAR(s) not found locally")) {
+          debugs += text
         }
       }
     }
@@ -363,7 +365,8 @@ class MavenLockFileParserTest extends BaseSuite {
       presentJar.writeBytes(Array.emptyByteArray)
 
       scribe.Logger.root
-        .withHandler(writer = capturingWriter, minimumLevel = Some(Level.Warn))
+        .withMinimumLevel(Level.Debug)
+        .withHandler(writer = capturingWriter, minimumLevel = Some(Level.Debug))
         .replace()
 
       val scanned = ScannedExtDir(extDir, extDir.list.toList)
