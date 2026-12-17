@@ -4,6 +4,9 @@ import scala.jdk.CollectionConverters._
 
 import kotlin.jvm.functions.Function1
 import kotlin.sequences.Sequence
+import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt
+import org.jetbrains.kotlin.psi.KtFile
 
 /** Adapters between Scala and the Kotlin APIs of the Analysis API. */
 private[kpc] object Kt {
@@ -21,4 +24,7 @@ private[kpc] object Kt {
 
   def toList[A](seq: Sequence[_ <: A]): List[A] =
     seq.iterator().asScala.toList
+
+  def analyze[T](file: KtFile)(f: KaSession => T): T =
+    AnalyzeKt.analyze(file, fn[KaSession, T](f))
 }

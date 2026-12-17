@@ -8,6 +8,10 @@ import scala.meta.pc.ContentType
 import scala.meta.pc.HoverSignature
 
 import org.eclipse.lsp4j
+import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.renderer.declarations.impl.KaDeclarationRendererForSource
+import org.jetbrains.kotlin.analysis.api.symbols.KaDeclarationSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 
 case class KotlinHover(
     expressionType: Option[String],
@@ -36,4 +40,20 @@ case class KotlinHover(
       if (markdown) lsp4j.MarkupKind.MARKDOWN else lsp4j.MarkupKind.PLAINTEXT
     new lsp4j.Hover(new lsp4j.MarkupContent(kind, text), range.orNull)
   }
+}
+
+private[kpc] object KotlinHover {
+
+  /** The declaration of `symbol` as source, with short type names. */
+  def signature(s: KaSession, symbol: KaSymbol): Option[String] =
+    symbol match {
+      case d: KaDeclarationSymbol =>
+        Some(
+          s.render(
+            d,
+            KaDeclarationRendererForSource.INSTANCE.getWITH_SHORT_NAMES
+          )
+        )
+      case _ => None
+    }
 }
