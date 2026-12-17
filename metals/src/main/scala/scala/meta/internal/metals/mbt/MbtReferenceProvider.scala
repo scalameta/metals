@@ -599,6 +599,10 @@ class MbtReferenceProvider(
         addLocation(matchSymbol, occ.symbol, range, doc)
       }
 
+      processSynthetics(doc)
+    }
+
+    def processSynthetics(doc: s.TextDocument): Unit = {
       for {
         synthetic <- doc.synthetics
         if includeSynthetics(synthetic)
@@ -625,11 +629,23 @@ class MbtReferenceProvider(
     while (remaining.hasNext && !timer.hasElapsed(timeout)) {
       val candidates = remaining.next()
       val docTimer = new Timer(time)
-      val docs = cache.index(candidates).documents
+      val docs = cache.referenceCandidates(candidates)
       scribe.info(
         s"references: indexed ${candidates.length} candidates in $docTimer"
       )
-      docs.foreach(processDoc)
+      docs.foreach {
+        case doc: s.TextDocument => processDoc(doc)
+        case index: ReferenceIndex =>
+          val doc = index.document
+          val matches =
+            if (doc.language.isScala) scalaMatchingOccurrence
+            else javaMatchingOccurrence
+          index.foreachMatch(matches, includeDefinition) {
+            (matched, symbol, range) =>
+              addLocation(matched, symbol, range, doc)
+          }
+          processSynthetics(doc)
+      }
       processedCandidates += candidates.length
       taskProgress.update(processedCandidates, totalCandidates)
     }
@@ -713,6 +729,8 @@ class MbtReferenceProvider(
     } yield info.symbol).toSeq
   }
 
+  private type CachedDocument = s.TextDocument | ReferenceIndex
+
   // NOTE: this cache is similar to InteractiveSemanticdbs and it makes sense to
   // extract it out to a reused class. InteractiveSemanticdbs is used in a lot
   // of places in the codebase and it doesn't support the batch indexing that
@@ -730,15 +748,15 @@ class MbtReferenceProvider(
       isPersistenceEnabled: () => Boolean,
       maxCacheSize: () => Int,
   ) {
-    private val cache: java.util.Map[AbsolutePath, s.TextDocument] =
+    private val cache: java.util.Map[AbsolutePath, CachedDocument] =
       Collections.synchronizedMap(
-        new JLinkedHashMap[AbsolutePath, s.TextDocument](
+        new JLinkedHashMap[AbsolutePath, CachedDocument](
           16, // initial capacity
           0.75f, // load factor
           true, // accessOrder - enables LRU ordering
         ) {
           override def removeEldestEntry(
-              eldest: java.util.Map.Entry[AbsolutePath, s.TextDocument]
+              eldest: java.util.Map.Entry[AbsolutePath, CachedDocument]
           ): Boolean = size() > maxCacheSize()
         }
       )
@@ -793,8 +811,25 @@ class MbtReferenceProvider(
         s.TextDocument()
       }
     }
-    def index(paths: Seq[AbsolutePath]): s.TextDocuments = {
-      val docs = Buffer.empty[s.TextDocument]
+    def index(paths: Seq[AbsolutePath]): s.TextDocuments =
+      s.TextDocuments(documents = load(paths, referencesOnly = false).collect {
+        case doc: s.TextDocument => doc
+      })
+
+    def referenceCandidates(paths: Seq[AbsolutePath]): Seq[CachedDocument] =
+      load(paths, referencesOnly = true)
+
+    private def load(
+        paths: Seq[AbsolutePath],
+        referencesOnly: Boolean,
+    ): Seq[CachedDocument] = {
+      val docs = Buffer.empty[CachedDocument]
+
+      def remember(path: AbsolutePath, doc: s.TextDocument): Unit = {
+        val entry = if (referencesOnly) ReferenceIndex(doc) else doc
+        cache.put(path, entry)
+        docs += entry
+      }
       val pathsWithMd5 = paths.collect {
         case path if path.exists || buffers.contains(path) =>
           val input = path.toInputFromBuffers(buffers)
@@ -804,14 +839,17 @@ class MbtReferenceProvider(
 
       val toIndex = pathsWithMd5.filter { (path, md5) =>
         Option(cache.get(path)) match {
-          case Some(doc) if doc.md5 == md5 =>
+          case Some(index: ReferenceIndex)
+              if referencesOnly && index.document.md5 == md5 =>
+            docs += index
+            false
+          case Some(doc: s.TextDocument) if doc.md5 == md5 =>
             docs += doc
             false
           case _ =>
             loadFromDisk(path, md5) match {
               case Some(doc) =>
-                docs += doc
-                cache.put(path, doc)
+                remember(path, doc)
                 false
               case None =>
                 true
@@ -819,7 +857,7 @@ class MbtReferenceProvider(
         }
       }
       if (toIndex.isEmpty) {
-        s.TextDocuments(documents = docs.toSeq)
+        docs.toSeq
       } else {
         val needCompiler = Buffer.empty[AbsolutePath]
         for ((path, md5) <- toIndex) {
@@ -827,15 +865,14 @@ class MbtReferenceProvider(
             case Some(doc) if doc.md5 == md5 =>
               // basic semanticdb uses relative uris
               val docAdjusted = doc.withUri(path.toURI.toString)
-              docs += docAdjusted
-              cache.put(path, docAdjusted)
+              remember(path, docAdjusted)
               saveToDisk(path, docAdjusted)
             case _ =>
               needCompiler += path
           }
         }
         if (needCompiler.isEmpty) {
-          s.TextDocuments(documents = docs.toSeq)
+          docs.toSeq
         } else {
           def fetchDocs(maxRetries: Int): Seq[s.TextDocument] = {
             try {
@@ -864,15 +901,15 @@ class MbtReferenceProvider(
             }
           }
           val result = fetchDocs(maxRetries = 3)
-          for {
-            doc <- result
-            path <- doc.uri.toAbsolutePathSafe
-          } {
-            cache.put(path, doc)
-            saveToDisk(path, doc)
+          result.foreach { doc =>
+            doc.uri.toAbsolutePathSafe match {
+              case Some(path) =>
+                remember(path, doc)
+                saveToDisk(path, doc)
+              case None => docs += doc
+            }
           }
-          docs ++= result
-          s.TextDocuments(documents = docs.toSeq)
+          docs.toSeq
         }
       }
     }

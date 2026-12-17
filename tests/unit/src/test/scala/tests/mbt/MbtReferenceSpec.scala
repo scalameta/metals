@@ -147,6 +147,8 @@ abstract class MbtReferenceSpec extends BaseMbtReferenceSuite("mbt-reference") {
            |  public static void main(String[] args) {
            |    System.out.println(a.Upstream.greeting);
            |    System.out.println(greeting2);
+           |    int count = args.length;
+           |    System.out.println(count);
            |  }
            |}
            |""".stripMargin
@@ -175,6 +177,19 @@ abstract class MbtReferenceSpec extends BaseMbtReferenceSuite("mbt-reference") {
            |b/src/main/scala/b/B.java:6:24: reference
            |    System.out.println(greeting2);
            |                       ^^^^^^^^^
+           |""".stripMargin,
+      )
+      // A previously indexed external candidate now needs its local occurrences.
+      _ <- server.didOpenAndFocus(b)
+      _ <- server.assertReferencesSubquery(
+        b,
+        "int co@@unt",
+        """|b/src/main/scala/b/B.java:7:9: reference
+           |    int count = args.length;
+           |        ^^^^^
+           |b/src/main/scala/b/B.java:8:24: reference
+           |    System.out.println(count);
+           |                       ^^^^^
            |""".stripMargin,
       )
     } yield ()
