@@ -10,6 +10,7 @@ import scala.meta.internal.metals.Compilers.PresentationCompilerKey
 import scala.meta.internal.metals.HoverExtParams
 import scala.meta.internal.metals.MetalsEnrichments._
 import scala.meta.internal.metals.ServerCommands
+import scala.meta.internal.metals.notebook.AlmondKernelInstaller
 import scala.meta.internal.metals.notebook.NotebookProvider
 import scala.meta.internal.metals.{BuildInfo => V}
 import scala.meta.io.AbsolutePath
@@ -1314,6 +1315,40 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     } yield assertEquals(
       highlights.asScala.map(_.getRange).toList,
       List(new l.Range(new l.Position(0, 0), new l.Position(0, 6))),
+    )
+  }
+
+  test("almond-version-change-applies-to-open-notebooks") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      // Older than the single `api` module, so cells get no Almond API.
+      _ <- server.didChangeConfiguration(
+        """{"notebook-almond-version": "0.15.0"}"""
+      )
+      _ = openNotebook("c1" -> "Html(\"<b>bold</b>\")")
+      _ <- nextCellDiagnostics(cellPath("c1"), _.nonEmpty)
+      _ = assert(
+        client.diagnostics.getOrElse(cellPath("c1"), Seq.empty).nonEmpty,
+        "`Html` should not resolve with Almond 0.15.0",
+      )
+      waiter = nextCellDiagnostics(cellPath("c1"), _.isEmpty)
+      _ <- server.didChangeConfiguration(
+        s"""{"notebook-almond-version": "${AlmondKernelInstaller.defaultAlmondVersion}"}"""
+      )
+      _ <- waiter
+    } yield assertEquals(
+      client.diagnostics.get(cellPath("c1")),
+      Some(Seq.empty),
+      "the open notebook should pick up the newly configured Almond version",
     )
   }
 

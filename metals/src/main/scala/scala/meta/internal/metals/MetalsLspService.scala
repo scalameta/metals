@@ -774,6 +774,10 @@ abstract class MetalsLspService(
     ) {
       compilers.restartAll()
     }
+    // Open notebooks only read the Almond version when they're (re)associated
+    if (userConfig.notebookAlmondVersion != old.notebookAlmondVersion) {
+      notebookProvider.retryAssociations()
+    }
     Future.unit
   }
 
