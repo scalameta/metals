@@ -7,7 +7,6 @@ import java.{util => ju}
 import scala.annotation.tailrec
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContext
-import scala.concurrent.Future
 import scala.util.control.NonFatal
 
 import scala.meta.inputs.Input
@@ -78,8 +77,8 @@ final class NotebookProvider(
   private val combinedCache =
     TrieMap.empty[AbsolutePath, CombinedScript]
   private val registeredData = TrieMap.empty[AbsolutePath, TargetData]
-  private val almondApis =
-    TrieMap.empty[AbsolutePath, (b.BuildTargetIdentifier, AlmondApi.Jars)]
+  private val almondApiRequests =
+    TrieMap.empty[AbsolutePath, AlmondApiRequest]
 
   def didOpen(
       params: DidOpenNotebookDocumentParams
@@ -243,10 +242,24 @@ final class NotebookProvider(
       .get(path)
       .map(_.ipynbPath)
       .orElse(notebooks.keys.find(combinedMarkerPath(_) == path))
-      .flatMap(almondApis.get)
+      .flatMap(almondApi)
 
   /**
-   * Looks up the Almond API for `target`'s Scala version. Fetching it may
+   * The Almond API a notebook's cells are typechecked with, derived on every
+   * read from what the notebook asks for and what [[AlmondApi]] has fetched
+   * for it. A download that finishes late only fills in its own
+   * [[AlmondApi.Key]], so it can't apply to a notebook that has since moved
+   * to another target, Scala version or Almond version.
+   */
+  private def almondApi(
+      ipynbPath: AbsolutePath
+  ): Option[(b.BuildTargetIdentifier, AlmondApi.Jars)] = for {
+    request <- almondApiRequests.get(ipynbPath)
+    jars <- AlmondApi.resolution(request.key).toOption
+  } yield (request.target, jars)
+
+  /**
+   * Records which Almond API `target`'s Scala version needs. Fetching it may
    * take a while, meanwhile cells are typechecked without it, and once it
    * arrives they're typechecked again with the API and [[AlmondApi.prelude]].
    */
@@ -254,53 +267,35 @@ final class NotebookProvider(
       ipynbPath: AbsolutePath,
       target: Option[b.BuildTargetIdentifier],
   ): Unit = {
-    val version = almondVersion()
-    // A def, so that it's looked up again once a download finishes.
-    def binaryVersion = for {
+    val request = for {
       id <- target
       scalaTarget <- buildTargets.scalaTarget(id)
-    } yield ScalaVersions.scalaBinaryVersionFromFullVersion(
-      scalaTarget.scalaVersion
+    } yield AlmondApiRequest(
+      id,
+      AlmondApi.Key(
+        almondVersion(),
+        ScalaVersions.scalaBinaryVersionFromFullVersion(
+          scalaTarget.scalaVersion
+        ),
+      ),
     )
-
-    def update(jars: Option[AlmondApi.Jars]): Boolean = {
-      val next = target.zip(jars)
-
-      val changed = almondApis.get(ipynbPath) != next
-      if (changed) {
-        next match {
-          case Some(api) => almondApis.put(ipynbPath, api)
-          case None => almondApis.remove(ipynbPath)
-        }
-        combinedCache.remove(ipynbPath)
-      }
-      changed
-    }
-
-    binaryVersion match {
-      case None => update(None)
-      case Some(binary) =>
-        AlmondApi.resolvedNow(version, binary) match {
-          case AlmondJarResolution.Downloading =>
-            // Until the download finishes, cells fall back to the new
-            // target's plain compiler, not the previous target's API.
-            if (
-              almondApis.get(ipynbPath).exists(api => !target.contains(api._1))
-            )
-              update(None)
-            Future(AlmondApi.resolve(version, binary)).foreach { resolution =>
-              // Skip it if the notebook was closed, moved to another target
-              // or Scala version, or configured for another Almond version in
-              // the meantime: whatever changed that refreshes it itself.
-              val stillCurrent = notebooks.contains(ipynbPath) &&
-                bestTarget(ipynbPath) == target &&
-                binaryVersion.contains(binary) &&
-                almondVersion() == version
-              if (stillCurrent && update(resolution.toOption))
-                triggerDiagnostics(ipynbPath)
-            }
-          case resolution => update(resolution.toOption)
-        }
+    request match {
+      case None => almondApiRequests.remove(ipynbPath)
+      case Some(request) =>
+        almondApiRequests.put(ipynbPath, request)
+        val download = AlmondApi.fetch(request.key)
+        // Already done: the caller's own `triggerDiagnostics` sees the jars.
+        if (!download.isCompleted)
+          download.foreach {
+            // Only a typecheck saved: `almondApi` ignores another key's jars.
+            case AlmondJarResolution.Ready(_)
+                if almondApiRequests
+                  .get(ipynbPath)
+                  .exists(_.key == request.key) =>
+              triggerDiagnostics(ipynbPath)
+            // Failed: cells were already typechecked without the API.
+            case _ =>
+          }
     }
   }
 
@@ -442,7 +437,7 @@ final class NotebookProvider(
     }
     combinedCache.remove(ipynbPath)
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
-    almondApis.remove(ipynbPath)
+    almondApiRequests.remove(ipynbPath)
     closed :+ markerPath
   }
 
@@ -458,7 +453,7 @@ final class NotebookProvider(
     // Checked on every read, not only when the API changes: a script built
     // concurrently with that change could otherwise be cached with the
     // wrong header after the change invalidated the cache.
-    val withPrelude = almondApis.contains(ipynbPath)
+    val withPrelude = almondApi(ipynbPath).isDefined
     combinedCache.get(ipynbPath).filter(_.hasPrelude == withPrelude).getOrElse {
       val header =
         if (withPrelude) AlmondApi.prelude + wrapperHeader
@@ -582,6 +577,12 @@ object NotebookProvider {
   val scheme: String = "vscode-notebook-cell"
 
   def isNotebookCellUri(uri: String): Boolean = uri.startsWith(s"$scheme:")
+
+  /** The Almond API a notebook wants, see `NotebookProvider.almondApi`. */
+  private final case class AlmondApiRequest(
+      target: b.BuildTargetIdentifier,
+      key: AlmondApi.Key,
+  )
 
   /**
    * Only notebooks backed by a real file get language support. Others, like
