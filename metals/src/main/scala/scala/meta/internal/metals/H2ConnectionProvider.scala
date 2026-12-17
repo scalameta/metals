@@ -43,6 +43,7 @@ abstract class H2ConnectionProvider(
     ref.get() match {
       case empty @ ConnectionState.Empty =>
         if (ref.compareAndSet(empty, ConnectionState.InProgress)) {
+          var connected = false
           try {
             val conn = tryAutoServer()
             val isFileBacked =
@@ -53,10 +54,11 @@ abstract class H2ConnectionProvider(
               H2ConnectionProvider.Registration(this, isFileBacked),
             )
             ref.set(ConnectionState.Connected(conn))
+            connected = true
             conn
           } finally {
             // a failed attempt must not leave later calls waiting on it
-            ref.compareAndSet(ConnectionState.InProgress, ConnectionState.Empty)
+            if (!connected) ref.set(ConnectionState.Empty)
           }
         } else
           connect()
