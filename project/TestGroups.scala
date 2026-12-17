@@ -81,7 +81,7 @@ object TestGroups {
     "tests.DetectionSuite", "tests.NewFileTemplateSuite",
     "tests.ScalaVersionsSuite", "tests.HttpServerSuite",
     "tests.BatchedFunctionSuite", "tests.SbtVersionSuite",
-    "tests.SbtDialectSuite", "tests.MessagesSuite",
+    "tests.SbtDialectSuite", "tests.SbtScriptArgsSuite", "tests.MessagesSuite",
     "tests.TrigramSubstringsSuite", "tests.SelectBspServerSuite",
     "tests.InverseDependenciesSuite", "tests.TimerSuite",
     "tests.FoldingRangesSuite", "tests.SelectionRangeLspSuite",

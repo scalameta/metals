@@ -7,10 +7,11 @@ import scala.meta.internal.metals.{BuildInfo => V}
 
 import tests.BaseRangesSuite
 
-class CrossReferenceSuite extends BaseRangesSuite("cross-reference-suite") {
+abstract class BaseCrossReferenceSuite(scala3Version: String)
+    extends BaseRangesSuite(s"cross-reference-suite-$scala3Version") {
 
   override def userConfig: UserConfiguration =
-    super.userConfig.copy(fallbackScalaVersion = Some(V.scala3))
+    super.userConfig.copy(fallbackScalaVersion = Some(scala3Version))
 
   check(
     "references-scala3",
@@ -25,7 +26,7 @@ class CrossReferenceSuite extends BaseRangesSuite("cross-reference-suite") {
        |}
        |
        |""".stripMargin,
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   check(
@@ -41,7 +42,7 @@ class CrossReferenceSuite extends BaseRangesSuite("cross-reference-suite") {
        |}
        |
        |""".stripMargin,
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   check(
@@ -56,7 +57,7 @@ class CrossReferenceSuite extends BaseRangesSuite("cross-reference-suite") {
        |
        |def f: <<X2>> = new <<X2>>
        |""".stripMargin,
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   check(
@@ -71,7 +72,7 @@ class CrossReferenceSuite extends BaseRangesSuite("cross-reference-suite") {
        |
        |def f: <<X2>> = ???
        |""".stripMargin,
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   override def assertCheck(
@@ -84,3 +85,7 @@ class CrossReferenceSuite extends BaseRangesSuite("cross-reference-suite") {
   }
 
 }
+
+class CrossReferenceSuite extends BaseCrossReferenceSuite(V.scala3)
+
+class CrossReference39Suite extends BaseCrossReferenceSuite(V.scalaLTS39)

@@ -9,6 +9,8 @@ object V {
 
   val scala3 = "3.3.9"
 
+  val scalaLTS39 = "3.9.0"
+
   val scala3ForSBT2 = "3.9.0"
 
   val latestScala3Next = "3.10.1"

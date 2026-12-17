@@ -4,52 +4,11 @@ import scala.meta.internal.metals.{BuildInfo => V}
 
 import tests.BaseCompletionLspSuite
 
-class CompletionCrossLspSuite
-    extends BaseCompletionLspSuite("completion-cross") {
-
-  if (super.isValidScalaVersionForEnv(V.scala213)) {
-    test("basic-213") {
-      basicTest(V.scala213)
-    }
-  }
+abstract class BaseCompletionCrossLspSuite(scala3Version: String)
+    extends BaseCompletionLspSuite(s"completion-cross-$scala3Version") {
 
   test("basic-3") {
-    basicTest(V.scala3)
-  }
-
-  test("serializable-2.13") {
-    cleanWorkspace()
-    for {
-      _ <- initialize(
-        s"""/metals.json
-           |{
-           |  "a": { "scalaVersion": "${V.scala213}" }
-           |}
-           |/a/src/main/scala/a/A.scala
-           |package a
-           |trait Serializable
-           |object Main // @@
-           |""".stripMargin
-      )
-      _ <- server.didOpen("a/src/main/scala/a/A.scala")
-      _ = assertNoDiagnostics()
-      _ <- assertCompletion(
-        "extends Serializable@@",
-        """|DefaultSerializable - scala.collection.generic
-           |NotSerializableException - java.io
-           |Serializable  a
-           |Serializable - scala.package = Serializable
-           |SerializablePermission - java.io
-           |""".stripMargin,
-      )
-    } yield ()
-  }
-
-  // NOTE(olafur): I'm unable to reproduce failures for this test when running
-  // locally but this test still fails when running in CI, see
-  // https://github.com/scalameta/metals/pull/1277#issuecomment-578406803
-  test("match-213".flaky) {
-    matchKeywordTest(V.scala213)
+    basicTest(scala3Version)
   }
 
   test("extension") {
@@ -58,7 +17,7 @@ class CompletionCrossLspSuite
       _ <- initialize(
         s"""/metals.json
            |{
-           |  "a": { "scalaVersion": "${V.scala3}" }
+           |  "a": { "scalaVersion": "${scala3Version}" }
            |}
            |/a/src/main/scala/a/B.scala
            |package b
@@ -106,7 +65,7 @@ class CompletionCrossLspSuite
       _ <- initialize(
         s"""/metals.json
            |{
-           |  "a": { "scalaVersion": "${V.scala3}" }
+           |  "a": { "scalaVersion": "${scala3Version}" }
            |}
            |/a/src/main/scala/a/B.scala
            |package b
@@ -146,6 +105,99 @@ class CompletionCrossLspSuite
         filter = _.contains("plus"),
       )
     } yield ()
+  }
+
+  test("basic-scala3") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""/metals.json
+           |{
+           |  "a": { "scalaVersion": "${scala3Version}" }
+           |}
+           |/a/src/main/scala/Main.scala
+           |import scala.concurrent.Future
+           |
+           |@main
+           |def hello: Unit =
+           |  println("Hello world!")
+           |  println(msg)
+           |  // @@
+           |
+           |def msg = "I was compiled by Scala 3. :)"
+           |
+           |
+           |/a/src/main/scala/foo/MyClass.scala
+           |package foo
+           |
+           |class MyClass1:
+           |  def myMethod = 1
+           |
+           |case class MyClass2(name: String):
+           |  def myMethod = 1
+           |
+           |object MyClass3:
+           |  def apply(name: String) = ???
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/Main.scala")
+      _ = assertNoDiagnostics()
+      _ <- assertCompletion(
+        "MyC@@",
+        """|MyClass1(): MyClass1 - foo
+           |MyClass2 - foo
+           |MyClass2(name: String): MyClass2 - foo
+           |MyClass3 - foo
+           |MyClass3(name: String): Nothing - foo
+           |""".stripMargin,
+        filename = Some("a/src/main/scala/Main.scala"),
+      )
+    } yield ()
+  }
+
+}
+
+class CompletionCrossLspSuite extends BaseCompletionCrossLspSuite(V.scala3) {
+
+  if (super.isValidScalaVersionForEnv(V.scala213)) {
+    test("basic-213") {
+      basicTest(V.scala213)
+    }
+  }
+
+  test("serializable-2.13") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""/metals.json
+           |{
+           |  "a": { "scalaVersion": "${V.scala213}" }
+           |}
+           |/a/src/main/scala/a/A.scala
+           |package a
+           |trait Serializable
+           |object Main // @@
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/a/A.scala")
+      _ = assertNoDiagnostics()
+      _ <- assertCompletion(
+        "extends Serializable@@",
+        """|DefaultSerializable - scala.collection.generic
+           |NotSerializableException - java.io
+           |Serializable  a
+           |Serializable - scala.package = Serializable
+           |SerializablePermission - java.io
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // NOTE(olafur): I'm unable to reproduce failures for this test when running
+  // locally but this test still fails when running in CI, see
+  // https://github.com/scalameta/metals/pull/1277#issuecomment-578406803
+  test("match-213".flaky) {
+    matchKeywordTest(V.scala213)
   }
 
   test("implicit-class-circe-dependency") {
@@ -293,54 +345,7 @@ class CompletionCrossLspSuite
     } yield ()
   }
 
-  test("basic-scala3") {
-    cleanWorkspace()
-    for {
-      _ <- initialize(
-        s"""/metals.json
-           |{
-           |  "a": { "scalaVersion": "${V.scala3}" }
-           |}
-           |/a/src/main/scala/Main.scala
-           |import scala.concurrent.Future
-           |
-           |@main
-           |def hello: Unit =
-           |  println("Hello world!")
-           |  println(msg)
-           |  // @@
-           |
-           |def msg = "I was compiled by Scala 3. :)"
-           |
-           |
-           |/a/src/main/scala/foo/MyClass.scala
-           |package foo
-           |
-           |class MyClass1:
-           |  def myMethod = 1
-           |
-           |case class MyClass2(name: String):
-           |  def myMethod = 1
-           |
-           |object MyClass3:
-           |  def apply(name: String) = ???
-           |""".stripMargin
-      )
-      _ <- server.didOpen("a/src/main/scala/Main.scala")
-      _ = assertNoDiagnostics()
-      _ <- assertCompletion(
-        "MyC@@",
-        """|MyClass1(): MyClass1 - foo
-           |MyClass2 - foo
-           |MyClass2(name: String): MyClass2 - foo
-           |MyClass3 - foo
-           |MyClass3(name: String): Nothing - foo
-           |""".stripMargin,
-        filename = Some("a/src/main/scala/Main.scala"),
-      )
-    } yield ()
-  }
-
+  // iskra 0.0.3 macros no longer compile with newer Scala 3 versions
   test("iskra-scala3") {
     cleanWorkspace()
     for {
@@ -390,5 +395,7 @@ class CompletionCrossLspSuite
       )
     } yield ()
   }
-
 }
+
+class CompletionCrossLsp39Suite
+    extends BaseCompletionCrossLspSuite(V.scalaLTS39)

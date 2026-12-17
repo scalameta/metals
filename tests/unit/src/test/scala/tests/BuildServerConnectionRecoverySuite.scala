@@ -66,6 +66,7 @@ class BuildServerConnectionRecoverySuite extends BaseSuite {
   override def afterAll(): Unit = {
     scheduler.shutdownNow()
     ec.shutdownNow()
+    Thread.interrupted()
     super.afterAll()
   }
 

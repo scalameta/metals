@@ -233,6 +233,7 @@ abstract class MetalsLspService(
     languageClient,
     () => compilers,
     buildTargets,
+    () => userConfig,
   )(using ec)
 
   val notebookKernelInstaller = new NotebookKernelInstaller(
@@ -473,6 +474,7 @@ abstract class MetalsLspService(
       sourceMapper,
       worksheetProvider,
       () => referencesProvider,
+      notebookProvider.almondApiFor,
     )
   )
 

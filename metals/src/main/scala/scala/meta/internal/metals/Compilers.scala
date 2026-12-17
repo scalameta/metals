@@ -21,6 +21,7 @@ import scala.meta.internal.metals.CompilerOffsetParamsUtils
 import scala.meta.internal.metals.CompilerRangeParamsUtils
 import scala.meta.internal.metals.Compilers.PresentationCompilerKey
 import scala.meta.internal.metals.MetalsEnrichments._
+import scala.meta.internal.metals.notebook.AlmondApi
 import scala.meta.internal.mtags.MD5
 import scala.meta.internal.parsing.Trees
 import scala.meta.internal.pc.LogMessages
@@ -95,6 +96,9 @@ class Compilers(
     sourceMapper: SourceMapper,
     worksheetProvider: WorksheetProvider,
     completionItemPriority: () => CompletionItemPriority,
+    notebookAlmondApi: AbsolutePath => Option[
+      (BuildTargetIdentifier, AlmondApi.Jars)
+    ] = _ => None,
 )(implicit ec: ExecutionContextExecutorService, rc: ReportContext)
     extends Cancelable {
 
@@ -170,6 +174,22 @@ class Compilers(
   ): Option[PresentationCompiler] =
     cache.get(PresentationCompilerKey.ScalaBuildTarget(id)).collect {
       case lazyPc if lazyPc != null => lazyPc.await
+    }
+
+  /**
+   * The target's own compiler and those of notebooks associated with it,
+   * which see the same classfiles, so a compile has to restart them all.
+   */
+  private def targetPCsFromCache(
+      id: BuildTargetIdentifier
+  ): List[PresentationCompiler] =
+    cache.toList.collect {
+      case (PresentationCompilerKey.ScalaBuildTarget(`id`), lazyPc)
+          if lazyPc != null =>
+        lazyPc.await
+      case (PresentationCompilerKey.ScalaNotebookTarget(`id`, _), lazyPc)
+          if lazyPc != null =>
+        lazyPc.await
     }
 
   private val worksheetsCache = jworksheetsCache.asScala
@@ -383,16 +403,14 @@ class Compilers(
         .scalaTarget(report.getTarget)
         .map(_.isBestEffort)
         .getOrElse(false)
-    buildTargetPCFromCache(report.getTarget).foreach { pc =>
-      if (
-        outlineFilesProvider.shouldRestartPc(
-          report.getTarget,
-          DidCompile(isSuccessful),
-        )
-      ) {
-        pc.restart()
-      }
-    }
+    val compiled = targetPCsFromCache(report.getTarget)
+    if (
+      compiled.nonEmpty &&
+      outlineFilesProvider.shouldRestartPc(
+        report.getTarget,
+        DidCompile(isSuccessful),
+      )
+    ) compiled.foreach(_.restart())
 
     outlineFilesProvider.onDidCompile(report.getTarget(), isSuccessful)
 
@@ -403,7 +421,7 @@ class Compilers(
         target <- buildTargets.allInverseDependencies(report.getTarget)
         if target != report.getTarget
         if outlineFilesProvider.shouldRestartPc(target, InverseDependency)
-        compiler <- buildTargetPCFromCache(target)
+        compiler <- targetPCsFromCache(target)
       } {
         compiler.restart()
       }
@@ -1386,8 +1404,44 @@ class Compilers(
     if (!path.isScalaFilename && !path.isJavaFilename) None
     else if (path.isWorksheet)
       loadWorksheetCompiler(path).orElse(fromBuildTarget)
-    else fromBuildTarget
+    else
+      notebookAlmondApi(path)
+        .flatMap { case (targetId, jars) =>
+          loadNotebookCompiler(targetId, jars)
+        }
+        .orElse(fromBuildTarget)
   }
+
+  /**
+   * Notebook cells typecheck against their build target's classpath plus the
+   * Almond API the kernel provides, see [[AlmondApi]]. Shared by every
+   * notebook associated with the same target and Almond version.
+   */
+  private def loadNotebookCompiler(
+      targetId: BuildTargetIdentifier,
+      jars: AlmondApi.Jars,
+  ): Option[PresentationCompiler] =
+    for {
+      scalaTarget <- buildTargets.scalaTarget(targetId)
+      mtags <- mtagsResolver.resolve(scalaTarget.scalaVersion)
+    } yield jcache
+      .computeIfAbsent(
+        PresentationCompilerKey.ScalaNotebookTarget(targetId, jars.classpath),
+        _ =>
+          workDoneProgress.trackBlocking(
+            s"${config.icons().sync}Loading notebook presentation compiler"
+          ) {
+            ScalaLazyCompiler.forWorksheet(
+              scalaTarget,
+              mtags,
+              jars.classpath,
+              jars.sources,
+              search,
+              completionItemPriority(),
+            )
+          },
+      )
+      .await
 
   def loadWorksheetCompiler(
       path: AbsolutePath
@@ -1887,6 +1941,10 @@ object Compilers {
         extends PresentationCompilerKey
     final case class JavaBuildTarget(id: BuildTargetIdentifier)
         extends PresentationCompilerKey
+    final case class ScalaNotebookTarget(
+        id: BuildTargetIdentifier,
+        almondApi: List[Path],
+    ) extends PresentationCompilerKey
     case object DefaultScala extends PresentationCompilerKey
     case object DefaultJava extends PresentationCompilerKey
   }
