@@ -6,6 +6,7 @@ import scala.meta.dialects.Scala3
 import scala.meta.internal.metals.EmptyReportContext
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.mtags
+import scala.meta.internal.mtags.kotlin.KotlinMtags
 import scala.meta.internal.semanticdb.XtensionSemanticdbSymbolInformation
 import scala.meta.io.AbsolutePath
 
@@ -50,6 +51,10 @@ object MbtTestClassVerifier {
   ): Boolean = {
     val doc =
       if (path.isScala) mtags.ScalaMtags.index(path.toInput, Scala3).index()
+      else if (path.isKotlinFilename)
+        new KotlinMtags(path.toInput, includeMembers = false)(using
+          EmptyReportContext
+        ).index()
       else new mtags.JavacMtags(path.toInput)(using EmptyReportContext).index()
     val testClassSymbol =
       mtags.Symbol.fromToplevelClassName(testClass.className)

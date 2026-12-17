@@ -108,7 +108,7 @@ class FileChanges(
       path: AbsolutePath
   ): Future[Option[BuildTargetIdentifier]] = {
     val isCompilable =
-      (path.isScalaOrJava || path.isSbt) &&
+      (path.isScalaOrJava || path.isKotlinFilename || path.isSbt) &&
         path.isWorkspaceSource(workspace()) &&
         !path.isDependencySource(workspace()) &&
         !buildTargets.isDependencySource(path) &&
