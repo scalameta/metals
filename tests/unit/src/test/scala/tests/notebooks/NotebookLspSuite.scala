@@ -1281,21 +1281,18 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     } yield assertCellsPublishedClean(Seq("c0", "c1"))
 
   test("definition-of-almond-prelude-name-is-not-a-cell") {
-    // `kernel` is defined in the Almond prelude, above every cell: no cell
-    // holds its definition, so none may be returned for it.
+    // `kernel` is defined in the Almond prelude, above every cell: nothing
+    // the user can open holds its definition, so none may be returned for it,
+    // neither mapped onto a cell nor as the generated script's own location.
     cleanWorkspace()
     for {
       _ <- openNotebookUsingKernel()
       locations <- definitionAt("c1", 0, 2)
-    } yield {
-      val inCells = locations.asScala.filter(loc =>
-        NotebookProvider.isNotebookCellUri(loc.getUri)
-      )
-      assert(
-        inCells.isEmpty,
-        s"`kernel` is not defined in any cell, got: $inCells",
-      )
-    }
+    } yield assertEquals(
+      locations.asScala.toList,
+      Nil,
+      "`kernel` is only defined in the generated prelude",
+    )
   }
 
   test("document-highlight-ignores-almond-prelude") {

@@ -1262,13 +1262,18 @@ class Compilers(
 
       defResult.asScala
         .map { c =>
-          val locations = c.locations()
           val originalUri = paramsWithOutline.uri
 
-          val adjustable = locations.asScala.filter(loc =>
-            originalUri.toString == loc.getUri()
-          )
-          adjust.adjustLocations(adjustable.asJava)
+          val (adjustable, elsewhere) = c
+            .locations()
+            .asScala
+            .partition(loc => originalUri.toString == loc.getUri())
+          // Use what `adjustLocations` returns, it may drop locations, e.g.
+          // a notebook's generated prelude that isn't part of any cell
+          val locations =
+            (adjust
+              .adjustLocations(adjustable.asJava)
+              .asScala ++ elsewhere).asJava
 
           val definitionPaths = locations
             .map(_.getUri().toAbsolutePath)
