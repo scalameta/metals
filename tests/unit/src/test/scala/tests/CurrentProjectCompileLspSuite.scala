@@ -23,4 +23,36 @@ class CurrentProjectCompileLspSuite extends BaseLspSuite("current-project") {
       _ = assertNoDiff(client.workspaceDiagnostics, "")
     } yield ()
   }
+
+  test("kotlin-save") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        """
+          |/metals.json
+          |{
+          |  "a": { }
+          |}
+          |/a/src/main/scala/a/A.scala
+          |object A {
+          |  val n: String = 42
+          |}
+          |/a/src/main/scala/a/B.kt
+          |class B
+        """.stripMargin
+      )
+      _ = assertNoDiff(client.workspaceDiagnostics, "")
+      // Saving a Kotlin file compiles its build target.
+      _ <- server.didSave("a/src/main/scala/a/B.kt")
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/scala/a/A.scala:2:19: error: type mismatch;
+           | found   : Int(42)
+           | required: String
+           |  val n: String = 42
+           |                  ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
 }
