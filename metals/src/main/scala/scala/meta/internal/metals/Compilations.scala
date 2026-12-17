@@ -277,6 +277,11 @@ final class Compilations(
     val result = compilation.asScala
       .andThen { case result =>
         updateCompiledTargetState(result)
+        val wasCancelled = result match {
+          case Success(res) => res.getStatusCode == b.StatusCode.CANCELLED
+          case Failure(_) => true
+        }
+        if (wasCancelled) fileChanges.compilationCancelled(targets)
         afterSuccessfulCompilation()
 
         // See https://github.com/scalacenter/bloop/issues/1067

@@ -38,7 +38,13 @@ function run_with_restart_loop {
   return 1
 }
 
-export COURSIER_REPOSITORIES="central|ivy2local|https://central.sonatype.com/repository/maven-snapshots/"
+if [ -n "$CI" ]; then
+  # Google's mirror of Maven Central comes first, so that many jobs starting at
+  # once don't get rate limited (HTTP 429) by Maven Central
+  export COURSIER_REPOSITORIES="https://maven-central.storage-download.googleapis.com/maven2/|central|ivy2local|https://central.sonatype.com/repository/maven-snapshots/"
+else
+  export COURSIER_REPOSITORIES="central|ivy2local|https://central.sonatype.com/repository/maven-snapshots/"
+fi
 export BLOOP_JAVA_OPTS="-Xss4m -Xmx2G -XX:MaxInlineLevel=20 -XX:+UseZGC -XX:ZUncommitDelay=30 -XX:ZCollectionInterval=5 -XX:+IgnoreUnrecognizedVMOptions -Dbloop.ignore-sig-int=true"
 
 mkdir -p ~/.bloop

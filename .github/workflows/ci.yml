@@ -18,6 +18,11 @@ jobs:
   # artifacts from Maven Central at the same time and gets rate limited
   # (HTTP 429). A failed job also never saves the cache, so this would repeat
   # on every run until one of the shards got lucky.
+  #
+  # This is the only job that saves the coursier cache. Since all jobs share
+  # one cache key, a job that only needs a few dependencies (like formatting)
+  # would otherwise save an incomplete cache first, and the other jobs would
+  # then get an exact cache hit and never save the missing artifacts.
   warm-cache:
     name: ${{ matrix.os }} jdk-${{ matrix.java }} fetch dependencies
     runs-on:
@@ -41,13 +46,19 @@ jobs:
         with:
           ignoreJob: true
           ignoreMatrix: true
+          extraKey: all-deps
       - uses: sbt/setup-sbt@v1
       - name: Fetch dependencies
-        run: bin/test.sh unit/Test/update
+        # `+cross/...` fetches the dependencies and compiler bridges of all
+        # Scala versions used by `+cross/test`, since the integration jobs
+        # only read the cache.
+        run: |
+          bin/test.sh "all update Test/update scalaCompilerBridgeBinaryJar input/updateClassifiers input3/updateClassifiers jsemanticdb/protocExecutable turbine/protocExecutable; +cross/Test/update; +cross/scalaCompilerBridgeBinaryJar"
         shell: bash
   unit:
     name: ${{ matrix.os }} jdk-${{ matrix.java }} unit tests ${{ matrix.shard }} / ${{ matrix.shardCount }}
     needs: warm-cache
+    if: ${{ !cancelled() }}
     runs-on:
       labels: ${{ matrix.os }}
     strategy:
@@ -72,6 +83,7 @@ jobs:
         with:
           ignoreJob: true
           ignoreMatrix: true
+          extraKey: all-deps
           # The cache is saved by the warm-cache job, shards only restore it
           cacheMode: read
       - uses: sbt/setup-sbt@v1
@@ -208,6 +220,9 @@ jobs:
         with:
           ignoreJob: true
           ignoreMatrix: true
+          extraKey: all-deps
+          # The cache is saved by the warm-cache job only, see the comment there
+          cacheMode: read
       - uses: sbt/setup-sbt@v1
         with:
           sbt-runner-version: 1.10.3

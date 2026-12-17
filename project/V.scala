@@ -176,9 +176,6 @@ object V {
   def semanticdb(scalaVersion: String) =
     SemanticDbSupport.last.getOrElse(scalaVersion, scalameta)
 
-  def isNightliesEnabled: Boolean =
-    sys.env.get("CI").isDefined || sys.env.get("NIGHTLIES").isDefined
-
   // List of supported Scala versions in SemanticDB. Needs to be manually updated
   // for every SemanticDB upgrade.
   def supportedScalaBinaryVersions =
