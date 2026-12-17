@@ -1,28 +1,25 @@
 package scala.meta.internal.metals.mbt
 
-import java.io.PipedInputStream
-import java.io.PipedOutputStream
-
 import scala.concurrent.ExecutionContextExecutorService
 import scala.concurrent.Future
 import scala.concurrent.Promise
 
 import scala.meta.internal.bsp.ConnectionBspStatus
 import scala.meta.internal.metals.Cancelable
-import scala.meta.internal.metals.ClosableOutputStream
 import scala.meta.internal.metals.DismissedNotifications
 import scala.meta.internal.metals.MetalsBuildClient
+import scala.meta.internal.metals.MetalsBuildServer
 import scala.meta.internal.metals.MetalsServerConfig
-import scala.meta.internal.metals.QuietInputStream
 import scala.meta.internal.metals.ScalaVersionSelector
+import scala.meta.internal.metals.Trace
 import scala.meta.internal.metals.WorkDoneProgress
 import scala.meta.internal.metals.buildserver.BuildServerConnectionFactory
-import scala.meta.internal.metals.buildserver.SocketConnection
+import scala.meta.internal.metals.buildserver.InProcessConnection
+import scala.meta.internal.metals.buildserver.InProcessEndpoint
 import scala.meta.internal.metals.clients.language.ConfiguredLanguageClient
 import scala.meta.io.AbsolutePath
 
 import ch.epfl.scala.bsp4j.BuildClient
-import org.eclipse.lsp4j.jsonrpc.Launcher
 
 abstract class MbtBuildServerConnectionFactory(
     workspace: AbsolutePath,
@@ -51,21 +48,15 @@ abstract class MbtBuildServerConnectionFactory(
 
   protected def mbtBuild(): MbtBuild
 
+  /**
+   * MBT runs in the Metals process, so instead of going through JSON-RPC we
+   * call it directly. Serializing its responses could take gigabytes of
+   * memory for big workspaces, since each target's classpath would be written
+   * out in full, while in memory all targets share the same data.
+   */
   override protected def connect()(using
       ec: ExecutionContextExecutorService
-  ): Future[SocketConnection] = Future.successful {
-    // The default PipedInputStream buffer is 1 KB, which makes transferring
-    // large BSP responses (hundreds of MB for big Bazel workspaces) very slow
-    // since the writer and reader hand off data 1 KB at a time.
-    val clientInput = new PipedInputStream(
-      MbtBuildServerConnectionFactory.PipeBufferSize
-    )
-    val serverOutput = new PipedOutputStream(clientInput)
-    val serverInput = new PipedInputStream(
-      MbtBuildServerConnectionFactory.PipeBufferSize
-    )
-    val clientOutput = new PipedOutputStream(serverInput)
-    val finished = Promise[Unit]()
+  ): Future[InProcessConnection] = Future.successful {
     def eagerBuild() = {
       val updatedBuild = mbtBuild()
       if (updatedBuild.isEmpty) MbtBuild.fromWorkspace(workspace)
@@ -78,38 +69,17 @@ abstract class MbtBuildServerConnectionFactory(
         scalaVersionSelector,
         debugStarter,
       )
-    val serverLauncher = new Launcher.Builder[BuildClient]()
-      .setInput(serverInput)
-      .setOutput(serverOutput)
-      .setLocalService(server)
-      .setRemoteInterface(classOf[BuildClient])
-      .setExecutorService(ec)
-      .create()
-    server.onConnectWithClient(serverLauncher.getRemoteProxy)
-    val listening = serverLauncher.startListening()
-    Future {
-      listening.get()
-      ()
-    }.onComplete(finished.tryComplete)
-    val cancel = Cancelable { () =>
-      listening.cancel(false)
-      clientOutput.close()
-      clientInput.close()
-      serverInput.close()
-      serverOutput.close()
-      finished.trySuccess(())
-    }
-    SocketConnection(
-      serverName,
-      new ClosableOutputStream(clientOutput, s"$serverName output stream"),
-      new QuietInputStream(clientInput, s"$serverName input stream"),
-      List(cancel),
-      finished,
+    val (serverProxy, clientProxy) = InProcessEndpoint.connect(
+      server,
+      classOf[MetalsBuildServer],
+      buildClient,
+      classOf[BuildClient],
+      Trace.setupTracePrinter("BSP", workspace),
     )
+    server.onConnectWithClient(clientProxy)
+    val finished = Promise[Unit]()
+    val cancel = Cancelable(() => finished.trySuccess(()))
+    InProcessConnection(serverName, serverProxy, List(cancel), finished)
   }
 
-}
-
-object MbtBuildServerConnectionFactory {
-  private val PipeBufferSize: Int = 1 << 20 // 1 MB
 }
