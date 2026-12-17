@@ -3,6 +3,7 @@ package tests
 import java.nio.file.Paths
 
 import scala.util.Properties
+import scala.util.control.NonFatal
 
 import scala.meta.internal.metals.MetalsDirectories
 
@@ -21,5 +22,15 @@ class MetalsDirectoriesSuite extends BaseSuite {
           .map(Paths.get(_, "metals"))
           .getOrElse(Paths.get(home, ".local", "share", "metals"))
     assertEquals(MetalsDirectories.getMetalsDirectory.toNIO, expected)
+  }
+
+  test("jni-failure-is-recoverable") {
+    val failure = intercept[IllegalStateException] {
+      MetalsDirectories.recoverable[String](
+        throw new UnsatisfiedLinkError("csjniutils.dll")
+      )
+    }
+    assert(NonFatal(failure))
+    assert(failure.getCause.isInstanceOf[UnsatisfiedLinkError])
   }
 }
