@@ -20,10 +20,13 @@ class MbtTestClassVerifierSuite extends munit.FunSuite {
            |}
            |
            |abstract class BaseTest
+           |
+           |sealed class SealedTest
            |""".stripMargin
       )
-    val candidates = List("a.CalcTest", "a.BaseTest", "a.Missing")
-      .map(name => MbtTestClass(name, "a/CalcTest.kt"))
+    val candidates =
+      List("a.CalcTest", "a.BaseTest", "a.SealedTest", "a.Missing")
+        .map(name => MbtTestClass(name, "a/CalcTest.kt"))
     assertEquals(
       MbtTestClassVerifier.verify(candidates, workspace).map(_.className),
       List("a.CalcTest"),
