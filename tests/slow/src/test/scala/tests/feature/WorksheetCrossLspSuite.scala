@@ -8,7 +8,10 @@ import coursierapi.Complete
 
 class Worksheet211LspSuite extends tests.BaseWorksheetLspSuite("2.11.12")
 
-class Worksheet3LspSuite extends tests.BaseWorksheetLspSuite(V.scala3) {
+class Worksheet3LspSuite(scala3Version: String)
+    extends tests.BaseWorksheetLspSuite(scala3Version) {
+  def this() = this(V.scala3)
+
   override def versionSpecificCodeToValidate: String =
     """given str: String = """""
 
@@ -16,6 +19,8 @@ class Worksheet3LspSuite extends tests.BaseWorksheetLspSuite(V.scala3) {
     "-Ycheck-reentrant"
   )
 }
+
+class Worksheet39LspSuite extends Worksheet3LspSuite(V.scalaLTS39)
 
 class Worksheet3NextSuite
     extends tests.BaseWorksheetLspSuite(Worksheet3NextSuite.scala3Next) {

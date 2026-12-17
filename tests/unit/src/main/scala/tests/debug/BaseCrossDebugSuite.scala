@@ -10,9 +10,8 @@ abstract class BaseCrossDebugSuite(
     suiteName: String,
     initializer: BuildServerInitializer,
     buildToolLayout: BuildToolLayout,
+    override val scalaVersion: String = V.scala3,
 ) extends BaseDapSuite(suiteName, initializer, buildToolLayout) {
-
-  override def scalaVersion: String = V.scala3
 
   assertBreakpoints(
     "outer",

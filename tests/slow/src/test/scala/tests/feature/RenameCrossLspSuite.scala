@@ -4,7 +4,8 @@ import scala.meta.internal.metals.{BuildInfo => V}
 
 import tests.BaseRenameLspSuite
 
-class RenameCrossLspSuite extends BaseRenameLspSuite("rename-cross") {
+abstract class BaseRenameCrossLspSuite(scala3Version: String)
+    extends BaseRenameLspSuite(s"rename-cross-$scala3Version") {
 
   renamed(
     "scala3-outer",
@@ -19,7 +20,7 @@ class RenameCrossLspSuite extends BaseRenameLspSuite("rename-cross") {
        |}
        |""".stripMargin,
     newName = "greeting",
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   renamed(
@@ -32,7 +33,7 @@ class RenameCrossLspSuite extends BaseRenameLspSuite("rename-cross") {
        |end extension
        |""".stripMargin,
     newName = "greeting",
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   renamed(
@@ -45,7 +46,7 @@ class RenameCrossLspSuite extends BaseRenameLspSuite("rename-cross") {
        |end extension
        |""".stripMargin,
     newName = "greeting",
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   renamed(
@@ -62,7 +63,7 @@ class RenameCrossLspSuite extends BaseRenameLspSuite("rename-cross") {
        |}
        |""".stripMargin,
     newName = "NewSymbol",
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
   renamed(
@@ -89,7 +90,11 @@ class RenameCrossLspSuite extends BaseRenameLspSuite("rename-cross") {
        |}
        |""".stripMargin,
     newName = "NewSymbol",
-    scalaVersion = Some(V.scala3),
+    scalaVersion = Some(scala3Version),
   )
 
 }
+
+class RenameCrossLspSuite extends BaseRenameCrossLspSuite(V.scala3)
+
+class RenameCrossLsp39Suite extends BaseRenameCrossLspSuite(V.scalaLTS39)

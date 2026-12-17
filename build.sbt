@@ -504,6 +504,7 @@ lazy val metals = project
       "scala212" -> V.scala212,
       "bazelScalaVersion" -> V.bazelScalaVersion,
       "scala213" -> V.scala213,
+      "scalaLTS39" -> V.scalaLTS39,
       "scala3" -> V.scala3,
       "latestScala3Next" -> V.latestScala3Next,
       "lastSupportedSemanticdb" -> SemanticDbSupport.last,
