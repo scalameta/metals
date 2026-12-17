@@ -12,6 +12,7 @@
     ],
     "Features": [
       "features/codeactions",
+      "features/kotlin",
       "features/mcp",
       "features/scripts"
     ],
