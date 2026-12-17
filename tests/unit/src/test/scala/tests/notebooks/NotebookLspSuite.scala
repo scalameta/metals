@@ -1257,4 +1257,64 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     }
   }
 
+  /** A notebook with the Almond API ready and `c1` using its `kernel`. */
+  private def openNotebookUsingKernel(): Future[Unit] =
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = openNotebook(
+        "c0" -> "Html(\"<b>bold</b>\")",
+        "c1" -> "kernel.silent(true)",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c1"),
+        _ => cellsPublishedClean(Seq("c0", "c1")),
+      )
+    } yield assertCellsPublishedClean(Seq("c0", "c1"))
+
+  test("definition-of-almond-prelude-name-is-not-a-cell") {
+    // `kernel` is defined in the Almond prelude, above every cell: no cell
+    // holds its definition, so none may be returned for it.
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingKernel()
+      locations <- definitionAt("c1", 0, 2)
+    } yield {
+      val inCells = locations.asScala.filter(loc =>
+        NotebookProvider.isNotebookCellUri(loc.getUri)
+      )
+      assert(
+        inCells.isEmpty,
+        s"`kernel` is not defined in any cell, got: $inCells",
+      )
+    }
+  }
+
+  test("document-highlight-ignores-almond-prelude") {
+    // The prelude's own occurrences of `kernel` aren't in the cell, so only
+    // the cell's one occurrence may be highlighted.
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingKernel()
+      highlights <- server.fullServer
+        .documentHighlights(
+          new l.DocumentHighlightParams(
+            new l.TextDocumentIdentifier(cellUri("c1")),
+            new l.Position(0, 2),
+          )
+        )
+        .asScala
+    } yield assertEquals(
+      highlights.asScala.map(_.getRange).toList,
+      List(new l.Range(new l.Position(0, 0), new l.Position(0, 6))),
+    )
+  }
+
 }

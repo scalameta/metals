@@ -7,6 +7,7 @@ import scala.annotation.tailrec
 import scala.meta.internal.metals.AdjustLspData
 import scala.meta.internal.metals.MetalsEnrichments._
 
+import org.eclipse.lsp4j.DocumentHighlight
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
 
@@ -18,6 +19,8 @@ import org.eclipse.lsp4j.Position
  * for them. `Location`-returning features (definition, references, ...) can
  * point anywhere in the concatenation, so [[adjustLocation]] finds that
  * location's own owning cell from `offsets` and re-targets it there instead.
+ * Anything above the first cell is in the generated header (the wrapper and
+ * the Almond prelude), which isn't part of any cell, so it's dropped.
  */
 final class NotebookAdjustLspData(
     cellUris: Vector[String],
@@ -53,7 +56,22 @@ final class NotebookAdjustLspData(
   override def adjustLocations(
       locations: ju.List[Location]
   ): ju.List[Location] =
-    locations.map(adjustLocation)
+    locations.asScala.filter(isInACell).map(adjustLocation).asJava
+
+  /** Only the requesting cell's own highlights, see [[adjustPos]]. */
+  override def adjustDocumentHighlight(
+      highlights: ju.List[DocumentHighlight]
+  ): ju.List[DocumentHighlight] = {
+    val cellEnd = offsets.find(_ > startLine).getOrElse(Int.MaxValue)
+    val inCell = highlights.asScala.filter { highlight =>
+      val line = highlight.getRange.getStart.getLine
+      line >= startLine && line < cellEnd
+    }
+    super.adjustDocumentHighlight(inCell.asJava)
+  }
+
+  private def isInACell(location: Location): Boolean =
+    offsets.headOption.exists(location.getRange.getStart.getLine >= _)
 
   @tailrec
   private def ownerIndex(line: Int, idx: Int = 0): Int =
