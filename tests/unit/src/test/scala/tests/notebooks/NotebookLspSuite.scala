@@ -6,10 +6,13 @@ import java.{util => ju}
 
 import scala.concurrent.Future
 
+import scala.meta.internal.metals.Compilers.PresentationCompilerKey
 import scala.meta.internal.metals.HoverExtParams
 import scala.meta.internal.metals.MetalsEnrichments._
 import scala.meta.internal.metals.ServerCommands
+import scala.meta.internal.metals.notebook.AlmondKernelInstaller
 import scala.meta.internal.metals.notebook.NotebookProvider
+import scala.meta.internal.metals.{BuildInfo => V}
 import scala.meta.io.AbsolutePath
 
 import org.eclipse.{lsp4j => l}
@@ -935,6 +938,417 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
       Seq.empty,
       "c1 must re-associate with b (which also has circe) once a is gone, " +
         "not stay silently pinned to the removed a",
+    )
+  }
+
+  // https://almond.sh/docs/api-jupyter: what the kernel provides every cell
+  // without an import.
+  private val almondApiCells = Seq(
+    "c1" -> "Html(\"<b>bold</b>\")",
+    "c2" -> "kernel.publish.html(\"<p>hi</p>\")",
+    "c3" -> "markdown(\"# Title\")",
+    "c4" -> "val bar = ProgressBar(0, 100).withLabel(\"step\")",
+    "c5" -> "val name = Input().withPrompt(\"Name: \").request()",
+    "c6" -> "\"<i>x</i>\".asHtml",
+    "c7" -> "publish.display(almond.interpreter.api.DisplayData.text(\"t\"))",
+    "c8" -> "implicitly[almond.api.JupyterApi].silent(true)",
+  )
+
+  // `nextCellDiagnostics` only warns on timeout, so a cell with nothing
+  // published must not count as clean: require an empty list for each.
+  private def cellsPublishedClean(ids: Seq[String]): Boolean =
+    ids.forall(id => client.diagnostics.get(cellPath(id)).contains(Seq.empty))
+
+  private def assertCellsPublishedClean(ids: Seq[String])(implicit
+      loc: munit.Location
+  ): Unit =
+    for (id <- ids)
+      assertEquals(
+        client.diagnostics.get(cellPath(id)),
+        Some(Seq.empty),
+        s"cell $id should have empty diagnostics published",
+      )
+
+  private def checkAlmondApi(name: String, scalaVersion: Option[String])(
+      implicit loc: munit.Location
+  ): Unit =
+    test(name) {
+      cleanWorkspace()
+      val target = scalaVersion.fold("{}")(v => s"""{"scalaVersion": "$v"}""")
+      for {
+        _ <- initialize(
+          s"""|/metals.json
+              |{
+              |  "a": $target
+              |}
+              |/$notebookPath
+              |{}
+              |""".stripMargin
+        )
+        _ = openNotebook(almondApiCells: _*)
+        // The API is fetched in the background, cells are typechecked
+        // again once it's there. Cells are published in order, so only the
+        // last one's waiter sees every cell's final diagnostics.
+        _ <- nextCellDiagnostics(
+          cellPath(almondApiCells.last._1),
+          _ => cellsPublishedClean(almondApiCells.map(_._1)),
+        )
+      } yield assertCellsPublishedClean(almondApiCells.map(_._1))
+    }
+
+  checkAlmondApi("almond-api-is-in-scope", scalaVersion = None)
+  checkAlmondApi("almond-api-is-in-scope-scala3", Some(V.scala3))
+
+  test("cells-can-shadow-the-almond-api") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = openNotebook(
+        "c1" -> "Html(\"<b>bold</b>\")",
+        "c2" -> "val kernel = 1\ndef html(i: Int): Int = i",
+        "c3" -> "val two: Int = html(kernel + 1)",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c3"),
+        _ => cellsPublishedClean(Seq("c1", "c2", "c3")),
+      )
+    } yield assertCellsPublishedClean(Seq("c1", "c2", "c3"))
+  }
+
+  test("almond-api-hover-and-completion") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = openNotebook(
+        "c1" -> "val h = Html(\"<b>bold</b>\")",
+        "c2" -> "kernel.publish.updateHt",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c1"),
+        _ => client.diagnostics.getOrElse(cellPath("c1"), Seq.empty).isEmpty,
+      )
+      hover <- hoverAt("c1", 0, 5, "val h = Html(\"<b>bold</b>\")")
+      _ = assertNoDiff(
+        hover,
+        """|```scala
+           |val h: Html
+           |```""".stripMargin,
+      )
+      apiHover <- hoverAt("c1", 0, 10, "val h = Html(\"<b>bold</b>\")")
+      _ = assertNoDiff(
+        apiHover,
+        """|```scala
+           |def apply(content: String): Html
+           |```""".stripMargin,
+      )
+      completions <- completionAt("c2", 0, 23)
+    } yield assert(
+      completions.getItems.asScala.exists(_.getLabel.startsWith("updateHtml")),
+      s"expected updateHtml among: ${completions.getItems.asScala.map(_.getLabel)}",
+    )
+  }
+
+  test("notebook-compiler-sees-recompiled-project-code") {
+    // The notebook's compiler is a separate one from its target's, so a
+    // compile of the target has to restart it too.
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/a/A.scala
+            |package a
+            |object A { def foo: Int = 1 }
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/a/A.scala")
+      _ = openNotebook(
+        "c1" -> "Html(\"<b>bold</b>\")",
+        "c2" -> "val n: Int = a.A.bar",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c2"),
+        _ =>
+          client.diagnostics.getOrElse(cellPath("c1"), Seq.empty).isEmpty &&
+            client.diagnostics.getOrElse(cellPath("c2"), Seq.empty).nonEmpty,
+      )
+      // Otherwise the cells use the target's own compiler, and this test
+      // wouldn't exercise the notebook's.
+      _ = assertEquals(
+        client.diagnostics.get(cellPath("c1")),
+        Some(Seq.empty),
+        "the Almond API should be available",
+      )
+      _ = assert(
+        client.diagnostics
+          .getOrElse(cellPath("c2"), Seq.empty)
+          .exists(_.getMessageAsString.contains("bar")),
+        s"expected a missing `bar` error, got: ${client.diagnostics.get(cellPath("c2"))}",
+      )
+      _ <- server.didChange("a/src/main/scala/a/A.scala")(
+        _.replace("def foo: Int = 1", "def foo: Int = 1; def bar: Int = 2")
+      )
+      _ <- server.didSave("a/src/main/scala/a/A.scala")
+      waiter = nextCellDiagnostics(cellPath("c2"), _.isEmpty)
+      _ = changeCell("c2", "val n: Int = a.A.bar ")
+      _ <- waiter
+    } yield assertEquals(
+      client.diagnostics.getOrElse(cellPath("c2"), Seq.empty),
+      Seq.empty,
+    )
+  }
+
+  /**
+   * A notebook using the notebook's own compiler (the Almond API resolved,
+   * proven by the `Html` cell typechecking) with cell `c1` referring to
+   * documented project code, `a.A.foo`.
+   */
+  private def openNotebookUsingProjectCode(): Future[Unit] =
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/a/A.scala
+            |package a
+            |object A {
+            |  /** Documented foo. */
+            |  def foo: Int = 1
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      // Compiles `a`, putting `a.A` on the cells' classpath.
+      _ <- server.didOpen("a/src/main/scala/a/A.scala")
+      _ = openNotebook(
+        "c0" -> "Html(\"<b>bold</b>\")",
+        "c1" -> "val n = a.A.foo",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c1"),
+        d =>
+          d.isEmpty &&
+            client.diagnostics.get(cellPath("c0")).contains(Seq.empty),
+      )
+    } yield assertEquals(
+      client.diagnostics.get(cellPath("c0")),
+      Some(Seq.empty),
+      "the Almond API should be available",
+    )
+
+  test("project-definition-from-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      locations <- definitionAt("c1", 0, 13)
+    } yield {
+      assert(!locations.isEmpty, "expected a definition location for a.A.foo")
+      val location = locations.get(0)
+      assertEquals(
+        location.getUri,
+        server.toPath("a/src/main/scala/a/A.scala").toURI.toString,
+      )
+      assertEquals(location.getRange.getStart.getLine, 3)
+    }
+  }
+
+  test("project-scaladoc-hover-from-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      hover <- hoverAt("c1", 0, 13, "val n = a.A.foo")
+    } yield assert(
+      hover.contains("Documented foo"),
+      s"expected scaladoc in hover, got:\n$hover",
+    )
+  }
+
+  private def scalaTargetCompilerKeys: Set[PresentationCompilerKey] =
+    server.headServer.compilers.jcache
+      .keySet()
+      .asScala
+      .collect { case key: PresentationCompilerKey.ScalaBuildTarget => key }
+      .toSet
+
+  /**
+   * Drops the target's own compiler, so that one appearing again shows
+   * something asked for it, e.g. a cell close routed to it rather than to
+   * the notebook's compiler, the one the cell was actually opened in.
+   */
+  private def dropScalaTargetCompilers(): Unit = {
+    server.headServer.compilers.jcache
+      .keySet()
+      .removeIf(_.isInstanceOf[PresentationCompilerKey.ScalaBuildTarget])
+    assertEquals(scalaTargetCompilerKeys, Set.empty[PresentationCompilerKey])
+  }
+
+  test("notebook-close-goes-to-the-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      _ = dropScalaTargetCompilers()
+      _ = closeNotebook()
+    } yield assertEquals(
+      scalaTargetCompilerKeys,
+      Set.empty[PresentationCompilerKey],
+      "closing the notebook should not load the target's own compiler",
+    )
+  }
+
+  test("cell-close-via-structure-change-goes-to-the-notebook-compiler") {
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      _ = dropScalaTargetCompilers()
+      _ = structureChange(start = 1, deleteCount = 1, closed = List("c1"))
+    } yield assertEquals(
+      scalaTargetCompilerKeys,
+      Set.empty[PresentationCompilerKey],
+      "closing a cell should not load the target's own compiler",
+    )
+  }
+
+  test("completion-resolve-goes-to-the-notebook-compiler") {
+    // Items completed by the notebook's compiler must also be resolved by it,
+    // not by the target's own compiler, which may not be loaded at all (and
+    // never has the Almond API's sources).
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      completions <- completionAt("c1", 0, 15)
+      item = completions.getItems.asScala
+        .find(_.getLabel.startsWith("foo"))
+        .getOrElse(
+          fail(
+            s"no `foo` completion, got: ${completions.getItems.asScala.map(_.getLabel)}"
+          )
+        )
+      _ = dropScalaTargetCompilers()
+      resolved <- server.fullServer.completionItemResolve(item).asScala
+    } yield {
+      val docs = Option(resolved.getDocumentation)
+        .map(d => if (d.isLeft) d.getLeft else d.getRight.getValue)
+        .getOrElse("")
+      assert(
+        docs.contains("Documented foo"),
+        s"expected scaladoc in the resolved item, got: '$docs'",
+      )
+    }
+  }
+
+  /** A notebook with the Almond API ready and `c1` using its `kernel`. */
+  private def openNotebookUsingKernel(): Future[Unit] =
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = openNotebook(
+        "c0" -> "Html(\"<b>bold</b>\")",
+        "c1" -> "kernel.silent(true)",
+      )
+      _ <- nextCellDiagnostics(
+        cellPath("c1"),
+        _ => cellsPublishedClean(Seq("c0", "c1")),
+      )
+    } yield assertCellsPublishedClean(Seq("c0", "c1"))
+
+  test("definition-of-almond-prelude-name-is-not-a-cell") {
+    // `kernel` is defined in the Almond prelude, above every cell: no cell
+    // holds its definition, so none may be returned for it.
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingKernel()
+      locations <- definitionAt("c1", 0, 2)
+    } yield {
+      val inCells = locations.asScala.filter(loc =>
+        NotebookProvider.isNotebookCellUri(loc.getUri)
+      )
+      assert(
+        inCells.isEmpty,
+        s"`kernel` is not defined in any cell, got: $inCells",
+      )
+    }
+  }
+
+  test("document-highlight-ignores-almond-prelude") {
+    // The prelude's own occurrences of `kernel` aren't in the cell, so only
+    // the cell's one occurrence may be highlighted.
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingKernel()
+      highlights <- server.fullServer
+        .documentHighlights(
+          new l.DocumentHighlightParams(
+            new l.TextDocumentIdentifier(cellUri("c1")),
+            new l.Position(0, 2),
+          )
+        )
+        .asScala
+    } yield assertEquals(
+      highlights.asScala.map(_.getRange).toList,
+      List(new l.Range(new l.Position(0, 0), new l.Position(0, 6))),
+    )
+  }
+
+  test("almond-version-change-applies-to-open-notebooks") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      // Older than the single `api` module, so cells get no Almond API.
+      _ <- server.didChangeConfiguration(
+        """{"notebook-almond-version": "0.15.0"}"""
+      )
+      _ = openNotebook("c1" -> "Html(\"<b>bold</b>\")")
+      _ <- nextCellDiagnostics(cellPath("c1"), _.nonEmpty)
+      _ = assert(
+        client.diagnostics.getOrElse(cellPath("c1"), Seq.empty).nonEmpty,
+        "`Html` should not resolve with Almond 0.15.0",
+      )
+      waiter = nextCellDiagnostics(cellPath("c1"), _.isEmpty)
+      _ <- server.didChangeConfiguration(
+        s"""{"notebook-almond-version": "${AlmondKernelInstaller.defaultAlmondVersion}"}"""
+      )
+      _ <- waiter
+    } yield assertEquals(
+      client.diagnostics.get(cellPath("c1")),
+      Some(Seq.empty),
+      "the open notebook should pick up the newly configured Almond version",
     )
   }
 

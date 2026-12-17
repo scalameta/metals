@@ -233,6 +233,7 @@ abstract class MetalsLspService(
     languageClient,
     () => compilers,
     buildTargets,
+    () => userConfig,
   )(using ec)
 
   val notebookKernelInstaller = new NotebookKernelInstaller(
@@ -473,6 +474,7 @@ abstract class MetalsLspService(
       sourceMapper,
       worksheetProvider,
       () => referencesProvider,
+      notebookProvider.almondApiFor,
     )
   )
 
@@ -771,6 +773,10 @@ abstract class MetalsLspService(
       userConfig.excludedPackages != old.excludedPackages
     ) {
       compilers.restartAll()
+    }
+    // Open notebooks only read the Almond version when they're (re)associated
+    if (userConfig.notebookAlmondVersion != old.notebookAlmondVersion) {
+      notebookProvider.retryAssociations()
     }
     Future.unit
   }

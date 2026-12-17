@@ -16,9 +16,12 @@ import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.Compilers
 import scala.meta.internal.metals.Directories
 import scala.meta.internal.metals.MetalsEnrichments._
+import scala.meta.internal.metals.ScalaVersions
 import scala.meta.internal.metals.TargetData
 import scala.meta.internal.metals.TextEdits
+import scala.meta.internal.metals.UserConfiguration
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
+import scala.meta.internal.metals.notebook.AlmondApi.AlmondJarResolution
 import scala.meta.io.AbsolutePath
 
 import ch.epfl.scala.{bsp4j => b}
@@ -59,18 +62,28 @@ final class NotebookProvider(
     languageClient: MetalsLanguageClient,
     compilers: () => Compilers,
     buildTargets: BuildTargets,
+    userConfig: () => UserConfiguration,
 )(implicit ec: ExecutionContext) {
   import NotebookProvider._
+
+  // The same version `NotebookKernelInstaller` installs the kernel with.
+  private def almondVersion(): String =
+    userConfig().notebookAlmondVersion.getOrElse(
+      AlmondKernelInstaller.defaultAlmondVersion
+    )
 
   private val notebooks = TrieMap.empty[AbsolutePath, Vector[AbsolutePath]]
   private val cells = TrieMap.empty[AbsolutePath, CellRef]
   private val combinedCache =
     TrieMap.empty[AbsolutePath, CombinedScript]
   private val registeredData = TrieMap.empty[AbsolutePath, TargetData]
+  private val almondApiRequests =
+    TrieMap.empty[AbsolutePath, AlmondApiRequest]
 
   def didOpen(
       params: DidOpenNotebookDocumentParams
   ): CellChanges = {
+
     val result = for {
       ipynbPath <- notebookPath(params.getNotebookDocument.getUri)
       languageById =
@@ -91,6 +104,8 @@ final class NotebookProvider(
         .toMapBy(_.getUri, _.getText)
     } yield {
       val closed = forgetNotebook(ipynbPath)
+      // Reopening a notebook retries an Almond API download that failed before.
+      AlmondApi.forgetFailures()
       val opened = registerCells(ipynbPath, order, scalaUris, initialText)
       reregisterTargetData(ipynbPath)
       triggerDiagnostics(ipynbPath)
@@ -198,18 +213,89 @@ final class NotebookProvider(
    * `Compilers.loadCompiler` to pick up its real classpath unmodified.
    * `combinedMarkerPath` is registered too, since `triggerDiagnostics` uses
    * that path for its own, separate `compilers().didChange` call.
+   *
+   * It also triggers a refresh of the Almond API.
    */
   private def reregisterTargetData(ipynbPath: AbsolutePath): Unit = {
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
-    for {
-      target <- bestTarget(ipynbPath)
-      if notebooks.contains(ipynbPath)
-    } {
+    val target =
+      bestTarget(ipynbPath).filter(_ => notebooks.contains(ipynbPath))
+    for (target <- target) {
       val data = new TargetData
       scalaCellPaths(ipynbPath).foreach(data.addSourceItem(_, target))
       data.addSourceItem(combinedMarkerPath(ipynbPath), target)
       buildTargets.addData(data)
       registeredData.put(ipynbPath, data)
+    }
+    refreshAlmondApi(ipynbPath, target)
+  }
+
+  /**
+   * The build target and Almond API jars the compiler for `path`, one of
+   * this notebook's cells or its combined script, should use, see
+   * [[AlmondApi]]. None until those jars are resolved, or if they can't be.
+   */
+  def almondApiFor(
+      path: AbsolutePath
+  ): Option[(b.BuildTargetIdentifier, AlmondApi.Jars)] =
+    cells
+      .get(path)
+      .map(_.ipynbPath)
+      .orElse(notebooks.keys.find(combinedMarkerPath(_) == path))
+      .flatMap(almondApi)
+
+  /**
+   * The Almond API a notebook's cells are typechecked with, derived on every
+   * read from what the notebook asks for and what [[AlmondApi]] has fetched
+   * for it. A download that finishes late only fills in its own
+   * [[AlmondApi.Key]], so it can't apply to a notebook that has since moved
+   * to another target, Scala version or Almond version.
+   */
+  private def almondApi(
+      ipynbPath: AbsolutePath
+  ): Option[(b.BuildTargetIdentifier, AlmondApi.Jars)] = for {
+    request <- almondApiRequests.get(ipynbPath)
+    jars <- AlmondApi.resolution(request.key).toOption
+  } yield (request.target, jars)
+
+  /**
+   * Records which Almond API `target`'s Scala version needs. Fetching it may
+   * take a while, meanwhile cells are typechecked without it, and once it
+   * arrives they're typechecked again with the API and [[AlmondApi.prelude]].
+   */
+  private def refreshAlmondApi(
+      ipynbPath: AbsolutePath,
+      target: Option[b.BuildTargetIdentifier],
+  ): Unit = {
+    val request = for {
+      id <- target
+      scalaTarget <- buildTargets.scalaTarget(id)
+    } yield AlmondApiRequest(
+      id,
+      AlmondApi.Key(
+        almondVersion(),
+        ScalaVersions.scalaBinaryVersionFromFullVersion(
+          scalaTarget.scalaVersion
+        ),
+      ),
+    )
+    request match {
+      case None => almondApiRequests.remove(ipynbPath)
+      case Some(request) =>
+        almondApiRequests.put(ipynbPath, request)
+        val download = AlmondApi.fetch(request.key)
+        // Already done: the caller's own `triggerDiagnostics` sees the jars.
+        if (!download.isCompleted)
+          download.foreach {
+            // Only a typecheck saved: `almondApi` ignores another key's jars.
+            case AlmondJarResolution.Ready(_)
+                if almondApiRequests
+                  .get(ipynbPath)
+                  .exists(_.key == request.key) =>
+              triggerDiagnostics(ipynbPath)
+            // Failed: cells were already typechecked without the API.
+            case _ =>
+          }
     }
   }
 
@@ -312,9 +398,11 @@ final class NotebookProvider(
       textDocument <- closed.asScala
       path = uriToPath(textDocument.getUri)
     } yield {
+      // Close before forgetting the cell, so that it's routed to the
+      // notebook's compiler rather than to the target's own one.
+      compilers().didClose(path)
       cells.remove(path)
       buffers.remove(path)
-      compilers().didClose(path)
       clearDiagnostics(textDocument.getUri)
       path
     }
@@ -331,20 +419,25 @@ final class NotebookProvider(
    * synthetic paths (notebook cells skip `textDocument/didClose` entirely).
    */
   private def forgetNotebook(ipynbPath: AbsolutePath): Vector[AbsolutePath] = {
+    // Close before forgetting the notebook, so that its cells and combined
+    // script are routed to the notebook's compiler, see [[almondApiFor]],
+    // rather than to the target's own one.
+    val markerPath = combinedMarkerPath(ipynbPath)
+    compilers().didClose(markerPath)
     val closed = for {
       paths <- notebooks.remove(ipynbPath).toVector
       path <- paths
-      ref <- cells.remove(path).toVector
+      ref <- cells.get(path).toVector
     } yield {
+      compilers().didClose(path)
+      cells.remove(path)
       clearDiagnostics(ref.uri)
       buffers.remove(path)
-      compilers().didClose(path)
       path
     }
-    val markerPath = combinedMarkerPath(ipynbPath)
-    compilers().didClose(markerPath)
     combinedCache.remove(ipynbPath)
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
+    almondApiRequests.remove(ipynbPath)
     closed :+ markerPath
   }
 
@@ -356,8 +449,20 @@ final class NotebookProvider(
   private def combine(
       ipynbPath: AbsolutePath,
       cellPaths: Vector[AbsolutePath],
-  ): CombinedScript =
-    combinedCache.getOrElseUpdate(ipynbPath, computeCombined(cellPaths))
+  ): CombinedScript = {
+    // Checked on every read, not only when the API changes: a script built
+    // concurrently with that change could otherwise be cached with the
+    // wrong header after the change invalidated the cache.
+    val withPrelude = almondApi(ipynbPath).isDefined
+    combinedCache.get(ipynbPath).filter(_.hasPrelude == withPrelude).getOrElse {
+      val header =
+        if (withPrelude) AlmondApi.prelude + wrapperHeader
+        else wrapperHeader
+      val combined = computeCombined(header, cellPaths, withPrelude)
+      combinedCache.put(ipynbPath, combined)
+      combined
+    }
+  }
 
   /**
    * A bare expression statement (`xs`, `xs.length`, `println(xs)`, ...) —
@@ -370,18 +475,22 @@ final class NotebookProvider(
    * we deliberately don't run (that's execution). Wrapping the concatenation
    * in a throwaway `object` gives the same leniency for free, with no
    * execution: every cell becomes a statement in that object's body, and
-   * every position shift below only has to account for the one extra header
-   * line.
+   * every position shift below only has to account for the header lines.
+   *
+   * With the Almond API available, [[AlmondApi.prelude]] goes above that
+   * object, before any cell.
    */
   private val wrapperHeader = "object Notebook {\n"
   private val wrapperFooter = "\n}\n"
 
   private def computeCombined(
-      cellPaths: Vector[AbsolutePath]
+      header: String,
+      cellPaths: Vector[AbsolutePath],
+      hasPrelude: Boolean,
   ): CombinedScript = {
-    var line = wrapperHeader.count(_ == '\n')
+    var line = header.count(_ == '\n')
     val offsets = Vector.newBuilder[Int]
-    val sb = new StringBuilder(wrapperHeader)
+    val sb = new StringBuilder(header)
     for {
       path <- cellPaths
       text = buffers.get(path).getOrElse("")
@@ -391,7 +500,7 @@ final class NotebookProvider(
       line += text.count(_ == '\n') + 1
     }
     sb.append(wrapperFooter)
-    CombinedScript(sb.toString, offsets.result())
+    CombinedScript(sb.toString, offsets.result(), hasPrelude)
   }
 
   /**
@@ -438,6 +547,10 @@ final class NotebookProvider(
     for {
       diagnostic <- diagnostics
       range <- Option(diagnostic.getRange)
+      // Diagnostics above the first cell are about the wrapper or the
+      // Almond prelude, not anything the user wrote.
+      firstCell <- offsets.headOption
+      if range.getStart.getLine >= firstCell
       idx = ownerIndex(offsets, range.getStart.getLine)
     } {
       range.getStart.setLine(
@@ -464,6 +577,12 @@ object NotebookProvider {
   val scheme: String = "vscode-notebook-cell"
 
   def isNotebookCellUri(uri: String): Boolean = uri.startsWith(s"$scheme:")
+
+  /** The Almond API a notebook wants, see `NotebookProvider.almondApi`. */
+  private final case class AlmondApiRequest(
+      target: b.BuildTargetIdentifier,
+      key: AlmondApi.Key,
+  )
 
   /**
    * Only notebooks backed by a real file get language support. Others, like
@@ -516,7 +635,11 @@ object NotebookProvider {
   }
 
   private final case class CellRef(ipynbPath: AbsolutePath, uri: String)
-  private final case class CombinedScript(text: String, offsets: Vector[Int])
+  private final case class CombinedScript(
+      text: String,
+      offsets: Vector[Int],
+      hasPrelude: Boolean,
+  )
 
   /**
    * The cell paths a [[didOpen]]/[[didChange]]/[[didClose]] call newly
