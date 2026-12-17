@@ -433,7 +433,11 @@ class Compilers(
   ): Future[CompletionItem] = {
     for {
       data <- item.data
-      compiler <- buildTargetPCFromCache(new BuildTargetIdentifier(data.target))
+      compiler <-
+        // See `completions`: resolved by the compiler that completed it
+        if (data.target.isNotebookCellUri)
+          loadCompiler(data.target.toAbsolutePath)
+        else buildTargetPCFromCache(new BuildTargetIdentifier(data.target))
     } yield compiler.completionItemResolve(item, data.symbol).asScala
   }.getOrElse(Future.successful(item))
 
@@ -817,6 +821,14 @@ class Compilers(
         .asScala
         .map { list =>
           adjust.adjustCompletionListInPlace(list)
+          val uri = params.getTextDocument.getUri
+          // A cell's compiler isn't its target's own, see `loadCompiler`, so
+          // point `completionItemResolve` at the cell instead of the target.
+          if (uri.isNotebookCellUri)
+            for {
+              item <- list.getItems.asScala
+              data <- item.data
+            } item.setData(data.copy(target = uri).toJson)
           list
         }
     }.getOrElse(Future.successful(new CompletionList(Nil.asJava)))

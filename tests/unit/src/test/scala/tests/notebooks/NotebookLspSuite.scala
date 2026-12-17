@@ -1229,4 +1229,32 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     )
   }
 
+  test("completion-resolve-goes-to-the-notebook-compiler") {
+    // Items completed by the notebook's compiler must also be resolved by it,
+    // not by the target's own compiler, which may not be loaded at all (and
+    // never has the Almond API's sources).
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingProjectCode()
+      completions <- completionAt("c1", 0, 15)
+      item = completions.getItems.asScala
+        .find(_.getLabel.startsWith("foo"))
+        .getOrElse(
+          fail(
+            s"no `foo` completion, got: ${completions.getItems.asScala.map(_.getLabel)}"
+          )
+        )
+      _ = dropScalaTargetCompilers()
+      resolved <- server.fullServer.completionItemResolve(item).asScala
+    } yield {
+      val docs = Option(resolved.getDocumentation)
+        .map(d => if (d.isLeft) d.getLeft else d.getRight.getValue)
+        .getOrElse("")
+      assert(
+        docs.contains("Documented foo"),
+        s"expected scaladoc in the resolved item, got: '$docs'",
+      )
+    }
+  }
+
 }
