@@ -61,7 +61,9 @@ object MbtTestClassVerifier {
     doc.symbols.find { symbol =>
       symbol.symbol == testClassSymbol.value
     } match {
-      case Some(value) if !value.isAbstract =>
+      // A Kotlin sealed class is abstract.
+      case Some(value)
+          if !value.isAbstract && !(path.isKotlinFilename && value.isSealed) =>
         true
       case _ =>
         false
