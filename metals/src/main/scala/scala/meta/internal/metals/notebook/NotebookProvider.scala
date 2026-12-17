@@ -2,6 +2,7 @@ package scala.meta.internal.metals.notebook
 
 import java.net.URI
 import java.nio.file.Paths
+import java.util.concurrent.atomic.AtomicLong
 import java.{util => ju}
 
 import scala.annotation.tailrec
@@ -79,6 +80,15 @@ final class NotebookProvider(
   private val registeredData = TrieMap.empty[AbsolutePath, TargetData]
   private val almondApiRequests =
     TrieMap.empty[AbsolutePath, AlmondApiRequest]
+
+  /**
+   * Each open notebook's latest typecheck, see [[triggerDiagnostics]]. Only
+   * that one publishes: typechecks can run on different compilers, e.g. the
+   * target's own one before the Almond API arrives and the notebook's one
+   * after, so they don't finish in the order they started.
+   */
+  private val latestTypecheck = TrieMap.empty[AbsolutePath, Long]
+  private val typecheckIds = new AtomicLong()
 
   def didOpen(
       params: DidOpenNotebookDocumentParams
@@ -438,6 +448,7 @@ final class NotebookProvider(
     combinedCache.remove(ipynbPath)
     registeredData.remove(ipynbPath).foreach(buildTargets.removeData)
     almondApiRequests.remove(ipynbPath)
+    latestTypecheck.remove(ipynbPath)
     closed :+ markerPath
   }
 
@@ -519,13 +530,19 @@ final class NotebookProvider(
     combined = combine(ipynbPath, cellPaths)
     markerPath = combinedMarkerPath(ipynbPath)
   } {
+    val typecheck = typecheckIds.incrementAndGet()
+    latestTypecheck.put(ipynbPath, typecheck)
     compilers()
       .didChange(
         markerPath,
         shouldReturnDiagnostics = true,
         Some(combined.text),
       )
-      .map(publishPerCell(cellPaths, combined.offsets, _))
+      .map { diagnostics =>
+        // Superseded by a later typecheck, or the notebook was closed
+        if (latestTypecheck.get(ipynbPath).contains(typecheck))
+          publishPerCell(cellPaths, combined.offsets, diagnostics)
+      }
       .recover { case NonFatal(e) =>
         scribe.error(
           s"failed to compute diagnostics for notebook $ipynbPath",

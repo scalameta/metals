@@ -657,6 +657,37 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     )
   }
 
+  test("typecheck-finishing-after-didClose-is-not-published") {
+    // Closing right after opening, while the first typecheck is still
+    // running: its result belongs to a notebook that's gone, and must not
+    // bring back the diagnostics the close cleared.
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$notebookPath
+            |{}
+            |""".stripMargin
+      )
+      _ = openNotebook("c1" -> "val y: Int = \"bad\"")
+      _ = closeNotebook()
+      _ = assertEquals(
+        client.diagnostics.get(cellPath("c1")),
+        Some(Seq.empty),
+        "sanity check: closing clears c1 at once",
+      )
+      // Times out, with a warning, unless the stale result is published.
+      _ <- nextCellDiagnostics(cellPath("c1"), _.nonEmpty)
+    } yield assertEquals(
+      client.diagnostics.getOrElse(cellPath("c1"), Seq.empty),
+      Seq.empty,
+      "a typecheck started before the close must not republish c1",
+    )
+  }
+
   test("didChange-to-an-unregistered-cell-is-ignored") {
     cleanWorkspace()
     for {
