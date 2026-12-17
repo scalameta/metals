@@ -77,16 +77,17 @@ class StandaloneSymbolSearch(
       docstringContentType: ContentType,
   ): ju.Optional[SymbolDocumentation] = {
     // `Docstrings` answers even for symbols it doesn't index, with an empty
-    // docstring, so an empty one still has to try the workspace.
+    // docstring, so an empty one still has to try the workspace. The
+    // workspace answers the same way, so only a docstring it actually has
+    // may replace ours, which may still carry e.g. parameter defaults.
     val standalone =
       docs.documentation(symbol, parents, docstringContentType).asScala
+    def fromWorkspace = workspaceFallback
+      .flatMap(_.documentation(symbol, parents, docstringContentType).asScala)
+      .filter(_.docstring.nonEmpty)
     standalone
       .filter(_.docstring.nonEmpty)
-      .orElse(
-        workspaceFallback.flatMap(
-          _.documentation(symbol, parents, docstringContentType).asScala
-        )
-      )
+      .orElse(fromWorkspace)
       .orElse(standalone)
       .asJava
   }

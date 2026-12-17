@@ -1315,6 +1315,27 @@ class NotebookLspSuite extends BaseLspSuite("notebooks") {
     )
   }
 
+  test("almond-api-signature-help-keeps-parameter-defaults") {
+    // `stdinOpt` has no scaladoc: its parameter defaults come only from the
+    // Almond API's sources, which the workspace doesn't index.
+    cleanWorkspace()
+    for {
+      _ <- openNotebookUsingKernel()
+      _ = changeCell("c1", "kernel.stdinOpt()")
+      help <- server.fullServer
+        .signatureHelp(
+          new l.TextDocumentPositionParams(
+            new l.TextDocumentIdentifier(cellUri("c1")),
+            new l.Position(0, 16),
+          )
+        )
+        .asScala
+    } yield assertNoDiff(
+      help.getSignatures.asScala.map(_.getLabel).mkString("\n"),
+      "stdinOpt(prompt: String = \"\", password: Boolean = false): Option[String]",
+    )
+  }
+
   test("almond-version-change-applies-to-open-notebooks") {
     cleanWorkspace()
     for {
