@@ -157,9 +157,12 @@ trait MetalsMcpTools extends Cancelable {
         """|{
            |  "type": "object",
            |  "properties": {
-           |    "compiled": { "type": "boolean", "description": "Whether the build server reported a successful compilation." }
+           |    "successful": {
+           |      "type": "boolean",
+           |      "description": "True if the build server reported success, even with warnings. False if compilation failed or was cancelled. If isError is true, there is no compilation result."
+           |    }
            |  },
-           |  "required": ["compiled"]
+           |  "required": ["successful"]
            |}""".stripMargin,
       )
       .build()
@@ -175,7 +178,7 @@ trait MetalsMcpTools extends Cancelable {
                 .builder()
                 .content(createContent(report.message))
                 .structuredContent(
-                  JMap.of("compiled", Boolean.box(report.compiled))
+                  JMap.of("successful", Boolean.box(report.successful))
                 )
                 .isError(false)
                 .build()

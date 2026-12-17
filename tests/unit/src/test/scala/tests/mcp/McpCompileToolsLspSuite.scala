@@ -16,17 +16,17 @@ class McpCompileToolsLspSuite
   private def checkCompileFile(
       client: TestMcpClient,
       path: String,
-      compiled: Option[Boolean],
+      successful: Option[Boolean],
   ): Future[String] =
     client
       .callTool(
         new CallToolRequest("compile-file", JMap.of("fileInFocus", path))
       )
       .map { result =>
-        assertEquals(result.isError.booleanValue, compiled.isEmpty)
+        assertEquals(result.isError.booleanValue, successful.isEmpty)
         assertEquals(
           Option(result.structuredContent),
-          compiled.map(value => JMap.of("compiled", Boolean.box(value))),
+          successful.map(value => JMap.of("successful", Boolean.box(value))),
         )
         result.content.get(0).asInstanceOf[TextContent].text
       }

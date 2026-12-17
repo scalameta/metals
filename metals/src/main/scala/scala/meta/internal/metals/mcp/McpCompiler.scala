@@ -140,5 +140,5 @@ final class McpCompiler(
 }
 
 object McpCompiler {
-  final case class FileReport(compiled: Boolean, message: String)
+  final case class FileReport(successful: Boolean, message: String)
 }
