@@ -42,7 +42,11 @@ abstract class BasePCSuite extends BaseSuite with PCSuite {
     )
 
   override val allRepos: Seq[Repository] =
-    Repository
+    List(
+      MavenRepository.of(
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      )
+    ) ++ Repository
       .defaults()
       .asScala
       .toSeq :+ scalaNightlyRepo :+ scalaPRValidationRepo

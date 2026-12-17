@@ -376,13 +376,12 @@ object QuickBuild {
       else Set.empty[String]
 
     val allRepositories =
-      // Repository.defaults().asScala ++
       List(
+        MavenRepository.of(
+          "https://maven-central.storage-download.googleapis.com/maven2/"
+        ),
         Repository.central(),
         Repository.ivy2Local(),
-        MavenRepository.of(
-          "https://oss.sonatype.org/content/repositories/public"
-        ),
       ) ++ repositories.map(MavenRepository.of(_))
 
     Fetch
