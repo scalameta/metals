@@ -61,6 +61,13 @@ class AddPackageLspSuite extends BaseLspSuite("add-package") {
     "",
   )
 
+  check("kotlin-file")(
+    "a/src/main/scala/a/b/Main.kt",
+    """|package a.b
+       |
+       |""".stripMargin,
+  )
+
   check("escaped-name")(
     "a/src/main/scala/type/a/this/Main.scala",
     """|package `type`.a.`this`
