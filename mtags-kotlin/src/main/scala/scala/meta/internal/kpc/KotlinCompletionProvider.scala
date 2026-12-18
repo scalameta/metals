@@ -13,13 +13,16 @@ import org.eclipse.lsp4j.TextEdit
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaCompletionExtensionCandidateChecker
 import org.jetbrains.kotlin.analysis.api.components.KaExtensionApplicabilityResult
+import org.jetbrains.kotlin.analysis.api.components.KaUseSiteVisibilityChecker
 import org.jetbrains.kotlin.analysis.api.projectStructure.DanglingFilesKt
 import org.jetbrains.kotlin.analysis.api.scopes.KaScope
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassifierSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaDeclarationSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPackageSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
 import org.jetbrains.kotlin.idea.references.ReferenceUtilsKt
@@ -32,6 +35,7 @@ import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
+import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.renderer.RenderingUtilsKt
 
 /**
@@ -70,15 +74,33 @@ private[kpc] final class KotlinCompletionProvider(libraryNames: LibraryNames) {
           case qualified: KtQualifiedExpression
               if qualified.getSelectorExpression == selector =>
             val receiver = qualified.getReceiverExpression
-            packageOf(s, receiver) match {
-              case Some(pkg) =>
+            qualifierOf(s, receiver) match {
+              case Some(pkg: KaPackageSymbol) =>
                 val inImport = PsiTreeUtil.getParentOfType(
                   ref,
                   classOf[KtImportDirective]
                 ) != null
                 packageMembers(s, copy, ref, pkg, matches, inImport)
-              case None => members(s, copy, ref, receiver, matches)
+              case qualifier =>
+                members(s, copy, ref, receiver, qualifier, matches)
             }
+          // `java.util.Lis@@` in a type: only classes and packages.
+          case tpe: KtUserType if tpe.getQualifier != null =>
+            val visible =
+              s.createUseSiteVisibilityChecker(s.getSymbol(copy), null, ref)
+            val qualifier = Option(tpe.getQualifier.getReferenceExpression)
+              .flatMap(qualifierOf(s, _))
+            val items = qualifier match {
+              case Some(pkg: KaPackageSymbol) =>
+                packageMembers(s, copy, ref, pkg, matches, inImport = false)
+              case Some(cls: KaClassSymbol) =>
+                staticMembers(s, visible, cls, matches)
+              case _ => Nil
+            }
+            items.filter(item =>
+              item.getKind == CompletionItemKind.Class ||
+                item.getKind == CompletionItemKind.Module
+            )
           case _ => scopeNames(s, copy, ref, matches)
         }
         // In `` `wh@@` `` the user already typed the backticks.
@@ -116,6 +138,7 @@ private[kpc] final class KotlinCompletionProvider(libraryNames: LibraryNames) {
       file: KtFile,
       ref: KtNameReferenceExpression,
       receiver: KtExpression,
+      qualifier: Option[KaSymbol],
       matches: Name => Boolean
   ): List[CompletionItem] = {
     val receiverType = Option(s.getExpressionType(receiver))
@@ -128,20 +151,40 @@ private[kpc] final class KotlinCompletionProvider(libraryNames: LibraryNames) {
       symbol = signature.getSymbol.asInstanceOf[KaCallableSymbol]
       if visible.isVisible(symbol)
     } yield callableItem(s, symbol)
+    val staticItems = qualifier.toList.flatMap {
+      case cls: KaClassSymbol => staticMembers(s, visible, cls, matches)
+      case _ => Nil
+    }
     val checker = s.createExtensionCandidateChecker(file, ref, receiver)
     val extensionItems = for {
       callable <- callables(s, file, scopesAt(s, file, ref), matches)
       if callable.isExtension && isApplicable(checker, callable) &&
         visible.isVisible(callable)
     } yield callableItem(s, callable)
-    memberItems ++ extensionItems
+    memberItems ++ staticItems ++ extensionItems
   }
 
-  /** The package that `receiver` names, as `java.util` in `java.util.List`. */
-  private def packageOf(
+  /** Nested classes, Java statics and enum entries of `cls`. */
+  private def staticMembers(
+      s: KaSession,
+      visible: KaUseSiteVisibilityChecker,
+      cls: KaClassSymbol,
+      matches: Name => Boolean
+  ): List[CompletionItem] = {
+    val scope = s.getStaticMemberScope(cls)
+    Kt.toList(scope.classifiers(Kt.predicate(matches)))
+      .filter(visible.isVisible(_))
+      .map(classifierItem) ++
+      Kt.toList(scope.callables(Kt.predicate(matches)))
+        .filter(visible.isVisible(_))
+        .map(callableItem(s, _))
+  }
+
+  /** The symbol that `receiver` names, as `java.util` in `java.util.List`. */
+  private def qualifierOf(
       s: KaSession,
       receiver: KtExpression
-  ): Option[KaPackageSymbol] = {
+  ): Option[KaSymbol] = {
     val name = receiver match {
       case q: KtQualifiedExpression => q.getSelectorExpression
       case e => e
@@ -149,7 +192,6 @@ private[kpc] final class KotlinCompletionProvider(libraryNames: LibraryNames) {
     name match {
       case r: KtNameReferenceExpression =>
         Option(s.resolveToSymbol(ReferenceUtilsKt.getMainReference(r)))
-          .collect { case pkg: KaPackageSymbol => pkg }
       case _ => None
     }
   }
