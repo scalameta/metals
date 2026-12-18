@@ -112,7 +112,7 @@ class BuildServerConnection private[metals] (
   def version: String = _version.get()
 
   // the name is set before when establishing connection
-  def name: String = initialConnection.socketConnection.serverName
+  def name: String = initialConnection.transport.serverName
   private def capabilities: BuildServerCapabilities =
     initialConnection.capabilities
 
@@ -670,7 +670,7 @@ object BuildServerConnection {
   )
 
   private[metals] case class LauncherConnection(
-      socketConnection: SocketConnection,
+      transport: BuildServerTransport,
       server: MetalsBuildServer,
       displayName: String,
       cancelServer: Cancelable,
@@ -681,12 +681,12 @@ object BuildServerConnection {
   ) {
 
     def cancelables: List[Cancelable] =
-      cancelServer :: socketConnection.cancelables
+      cancelServer :: transport.cancelables
 
     def setReconnect(
         reconnect: () => Future[Unit]
     )(using ExecutionContext): Unit =
-      socketConnection.finishedPromise.future.foreach(_ => reconnect())
+      transport.finishedPromise.future.foreach(_ => reconnect())
 
     /**
      * Whether we can call buildTargetWrappedSources through the BSP connection.
@@ -708,10 +708,35 @@ object BuildServerConnection {
   }
 }
 
+/**
+ * How Metals talks to a build server.
+ */
+sealed trait BuildServerTransport {
+  def serverName: String
+  def cancelables: List[Cancelable]
+  def finishedPromise: Promise[Unit]
+}
+
+/**
+ * A build server reached through JSON-RPC over a pair of streams.
+ */
 case class SocketConnection(
     serverName: String,
     output: ClosableOutputStream,
     input: InputStream,
     cancelables: List[Cancelable],
     finishedPromise: Promise[Unit],
-)
+) extends BuildServerTransport
+
+/**
+ * A build server running in the Metals process, called without JSON-RPC
+ * serialization, see [[InProcessEndpoint]].
+ *
+ * @param server proxy to the build server, already connected to the client
+ */
+case class InProcessConnection(
+    serverName: String,
+    server: MetalsBuildServer,
+    cancelables: List[Cancelable],
+    finishedPromise: Promise[Unit],
+) extends BuildServerTransport

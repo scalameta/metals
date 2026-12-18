@@ -52,7 +52,7 @@ abstract class BuildServerConnectionFactory(
 ) {
   protected def connect()(using
       ExecutionContextExecutorService
-  ): Future[SocketConnection]
+  ): Future[BuildServerTransport]
 
   protected def userConfiguration(): UserConfiguration
 
@@ -87,26 +87,17 @@ abstract class BuildServerConnectionFactory(
   private def setupServer()(using
       ec: ExecutionContextExecutorService
   ): Future[BuildServerConnection.LauncherConnection] = {
-    connect().map { case conn @ SocketConnection(_, output, input, _, _) =>
-      val tracePrinter = Trace.setupTracePrinter("BSP", bspTraceRoot)
-      val requestMonitorOpt =
-        bspStatusOpt.map(new RequestMonitorImpl(_, serverName))
-      val wrapper: MessageConsumer => MessageConsumer =
-        requestMonitorOpt.map(_.wrapper).getOrElse(identity)
-      val launcher =
-        new LargeLauncher.Builder[MetalsBuildServer]()
-          .traceMessages(tracePrinter.orNull)
-          .setOutput(output)
-          .setInput(input)
-          .setLocalService(localClient)
-          .setRemoteInterface(classOf[MetalsBuildServer])
-          .setExecutorService(ec)
-          .wrapMessages(wrapper(_))
-          .create()
-      val listening = launcher.startListening()
-      val server = launcher.getRemoteProxy
-      val stopListening =
-        Cancelable(() => listening.cancel(false))
+    connect().map { conn =>
+      val (server, stopListening, requestMonitorOpt) = conn match {
+        case socket: SocketConnection => startLauncher(socket)
+        // In-process servers can't stop responding on their own, so there is
+        // no need to monitor their requests. Without a liveness monitor to
+        // shut down, mark the status as disconnected once the server is stopped.
+        case inProcess: InProcessConnection =>
+          val markDisconnected =
+            Cancelable(() => bspStatusOpt.foreach(_.disconnected()))
+          (inProcess.server, markDisconnected, None)
+      }
       val result =
         try {
           initialize(server)
@@ -119,6 +110,13 @@ abstract class BuildServerConnectionFactory(
             )
             throw e
         }
+      conn match {
+        // Socket connections are marked as connected by the request monitor,
+        // once the server responds.
+        case _: InProcessConnection =>
+          bspStatusOpt.foreach(_.connected(serverName))
+        case _: SocketConnection =>
+      }
 
       // For Bloop we use the `workspace/buildTargets`,
       // since the `buildTarget/compile` request with empty targets results in an error
@@ -151,6 +149,29 @@ abstract class BuildServerConnectionFactory(
         extractSyncModes(result),
       )
     }
+  }
+
+  private def startLauncher(socket: SocketConnection)(using
+      ec: ExecutionContextExecutorService
+  ): (MetalsBuildServer, Cancelable, Option[RequestMonitorImpl]) = {
+    val tracePrinter = Trace.setupTracePrinter("BSP", bspTraceRoot)
+    val requestMonitorOpt =
+      bspStatusOpt.map(new RequestMonitorImpl(_, serverName))
+    val wrapper: MessageConsumer => MessageConsumer =
+      requestMonitorOpt.map(_.wrapper).getOrElse(identity)
+    val launcher =
+      new LargeLauncher.Builder[MetalsBuildServer]()
+        .traceMessages(tracePrinter.orNull)
+        .setOutput(socket.output)
+        .setInput(socket.input)
+        .setLocalService(localClient)
+        .setRemoteInterface(classOf[MetalsBuildServer])
+        .setExecutorService(ec)
+        .wrapMessages(wrapper(_))
+        .create()
+    val listening = launcher.startListening()
+    val stopListening = Cancelable(() => listening.cancel(false))
+    (launcher.getRemoteProxy, stopListening, requestMonitorOpt)
   }
 
   private def extractSyncModes(
