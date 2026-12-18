@@ -91,9 +91,12 @@ abstract class BuildServerConnectionFactory(
       val (server, stopListening, requestMonitorOpt) = conn match {
         case socket: SocketConnection => startLauncher(socket)
         // In-process servers can't stop responding on their own, so there is
-        // no need to monitor their requests.
+        // no need to monitor their requests. Without a liveness monitor to
+        // shut down, mark the status as disconnected once the server is stopped.
         case inProcess: InProcessConnection =>
-          (inProcess.server, Cancelable.empty, None)
+          val markDisconnected =
+            Cancelable(() => bspStatusOpt.foreach(_.disconnected()))
+          (inProcess.server, markDisconnected, None)
       }
       val result =
         try {

@@ -78,7 +78,10 @@ abstract class MbtBuildServerConnectionFactory(
     )
     server.onConnectWithClient(clientProxy)
     val finished = Promise[Unit]()
-    val cancel = Cancelable(() => finished.trySuccess(()))
+    val cancel = Cancelable { () =>
+      server.onConnectWithClient(null)
+      finished.trySuccess(())
+    }
     InProcessConnection(serverName, serverProxy, List(cancel), finished)
   }
 
