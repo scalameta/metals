@@ -1099,7 +1099,6 @@ class BazelMbtLspSuite
             |        "third_party:kotlinlib.jar:local",
             |        "third_party:kotlinother.jar:local"
             |      ],
-            |      "scalaVersion": "2.13.18",
             |      "dependsOn": [
             |        "//lib"
             |      ],
@@ -1123,7 +1122,6 @@ class BazelMbtLspSuite
             |        "third_party:kotlinlib.jar:local",
             |        "third_party:kotlinother.jar:local"
             |      ],
-            |      "scalaVersion": "2.13.18",
             |      "dependsOn": [],
             |      "classDirectories": []
             |    },
@@ -1137,7 +1135,6 @@ class BazelMbtLspSuite
             |        "third_party:kotlinlib.jar:local",
             |        "third_party:kotlinother.jar:local"
             |      ],
-            |      "scalaVersion": "2.13.18",
             |      "dependsOn": [
             |        "//third_party"
             |      ],
@@ -1153,7 +1150,6 @@ class BazelMbtLspSuite
             |        "third_party:kotlinlib.jar:local",
             |        "third_party:kotlinother.jar:local"
             |      ],
-            |      "scalaVersion": "2.13.18",
             |      "dependsOn": [
             |        "//lib"
             |      ],
@@ -1177,7 +1173,6 @@ class BazelMbtLspSuite
             |      "dependencyModules": [
             |        "third_party:kotlinlib.jar:local"
             |      ],
-            |      "scalaVersion": "2.13.18",
             |      "dependsOn": [
             |        "//third_party"
             |      ],
