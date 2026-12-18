@@ -40,6 +40,47 @@ class KotlinCompletionSuite extends BaseKotlinPCSuite {
     assertEquals(completions(text), List("uppercase"))
   }
 
+  test("completion-class-qualifier") {
+    val classes =
+      "class Outer { class Nested\n companion object { fun make() = 1 } }\n" +
+        "enum class Color { RED }\n"
+    def complete(expr: String) =
+      completions(main.replace("  val sb", s"  $expr\n  val sb") + classes)
+    assertEquals(complete("Outer.Nes@@"), List("Nested"))
+    assertEquals(complete("Outer.ma@@"), List("make"))
+    assertEquals(complete("Color.RE@@"), List("RED"))
+    assertEquals(complete("Integer.MAX_V@@"), List("MAX_VALUE"))
+    assertEquals(complete("java.util.Map.Ent@@"), List("Entry"))
+    val inImport =
+      main.replace(
+        "package demo\n",
+        "package demo\nimport java.util.Map.Ent@@\n",
+      )
+    assertEquals(completions(inImport), List("Entry"))
+  }
+
+  test("completion-type-qualifier") {
+    val classes = "class Outer { class Nested }\n"
+    def complete(declaration: String) =
+      completions(
+        main.replace("  val sb", s"  $declaration\n  val sb") + classes
+      )
+    assertEquals(
+      complete("val x: java.util.concurrent.CountDownL@@? = null"),
+      List("CountDownLatch"),
+    )
+    assertEquals(complete("val y: Outer.Nes@@? = null"), List("Nested"))
+    assertEquals(
+      complete("val z: java.util.Map.Ent@@<String, Int>? = null"),
+      List("Entry"),
+    )
+    assertEquals(
+      complete("val p: java.util.concu@@? = null"),
+      List("concurrent"),
+    )
+    assertEquals(complete("val f: kotlin.collections.listO@@? = null"), Nil)
+  }
+
   /** `text` after the edit of the completion item `label` at `@@`. */
   private def applyCompletion(text: String, label: String): String = {
     val params = at(mainPath, text)
