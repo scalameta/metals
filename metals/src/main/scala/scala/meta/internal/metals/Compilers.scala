@@ -1977,8 +1977,7 @@ object Compilers {
         pc.didChange(params)
           .thenApply { diagnostics =>
             // After a failed recovery, the compiler returns no diagnostics and drops its driver.
-            if (diagnostics.isEmpty && !pc.isLoaded())
-              attempt.crashed = true
+            attempt.crashed = diagnostics.isEmpty && !pc.isLoaded()
             diagnostics
           }
           .asScala
