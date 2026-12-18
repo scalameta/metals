@@ -1083,8 +1083,11 @@ lazy val mtest = project
         "io.get-coursier" % "interface" % V.coursierInterfaces,
       ),
     dependencyOverrides += "org.scala-lang" % "scala-library" % {
-      if (isScala3(CrossVersion.partialVersion(scalaVersion.value))) V.scala213
-      else scalaVersion.value
+      CrossVersion.partialVersion(scalaVersion.value) match {
+        // since Scala 3.8 the standard library is published as scala-library 3.x
+        case Some((3, minor)) if minor < 8 => V.scala213
+        case _ => scalaVersion.value
+      }
     },
     buildInfoPackage := "tests",
     buildInfoObject := "BuildInfoVersions",
@@ -1222,6 +1225,17 @@ lazy val metalsDependencies = project
   )
   .disablePlugins(ScalafixPlugin)
 
+// The Scala 2.13 compiler that Bill uses, loaded in its own classloader
+lazy val `bill-compiler` = project
+  .in(file("tests/bill-compiler"))
+  .settings(
+    onScala213,
+    publish / skip := true,
+    libraryDependencies +=
+      "org.scala-lang" % "scala-compiler" % V.scala213,
+  )
+  .disablePlugins(ScalafixPlugin)
+
 lazy val unit = project
   .settings(scala213OnlyScalafix)
   .in(file("tests/unit"))
@@ -1256,6 +1270,10 @@ lazy val unit = project
       BuildInfoKey.map(mtags / Runtime / fullClasspathAsJars) {
         case (_, jars) =>
           "mtagsClasspath" -> jars.map(_.data)
+      },
+      BuildInfoKey.map(`bill-compiler` / Runtime / fullClasspathAsJars) {
+        case (_, jars) =>
+          "billCompilerClasspath" -> jars.map(_.data)
       },
     ),
   )

@@ -19,10 +19,13 @@ class ToplevelLibrarySuite extends BaseSuite {
   val scala3TestClasspath: List[AbsolutePath] = Library.scala3.sources.entries
 
   val scala3ExclusionList: Set[String] = Set(
-    "/scala/Singleton.scala",
-    "/dotty/tools/dotc/typer/RefChecks.scala",
-    "/scala/orType.scala",
-    "/scala/andType.scala",
+    "/scala/Singleton.scala", "/dotty/tools/dotc/typer/RefChecks.scala",
+    "/scala/orType.scala", "/scala/andType.scala",
+    // Not parsed by scalameta 4.17.4, mostly capture checking syntax.
+    "/scala/PartialFunction.scala", "/scala/caps/package.scala",
+    "/scala/collection/Iterator.scala", "/scala/collection/Map.scala",
+    "/scala/collection/immutable/LazyListIterable.scala",
+    "/scala/util/Try.scala", "/dotty/tools/dotc/ast/Desugar.scala",
   )
 
   val scala2ExclusionList: Set[String] = Set(

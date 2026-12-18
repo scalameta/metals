@@ -98,22 +98,25 @@ class Supermethods(
         filePath,
         textDocument,
       )
-      symbolInformation <- findSymbol(symbolOcc.symbol)
       gotoSymbol <- {
         if (symbolOcc.role.isDefinition) {
-          findSuperMethodSymbol(symbolInformation).orElse {
-            superMethodFallbacks.iterator
-              .flatMap(
-                _.findSuperMethodSymbol(
-                  symbolInformation,
-                  textDocument,
-                  findSymbol,
+          // the global symbol table cannot read classes without a Scala 2
+          // signature, so the symbol information is needed only here
+          findSymbol(symbolOcc.symbol).flatMap { symbolInformation =>
+            findSuperMethodSymbol(symbolInformation).orElse {
+              superMethodFallbacks.iterator
+                .flatMap(
+                  _.findSuperMethodSymbol(
+                    symbolInformation,
+                    textDocument,
+                    findSymbol,
+                  )
                 )
-              )
-              .nextOption()
+                .nextOption()
+            }
           }
         } else {
-          Some(symbolInformation.symbol)
+          Some(symbolOcc.symbol)
         }
       }
       jumpToLocation <- findDefinitionLocation(gotoSymbol, filePath)
