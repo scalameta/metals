@@ -64,7 +64,7 @@ object V {
 
   val modelContextProtocol = "2.2.1"
 
-  val munit = "1.3.6"
+  val munit = "1.3.7"
 
   val pprint = "0.9.6"
 

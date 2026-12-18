@@ -352,7 +352,7 @@ class MillServerSuite
           |
           |  object test extends ScalaTests with TestModule.Munit {
           |    def mvnDeps = Seq(
-          |      mvn"org.scalameta::munit::1.3.6"
+          |      mvn"org.scalameta::munit::1.3.7"
           |    )
           |
           |    def forkEnv = super.forkEnv() ++ Map("DOGGIES" -> "tests")
