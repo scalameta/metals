@@ -1,8 +1,56 @@
 package tests
 
+import java.net.URI
+import java.util.Collections
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.atomic.AtomicInteger
+import java.{util => ju}
+
 import scala.concurrent.Future
 
+import scala.meta.internal.metals.Compilers
+import scala.meta.internal.pc.ScalaPresentationCompiler
+import scala.meta.pc.VirtualFileParams
+
+import org.eclipse.lsp4j.Diagnostic
+
 class CompilersLspSuite extends BaseCompletionLspSuite("compilers") {
+  test("skip-repeated-diagnostic-crash") {
+    val requests = new Compilers.DiagnosticRequests
+    val input = Compilers.DidChangeCompilerFileParams(
+      URI.create("file:///Main.scala"),
+      "object Main",
+      shouldReturnDiagnostics = true,
+    )
+    val calls = new AtomicInteger()
+    val pc = new ScalaPresentationCompiler() {
+      private var loaded = false
+
+      override def isLoaded(): Boolean = loaded
+
+      override def didChange(
+          params: VirtualFileParams
+      ): CompletableFuture[ju.List[Diagnostic]] = {
+        // A successful Scala 2 retry can return no diagnostics with the driver still loaded.
+        loaded = params.text() != input.text
+        calls.incrementAndGet()
+        CompletableFuture.completedFuture(Collections.emptyList())
+      }
+    }
+
+    val edited = input.copy(text = "object Main { val x = 1 }")
+    for {
+      _ <- requests.run(pc, input)
+      _ <- requests.run(pc, input)
+      _ = assertEquals(calls.get(), 1)
+      _ <- requests.run(pc, edited)
+      _ <- requests.run(pc, edited)
+      _ = assertEquals(calls.get(), 3)
+      _ = requests.invalidate(pc)
+      _ <- requests.run(pc, input)
+    } yield assertEquals(calls.get(), 4)
+  }
+
   test("reset-pc") {
     cleanWorkspace()
     for {

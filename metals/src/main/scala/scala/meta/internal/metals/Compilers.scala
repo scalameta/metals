@@ -44,6 +44,7 @@ import scala.meta.pc.VirtualFileParams
 
 import ch.epfl.scala.bsp4j.BuildTargetIdentifier
 import ch.epfl.scala.bsp4j.CompileReport
+import com.google.common.cache.Cache
 import com.google.common.cache.CacheBuilder
 import com.google.common.cache.RemovalListener
 import com.google.common.cache.RemovalNotification
@@ -121,6 +122,8 @@ class Compilers(
 
   private val outlineFilesProvider =
     new OutlineFilesProvider(buildTargets, buffers)
+
+  private val diagnosticRequests = new Compilers.DiagnosticRequests
 
   private val presentationCompilerCache = CacheBuilder
     .newBuilder()
@@ -248,6 +251,7 @@ class Compilers(
     cache.values.count(_.await.isLoaded())
 
   override def cancel(): Unit = {
+    diagnosticRequests.clear()
     presentationCompilerCache.invalidateAll()
     presentationCompilerWorksheetsCache.invalidateAll()
     worksheetsDigests.clear()
@@ -377,21 +381,20 @@ class Compilers(
 
         outlineFilesProvider.didChange(pc.buildTargetId(), path)
 
-        for {
-          ds <-
-            pc
-              .didChange(
-                Compilers.DidChangeCompilerFileParams(
-                  path.toNIO.toUri(),
-                  input.value,
-                  shouldReturnDiagnostics,
-                )
-              )
-              .asScala
-        } yield {
-          ds.asScala.map(adjust.adjustDiagnostic).toList
-
-        }
+        val params = Compilers.DidChangeCompilerFileParams(
+          path.toNIO.toUri(),
+          input.value,
+          shouldReturnDiagnostics,
+        )
+        val diagnostics =
+          if (shouldReturnDiagnostics && !pc.isJava())
+            diagnosticRequests.run(pc, params)
+          else {
+            // A crash may depend on other files, so editing any of them earns a retry.
+            diagnosticRequests.invalidate(pc)
+            pc.didChange(params).asScala
+          }
+        diagnostics.map(_.asScala.map(adjust.adjustDiagnostic).toList)
       }
       .getOrElse(Future.successful(Nil))
   }
@@ -410,7 +413,10 @@ class Compilers(
         report.getTarget,
         DidCompile(isSuccessful),
       )
-    ) compiled.foreach(_.restart())
+    ) compiled.foreach { pc =>
+      pc.restart()
+      diagnosticRequests.invalidate(pc)
+    }
 
     outlineFilesProvider.onDidCompile(report.getTarget(), isSuccessful)
 
@@ -424,6 +430,7 @@ class Compilers(
         compiler <- targetPCsFromCache(target)
       } {
         compiler.restart()
+        diagnosticRequests.invalidate(compiler)
       }
     }
   }
@@ -1934,6 +1941,45 @@ class Compilers(
 }
 
 object Compilers {
+
+  final class DiagnosticRequests {
+    private type InputKey = (URI, String)
+
+    private val byCompiler = CacheBuilder
+      .newBuilder()
+      .weakKeys()
+      .build[PresentationCompiler, Cache[InputKey, java.lang.Boolean]]()
+
+    def run(
+        pc: PresentationCompiler,
+        params: VirtualFileParams,
+    ): Future[ju.List[Diagnostic]] = {
+      val requests = byCompiler.get(
+        pc,
+        () =>
+          CacheBuilder
+            .newBuilder()
+            .maximumSize(32)
+            .build[InputKey, java.lang.Boolean](),
+      )
+      val key = (params.uri(), MD5.compute(params.text()))
+      if (requests.asMap().containsKey(key))
+        Future.successful(ju.Collections.emptyList[Diagnostic]())
+      else
+        pc.didChange(params)
+          .thenApply { diagnostics =>
+            // After a failed recovery, the compiler returns no diagnostics and drops its driver.
+            if (diagnostics.isEmpty && !pc.isLoaded())
+              requests.put(key, java.lang.Boolean.TRUE)
+            diagnostics
+          }
+          .asScala
+    }
+
+    def invalidate(pc: PresentationCompiler): Unit = byCompiler.invalidate(pc)
+
+    def clear(): Unit = byCompiler.invalidateAll()
+  }
 
   sealed trait PresentationCompilerKey
   object PresentationCompilerKey {
