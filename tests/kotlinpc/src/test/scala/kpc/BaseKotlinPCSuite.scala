@@ -56,7 +56,7 @@ abstract class BaseKotlinPCSuite extends munit.FunSuite {
 
   // Errors that the compiler logs in place of a failed result.
   private val failures = new ConcurrentLinkedQueue[String]()
-  private val logger = Proxy
+  protected val logger: Logger = Proxy
     .newProxyInstance(
       getClass.getClassLoader,
       Array(classOf[Logger]),

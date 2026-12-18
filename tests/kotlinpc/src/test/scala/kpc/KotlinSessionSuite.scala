@@ -114,6 +114,19 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
     }
   }
 
+  test("fallback-stdlib-for-missing-stdlib-jar") {
+    val other = KotlinPresentationCompiler()
+      .withLogger(logger)
+      .newInstance(
+        "missing",
+        List(Paths.get("missing", "kotlin-stdlib-2.0.0.jar")).asJava,
+        Nil.asJava,
+        () => List(modelPath, mainPath).asJava,
+      )
+    try assertEquals(errors(mainPath, main, other), Nil)
+    finally other.shutdown()
+  }
+
   test("no-session-after-shutdown") {
     val other = KotlinPresentationCompiler().newInstance(
       "other",

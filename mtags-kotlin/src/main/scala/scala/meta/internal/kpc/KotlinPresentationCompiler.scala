@@ -2,6 +2,7 @@ package scala.meta.internal.kpc
 
 import java.lang
 import java.net.URI
+import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util
@@ -67,10 +68,15 @@ case class KotlinPresentationCompiler(
 
   /**
    * The classpath with kotlin-stdlib. A target without it (a fallback, a
-   * Java target) gets the stdlib that this compiler runs with.
+   * Java target, a stdlib jar that is not built yet) gets the stdlib that
+   * this compiler runs with.
    */
   private lazy val fullClasspath: Seq[Path] =
-    if (classpath.exists(_.getFileName.toString.startsWith("kotlin-stdlib")))
+    if (
+      classpath.exists(p =>
+        p.getFileName.toString.startsWith("kotlin-stdlib") && Files.exists(p)
+      )
+    )
       classpath
     else classpath ++ KotlinPresentationCompiler.stdlibJar
 
