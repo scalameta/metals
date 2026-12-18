@@ -1960,17 +1960,19 @@ object Compilers {
         pc,
         () => CacheBuilder.newBuilder().maximumSize(32).build[URI, Attempt](),
       )
-      val fingerprint = MD5.compute(params.text())
+      val fresh = new Attempt(MD5.compute(params.text()))
       val attempt = requests
         .asMap()
         .compute(
           params.uri(),
           (_, previous) => {
-            if (previous == null || previous.fingerprint != fingerprint)
-              new Attempt(fingerprint)
+            if (previous == null || previous.fingerprint != fresh.fingerprint)
+              fresh
             else previous
           },
         )
+      // A crash may depend on other inputs, so a changed one earns them a retry.
+      if (attempt eq fresh) requests.asMap().values().removeIf(_.crashed)
       if (attempt.crashed)
         Future.successful(ju.Collections.emptyList[Diagnostic]())
       else
