@@ -39,6 +39,11 @@ class CompilersLspSuite extends BaseCompletionLspSuite("compilers") {
     }
 
     val edited = input.copy(text = "object Main { val x = 1 }")
+    val other = input.copy(
+      uri = URI.create("file:///Other.scala"),
+      text = "object Other",
+      shouldReturnDiagnostics = false,
+    )
     for {
       _ <- requests.run(pc, input)
       _ <- requests.run(pc, input)
@@ -48,9 +53,13 @@ class CompilersLspSuite extends BaseCompletionLspSuite("compilers") {
       _ = assertEquals(calls.get(), 3)
       _ <- requests.run(pc, input)
       _ = assertEquals(calls.get(), 4)
-      _ = requests.invalidate(pc)
+      _ <- requests.run(pc, other)
+      _ <- requests.run(pc, other)
       _ <- requests.run(pc, input)
-    } yield assertEquals(calls.get(), 5)
+      _ = assertEquals(calls.get(), 6)
+      _ <- requests.run(pc, other.copy(text = "object Other {}"))
+      _ <- requests.run(pc, input)
+    } yield assertEquals(calls.get(), 8)
   }
 
   test("reset-pc") {

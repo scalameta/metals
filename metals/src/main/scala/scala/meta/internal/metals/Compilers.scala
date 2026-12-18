@@ -3,9 +3,7 @@ package scala.meta.internal.metals
 import java.net.URI
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.atomic.AtomicReference
 import java.{util => ju}
 
 import scala.annotation.nowarn
@@ -253,7 +251,6 @@ class Compilers(
     cache.values.count(_.await.isLoaded())
 
   override def cancel(): Unit = {
-    diagnosticRequests.clear()
     presentationCompilerCache.invalidateAll()
     presentationCompilerWorksheetsCache.invalidateAll()
     worksheetsDigests.clear()
@@ -383,20 +380,21 @@ class Compilers(
 
         outlineFilesProvider.didChange(pc.buildTargetId(), path)
 
-        val params = Compilers.DidChangeCompilerFileParams(
-          path.toNIO.toUri(),
-          input.value,
-          shouldReturnDiagnostics,
-        )
-        val diagnostics =
-          if (shouldReturnDiagnostics && !pc.isJava())
-            diagnosticRequests.run(pc, params)
-          else {
-            // A crash may depend on other files, so editing any of them earns a retry.
-            diagnosticRequests.invalidate(pc)
-            pc.didChange(params).asScala
-          }
-        diagnostics.map(_.asScala.map(adjust.adjustDiagnostic).toList)
+        for {
+          ds <-
+            diagnosticRequests
+              .run(
+                pc,
+                Compilers.DidChangeCompilerFileParams(
+                  path.toNIO.toUri(),
+                  input.value,
+                  shouldReturnDiagnostics,
+                ),
+              )
+        } yield {
+          ds.asScala.map(adjust.adjustDiagnostic).toList
+
+        }
       }
       .getOrElse(Future.successful(Nil))
   }
@@ -415,10 +413,7 @@ class Compilers(
         report.getTarget,
         DidCompile(isSuccessful),
       )
-    ) compiled.foreach { pc =>
-      pc.restart()
-      diagnosticRequests.invalidate(pc)
-    }
+    ) compiled.foreach(_.restart())
 
     outlineFilesProvider.onDidCompile(report.getTarget(), isSuccessful)
 
@@ -432,7 +427,6 @@ class Compilers(
         compiler <- targetPCsFromCache(target)
       } {
         compiler.restart()
-        diagnosticRequests.invalidate(compiler)
       }
     }
   }
@@ -1945,70 +1939,52 @@ class Compilers(
 object Compilers {
 
   final class DiagnosticRequests {
-    private class Attempt(val fingerprint: String) {
+    private class Entry(val fingerprint: String) {
       @volatile var crashed = false
-      val inFlight = new AtomicReference[CompletableFuture[ju.List[Diagnostic]]]
     }
 
     private val byCompiler = CacheBuilder
       .newBuilder()
       .weakKeys()
-      .build[PresentationCompiler, Cache[URI, Attempt]]()
+      .build[PresentationCompiler, Cache[URI, Entry]]()
 
     def run(
         pc: PresentationCompiler,
-        params: VirtualFileParams,
+        params: DidChangeCompilerFileParams,
     ): Future[ju.List[Diagnostic]] = {
-      val requests = byCompiler.get(
+      if (pc.isJava()) return pc.didChange(params).asScala
+
+      val target = byCompiler.get(
         pc,
-        () => CacheBuilder.newBuilder().maximumSize(32).build[URI, Attempt](),
+        () => CacheBuilder.newBuilder().maximumSize(32).build[URI, Entry](),
       )
-      val fresh = new Attempt(MD5.compute(params.text()))
-      val attempt = requests
-        .asMap()
-        .compute(
-          params.uri(),
-          (_, previous) => {
-            if (previous == null || previous.fingerprint != fresh.fingerprint)
-              fresh
-            else previous
-          },
-        )
-      // A crash may depend on other inputs, so a changed one earns them a retry.
-      if (attempt eq fresh) requests.asMap().values().removeIf(_.crashed)
-      val request = new CompletableFuture[ju.List[Diagnostic]]()
-      val shared = attempt.inFlight.compareAndExchange(null, request)
-      if (shared != null) shared.asScala
-      else {
-        // Checked after taking over, as the previous identical request may have just crashed.
-        val diagnostics =
-          if (attempt.crashed)
-            CompletableFuture.completedFuture(
-              ju.Collections.emptyList[Diagnostic]()
-            )
-          else
-            try
-              pc.didChange(params).thenApply { diagnostics =>
-                // After a failed recovery, the compiler returns no diagnostics and drops its driver.
-                attempt.crashed = diagnostics.isEmpty && !pc.isLoaded()
-                diagnostics
-              }
-            catch {
-              case NonFatal(e) =>
-                CompletableFuture.failedFuture[ju.List[Diagnostic]](e)
-            }
-        diagnostics.whenComplete { (result, error) =>
-          attempt.inFlight.set(null)
-          if (error == null) request.complete(result)
-          else request.completeExceptionally(error)
+      val fingerprint = MD5.compute(params.text)
+      val entry = target.synchronized {
+        val previous = target.getIfPresent(params.uri)
+        if (previous != null && previous.fingerprint == fingerprint) previous
+        else {
+          // A crash can depend on another file in the target. Replace entries
+          // on edits so late results from before the edit cannot block retries.
+          if (previous != null)
+            target.asMap().replaceAll((_, e) => new Entry(e.fingerprint))
+          val fresh = new Entry(fingerprint)
+          target.put(params.uri, fresh)
+          fresh
         }
-        request.asScala
       }
+
+      if (!params.shouldReturnDiagnostics) pc.didChange(params).asScala
+      else if (entry.crashed)
+        Future.successful(ju.Collections.emptyList[Diagnostic]())
+      else
+        pc.didChange(params)
+          .thenApply { diagnostics =>
+            // After a failed recovery, the compiler returns no diagnostics and drops its driver.
+            if (diagnostics.isEmpty && !pc.isLoaded()) entry.crashed = true
+            diagnostics
+          }
+          .asScala
     }
-
-    def invalidate(pc: PresentationCompiler): Unit = byCompiler.invalidate(pc)
-
-    def clear(): Unit = byCompiler.invalidateAll()
   }
 
   sealed trait PresentationCompilerKey
