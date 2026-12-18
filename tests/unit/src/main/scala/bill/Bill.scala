@@ -4,6 +4,7 @@ import java.io.File
 import java.io.PrintStream
 import java.io.PrintWriter
 import java.net.URI
+import java.net.URLClassLoader
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,12 +22,6 @@ import scala.concurrent.Await
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 import scala.concurrent.duration.Duration
-import scala.reflect.internal.util as r
-import scala.reflect.internal.util.BatchSourceFile
-import scala.reflect.io.AbstractFile
-import scala.reflect.io.VirtualFile
-import scala.tools.nsc
-import scala.tools.nsc.reporters.StoreReporter
 import scala.util.Try
 import scala.util.control.NonFatal
 
@@ -39,6 +34,10 @@ import scala.meta.internal.metals.RecursivelyDelete
 import scala.meta.internal.mtags
 import scala.meta.io.AbsolutePath
 
+import bill.api.BillCompiler
+import bill.api.BillDiagnostic
+import bill.api.BillDiagnostic.Severity
+import bill.api.BillSource
 import ch.epfl.scala.bsp4j as b
 import ch.epfl.scala.bsp4j.*
 import com.google.gson.GsonBuilder
@@ -71,6 +70,44 @@ import org.eclipse.lsp4j.jsonrpc.Launcher
  */
 object Bill {
   val logName = ".bill-metals.log"
+
+  /**
+   * Runs the Scala 2.13 compiler in a separate classloader.
+   *
+   * It fails with `NoSuchMethodError` next to the Scala 3 standard library of
+   * Scala 3.8+, which is what the Bill process runs with.
+   */
+  private class Scala2Compiler(classpath: String, outDir: String) {
+    private val loader = new URLClassLoader(
+      tests.BuildInfo.billCompilerClasspath.map(_.toURI.toURL).toArray,
+      new SharedApiClassLoader,
+    )
+    private val compiler = loader
+      .loadClass("bill.compiler.BillScalaCompiler")
+      .getConstructor(classOf[String], classOf[String])
+      .newInstance(classpath, outDir)
+      .asInstanceOf[BillCompiler]
+
+    def compile(sources: List[BillSource]): List[BillDiagnostic] =
+      compiler.compile(sources.asJava).asScala.toList
+
+    def hasErrors: Boolean = compiler.hasErrors()
+  }
+
+  /**
+   * Gives the classloader of the compiler the classes of `bill-api` from Bill
+   * and nothing else, so that both sides see the same interface.
+   */
+  private class SharedApiClassLoader
+      extends ClassLoader(ClassLoader.getPlatformClassLoader) {
+    override protected def loadClass(
+        name: String,
+        resolve: Boolean,
+    ): Class[?] =
+      if (name.startsWith("bill.api."))
+        classOf[BillCompiler].getClassLoader.loadClass(name)
+      else super.loadClass(name, resolve)
+  }
 
   class Server() extends BuildServer with ScalaBuildServer {
 
@@ -116,7 +153,7 @@ object Bill {
     }
     def src: Path = workspace.resolve("src")
     def scalaJars: util.List[String] =
-      myClasspath
+      compilerClasspath
         .filter(_.getFileName.toString.startsWith("scala-"))
         .map(_.toUri.toString)
         .toList
@@ -147,17 +184,12 @@ object Bill {
       result.setDataKind("scala")
       result
     }
-    val reporter = new StoreReporter(new nsc.Settings())
     val out: AbsolutePath = AbsolutePath(workspace.resolve("out.jar"))
     Files.createDirectories(out.toNIO.getParent())
-    final lazy val g: nsc.Global = {
-      val settings = new nsc.Settings()
-      settings.classpath.value =
-        myClasspath.map(_.toString).mkString(File.pathSeparator)
-      settings.Yrangepos.value = true
-      settings.outdir.value = out.toString
-      new nsc.Global(settings, reporter)
-    }
+    private lazy val scala2Compiler = new Scala2Compiler(
+      compilerClasspath.map(_.toString).mkString(File.pathSeparator),
+      out.toString,
+    )
 
     override def buildInitialize(
         params: InitializeBuildParams
@@ -263,14 +295,14 @@ object Bill {
         params: ResourcesParams
     ): CompletableFuture[ResourcesResult] = ???
 
-    private val hasError = mutable.Set.empty[AbstractFile]
-    def publishDiagnostics(): Unit = {
-      val byFile = reporter.infos.groupBy(_.pos.source.file)
+    private val hasError = mutable.Set.empty[String]
+    def publishDiagnostics(compilerDiagnostics: List[BillDiagnostic]): Unit = {
+      val byFile = compilerDiagnostics.groupBy(_.uri())
       val fixedErrors = hasError.filterNot(byFile.contains)
-      fixedErrors.foreach { file =>
+      fixedErrors.foreach { uri =>
         client.onBuildPublishDiagnostics(
           new PublishDiagnosticsParams(
-            new TextDocumentIdentifier(file.name),
+            new TextDocumentIdentifier(uri),
             target.getId,
             List().asJava,
             true,
@@ -278,33 +310,21 @@ object Bill {
         )
       }
       hasError --= fixedErrors
-      byFile.foreach { (file, infos) =>
-        def toBspPos(pos: r.Position, offset: Int): b.Position = {
-          val line = pos.source.offsetToLine(offset)
-          val column0 = pos.source.lineToOffset(line)
-          val column = offset - column0
-          new b.Position(line, column)
+      byFile.foreach { (uri, rows) =>
+        val diagnostics = rows.map { d =>
+          val range = new b.Range(
+            new b.Position(d.startLine(), d.startColumn()),
+            new b.Position(d.endLine(), d.endColumn()),
+          )
+          val diagnostic = new Diagnostic(range, d.message())
+          diagnostic.setSeverity(d.severity() match {
+            case Severity.ERROR => DiagnosticSeverity.ERROR
+            case Severity.WARNING => DiagnosticSeverity.WARNING
+            case Severity.INFO => DiagnosticSeverity.INFORMATION
+            case Severity.HINT => DiagnosticSeverity.HINT
+          })
+          diagnostic
         }
-        val diagnostics = infos.iterator
-          .filter(_.pos.isDefined)
-          .map { info =>
-            val p = info.pos
-            val start =
-              toBspPos(info.pos, if (p.isRange) p.start else p.point)
-            val end =
-              toBspPos(info.pos, if (p.isRange) p.end else p.point)
-            val severity = info.severity match {
-              case s if s == reporter.ERROR => DiagnosticSeverity.ERROR
-              case s if s == reporter.WARNING => DiagnosticSeverity.WARNING
-              case s if s == reporter.INFO => DiagnosticSeverity.INFORMATION
-              case _ => DiagnosticSeverity.HINT
-            }
-            val diagnostic = new Diagnostic(new b.Range(start, end), info.msg)
-            diagnostic.setSeverity(severity)
-            diagnostic
-          }
-          .toList
-        val uri = file.name
         val params =
           new PublishDiagnosticsParams(
             new TextDocumentIdentifier(uri),
@@ -313,7 +333,7 @@ object Bill {
             true,
           )
         client.onBuildPublishDiagnostics(params)
-        hasError += file
+        hasError += uri
       }
     }
 
@@ -326,9 +346,7 @@ object Bill {
         )
       }
       CompletableFuture.completedFuture {
-        reporter.reset()
-        val run = new g.Run()
-        val sources: List[BatchSourceFile] =
+        val sources: List[BillSource] =
           if (Files.isDirectory(src)) {
             Files
               .walk(src)
@@ -339,17 +357,15 @@ object Bill {
               .map(path => {
                 val text =
                   new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
-                val chars = text.toCharArray
-                new BatchSourceFile(new VirtualFile(path.toUri.toString), chars)
+                new BillSource(path.toUri.toString, text)
               })
               .toList
           } else {
             Nil
           }
-        run.compileSources(sources)
-        publishDiagnostics()
+        publishDiagnostics(scala2Compiler.compile(sources))
         val exit =
-          if (reporter.hasErrors) StatusCode.ERROR
+          if (scala2Compiler.hasErrors) StatusCode.ERROR
           else StatusCode.OK
         new CompileResult(exit)
       }
@@ -429,6 +445,20 @@ object Bill {
         params: DebugSessionParams
     ): CompletableFuture[DebugSessionAddress] = ???
 
+  }
+
+  /**
+   * The classpath of the sources that Bill compiles: the one it runs with,
+   * but with the Scala 2.13 standard library instead of the Scala 3 one.
+   */
+  def compilerClasspath: Seq[Path] = {
+    val scala213Library = tests.BuildInfo.billCompilerClasspath
+      .map(_.toPath)
+      .filter(_.getFileName.toString.startsWith("scala-library-2.13"))
+    myClasspath.filterNot { path =>
+      val name = path.getFileName.toString
+      name.startsWith("scala-library-3.") || name.startsWith("scala3-library_3")
+    } ++ scala213Library
   }
 
   def myClasspath: Seq[Path] =
