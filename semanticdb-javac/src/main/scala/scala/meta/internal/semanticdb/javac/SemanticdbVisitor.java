@@ -24,10 +24,13 @@ import com.sun.source.util.Trees;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -187,9 +190,7 @@ public class SemanticdbVisitor extends TreePathScanner<Void, Void> {
         break;
       case METHOD:
         builder.setKind(Kind.METHOD);
-        builder.addAllOverriddenSymbols(
-            semanticdbOverrides(
-                (ExecutableElement) sym, sym.getEnclosingElement(), new HashSet<>()));
+        builder.addAllOverriddenSymbols(semanticdbOverrides((ExecutableElement) sym));
         break;
       case CONSTRUCTOR:
         builder.setKind(Kind.CONSTRUCTOR);
@@ -621,45 +622,60 @@ public class SemanticdbVisitor extends TreePathScanner<Void, Void> {
     }
   }
 
-  private Set<String> semanticdbOverrides(
-      ExecutableElement sym, Element enclosingElement, HashSet<String> overriddenSymbols) {
-    if (enclosingElement instanceof TypeElement) {
-      List<? extends TypeMirror> superTypes = types.directSupertypes(enclosingElement.asType());
-      // iterate through all super types
-      for (TypeMirror superType : superTypes) {
-        if (superType instanceof DeclaredType) {
-          Element superElement = ((DeclaredType) superType).asElement();
-          // find all elements of super class
-          if (superElement instanceof TypeElement) {
-            boolean methodFound = false;
-            List<? extends Element> enclosedElements;
-            try {
-              enclosedElements = ((TypeElement) superElement).getEnclosedElements();
-            } catch (NullPointerException e) {
-              continue;
-            }
-            for (Element enclosedElement : enclosedElements) {
-              // check the element is a method
-              if (enclosedElement instanceof ExecutableElement) {
-                ExecutableElement enclosedExecutableElement = (ExecutableElement) enclosedElement;
-                // check the method overrides the original method
-                if (elements.overrides(
-                    sym, enclosedExecutableElement, (TypeElement) sym.getEnclosingElement())) {
-                  String symbol = semanticdbSymbol(enclosedExecutableElement);
-                  overriddenSymbols.add(symbol);
-                  methodFound = true;
-                  semanticdbOverrides(enclosedExecutableElement, superElement, overriddenSymbols);
-                }
-              }
-            }
-            if (!methodFound) {
-              semanticdbOverrides(sym, superElement, overriddenSymbols);
+  /**
+   * Returns the methods overridden by {@code sym}, ordered by the inheritance distance of their
+   * owners (nearest first). Methods at the same distance keep the order of {@link
+   * javax.lang.model.util.Types#directSupertypes}: the superclass first, then interfaces in
+   * declaration order.
+   */
+  private Set<String> semanticdbOverrides(ExecutableElement sym) {
+    Set<String> overriddenSymbols = new LinkedHashSet<>();
+    Element enclosingElement = sym.getEnclosingElement();
+    if (!(enclosingElement instanceof TypeElement)) return overriddenSymbols;
+
+    // Breadth-first walk over the supertypes. Each entry pairs a type with the nearest method
+    // found so far on the path to it, which is the method we check overrides against.
+    Deque<OverrideSearch> queue = new ArrayDeque<>();
+    Set<Element> visited = new HashSet<>();
+    queue.add(new OverrideSearch(sym, (TypeElement) enclosingElement));
+    while (!queue.isEmpty()) {
+      OverrideSearch current = queue.poll();
+      for (TypeMirror superType : types.directSupertypes(current.owner.asType())) {
+        if (!(superType instanceof DeclaredType)) continue;
+        Element superElement = ((DeclaredType) superType).asElement();
+        if (!(superElement instanceof TypeElement) || !visited.add(superElement)) continue;
+        TypeElement superTypeElement = (TypeElement) superElement;
+        List<? extends Element> enclosedElements;
+        try {
+          enclosedElements = superTypeElement.getEnclosedElements();
+        } catch (NullPointerException e) {
+          continue;
+        }
+        ExecutableElement nextMethod = current.method;
+        for (Element enclosedElement : enclosedElements) {
+          if (enclosedElement instanceof ExecutableElement) {
+            ExecutableElement candidate = (ExecutableElement) enclosedElement;
+            if (elements.overrides(
+                current.method, candidate, (TypeElement) current.method.getEnclosingElement())) {
+              overriddenSymbols.add(semanticdbSymbol(candidate));
+              nextMethod = candidate;
             }
           }
         }
+        queue.add(new OverrideSearch(nextMethod, superTypeElement));
       }
     }
     return overriddenSymbols;
+  }
+
+  private static final class OverrideSearch {
+    final ExecutableElement method;
+    final TypeElement owner;
+
+    OverrideSearch(ExecutableElement method, TypeElement owner) {
+      this.method = method;
+      this.owner = owner;
+    }
   }
 
   private Semanticdb.Access semanticdbAccess(Element sym) {
