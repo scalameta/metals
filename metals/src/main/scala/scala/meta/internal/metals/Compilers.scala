@@ -3,7 +3,9 @@ package scala.meta.internal.metals
 import java.net.URI
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.atomic.AtomicReference
 import java.{util => ju}
 
 import scala.annotation.nowarn
@@ -1945,6 +1947,7 @@ object Compilers {
   final class DiagnosticRequests {
     private class Attempt(val fingerprint: String) {
       @volatile var crashed = false
+      val inFlight = new AtomicReference[CompletableFuture[ju.List[Diagnostic]]]
     }
 
     private val byCompiler = CacheBuilder
@@ -1973,16 +1976,34 @@ object Compilers {
         )
       // A crash may depend on other inputs, so a changed one earns them a retry.
       if (attempt eq fresh) requests.asMap().values().removeIf(_.crashed)
-      if (attempt.crashed)
-        Future.successful(ju.Collections.emptyList[Diagnostic]())
-      else
-        pc.didChange(params)
-          .thenApply { diagnostics =>
-            // After a failed recovery, the compiler returns no diagnostics and drops its driver.
-            attempt.crashed = diagnostics.isEmpty && !pc.isLoaded()
-            diagnostics
-          }
-          .asScala
+      val request = new CompletableFuture[ju.List[Diagnostic]]()
+      val shared = attempt.inFlight.compareAndExchange(null, request)
+      if (shared != null) shared.asScala
+      else {
+        // Checked after taking over, as the previous identical request may have just crashed.
+        val diagnostics =
+          if (attempt.crashed)
+            CompletableFuture.completedFuture(
+              ju.Collections.emptyList[Diagnostic]()
+            )
+          else
+            try
+              pc.didChange(params).thenApply { diagnostics =>
+                // After a failed recovery, the compiler returns no diagnostics and drops its driver.
+                attempt.crashed = diagnostics.isEmpty && !pc.isLoaded()
+                diagnostics
+              }
+            catch {
+              case NonFatal(e) =>
+                CompletableFuture.failedFuture[ju.List[Diagnostic]](e)
+            }
+        diagnostics.whenComplete { (result, error) =>
+          attempt.inFlight.set(null)
+          if (error == null) request.complete(result)
+          else request.completeExceptionally(error)
+        }
+        request.asScala
+      }
     }
 
     def invalidate(pc: PresentationCompiler): Unit = byCompiler.invalidate(pc)
