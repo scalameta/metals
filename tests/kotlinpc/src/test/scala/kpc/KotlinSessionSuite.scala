@@ -4,6 +4,9 @@ import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 import scala.jdk.CollectionConverters._
@@ -13,6 +16,7 @@ import scala.meta.internal.kpc.KotlinCompilerSession
 import scala.meta.internal.kpc.KotlinPresentationCompiler
 import scala.meta.internal.metals.CompilerOffsetParams
 import scala.meta.internal.metals.CompilerVirtualFileParams
+import scala.meta.internal.pc.PresentationCompilerConfigImpl
 import scala.meta.pc.CancelToken
 
 /** Edits, buffers, diagnostics, cancellation and restarts. */
@@ -80,6 +84,34 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
     ).get()
     pc.didClose(modelPath.toUri)
     assertEquals(errors(mainPath, main), Nil)
+  }
+
+  test("timeout-of-queued-hover") {
+    val busy = Executors.newSingleThreadExecutor()
+    val release = new CountDownLatch(1)
+    busy.execute(() => release.await())
+    val other = KotlinPresentationCompiler()
+      .withExecutorService(busy)
+      .withConfiguration(
+        PresentationCompilerConfigImpl(
+          timeoutDelay = 100,
+          timeoutUnit = TimeUnit.MILLISECONDS,
+        )
+      )
+      .newInstance(
+        "timeout",
+        List(stdlib).asJava,
+        Nil.asJava,
+        () => List(modelPath, mainPath).asJava,
+      )
+    try {
+      val hover = other.hover(at(mainPath, caret(main, "eet(u)")))
+      assert(!hover.get(10, TimeUnit.SECONDS).isPresent)
+    } finally {
+      release.countDown()
+      other.shutdown()
+      busy.shutdown()
+    }
   }
 
   test("no-session-after-shutdown") {

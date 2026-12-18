@@ -103,29 +103,46 @@ case class KotlinPresentationCompiler(
 
   /**
    * Runs `f` on the file of `params`. A request that is cancelled while it
-   * waits for an earlier request gets `default` without analysis.
+   * waits for an earlier request gets `default` without analysis. With
+   * `timeout`, the request also gets `default` after the configured delay.
    */
-  private def onFile[T](params: VirtualFileParams, default: T)(
+  private def onFile[T](
+      params: VirtualFileParams,
+      default: T,
+      timeout: Boolean = false
+  )(
       f: (KtFile, KotlinCompilerSession#Snapshot) => T
   ): CompletableFuture[T] = {
     val path = Paths.get(params.uri())
     session.update(path, params.text())
-    def isCanceled = params.token().isCanceled
+    val result = new CompletableFuture[T]()
+    def isCanceled = params.token().isCanceled || result.isDone
     async(default) {
       session
         .withFile(path, params.text(), () => isCanceled) { (file, snapshot) =>
           if (isCanceled) default else f(file, snapshot)
         }
         .getOrElse(default)
+    }.whenComplete { (r, e) =>
+      if (e == null) result.complete(r) else result.completeExceptionally(e)
     }
+    if (timeout)
+      result.completeOnTimeout(
+        default,
+        config.timeoutDelay(),
+        config.timeoutUnit()
+      )
+    else result
   }
 
   // ---------------------------------------------------------------- hover
 
+  private val noHover = Optional.empty[HoverSignature]()
+
   override def hover(
       params: OffsetParams
   ): CompletableFuture[Optional[HoverSignature]] =
-    onFile(params, Optional.empty[HoverSignature]()) { (file, _) =>
+    onFile(params, noHover, timeout = true) { (file, _) =>
       Kt.analyze(file) { s =>
         val hover = KtPsi.referenceAt(file, params.offset()) match {
           case Some(ref) =>
@@ -196,7 +213,7 @@ case class KotlinPresentationCompiler(
   override def complete(
       params: OffsetParams
   ): CompletableFuture[CompletionList] =
-    onFile(params, new CompletionList()) { (file, snapshot) =>
+    onFile(params, new CompletionList(), timeout = true) { (file, snapshot) =>
       completion.complete(file, snapshot, params)
     }
 
