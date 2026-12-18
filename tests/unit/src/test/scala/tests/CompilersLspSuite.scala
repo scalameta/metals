@@ -46,9 +46,11 @@ class CompilersLspSuite extends BaseCompletionLspSuite("compilers") {
       _ <- requests.run(pc, edited)
       _ <- requests.run(pc, edited)
       _ = assertEquals(calls.get(), 3)
+      _ <- requests.run(pc, input)
+      _ = assertEquals(calls.get(), 4)
       _ = requests.invalidate(pc)
       _ <- requests.run(pc, input)
-    } yield assertEquals(calls.get(), 4)
+    } yield assertEquals(calls.get(), 5)
   }
 
   test("reset-pc") {

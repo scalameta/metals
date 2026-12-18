@@ -1943,12 +1943,14 @@ class Compilers(
 object Compilers {
 
   final class DiagnosticRequests {
-    private type InputKey = (URI, String)
+    private class Attempt(val fingerprint: String) {
+      @volatile var crashed = false
+    }
 
     private val byCompiler = CacheBuilder
       .newBuilder()
       .weakKeys()
-      .build[PresentationCompiler, Cache[InputKey, java.lang.Boolean]]()
+      .build[PresentationCompiler, Cache[URI, Attempt]]()
 
     def run(
         pc: PresentationCompiler,
@@ -1956,21 +1958,27 @@ object Compilers {
     ): Future[ju.List[Diagnostic]] = {
       val requests = byCompiler.get(
         pc,
-        () =>
-          CacheBuilder
-            .newBuilder()
-            .maximumSize(32)
-            .build[InputKey, java.lang.Boolean](),
+        () => CacheBuilder.newBuilder().maximumSize(32).build[URI, Attempt](),
       )
-      val key = (params.uri(), MD5.compute(params.text()))
-      if (requests.asMap().containsKey(key))
+      val fingerprint = MD5.compute(params.text())
+      val attempt = requests
+        .asMap()
+        .compute(
+          params.uri(),
+          (_, previous) => {
+            if (previous == null || previous.fingerprint != fingerprint)
+              new Attempt(fingerprint)
+            else previous
+          },
+        )
+      if (attempt.crashed)
         Future.successful(ju.Collections.emptyList[Diagnostic]())
       else
         pc.didChange(params)
           .thenApply { diagnostics =>
             // After a failed recovery, the compiler returns no diagnostics and drops its driver.
             if (diagnostics.isEmpty && !pc.isLoaded())
-              requests.put(key, java.lang.Boolean.TRUE)
+              attempt.crashed = true
             diagnostics
           }
           .asScala
