@@ -152,11 +152,38 @@ trait MetalsMcpTools extends Cancelable {
       .name("compile-file")
       .description("Compile a chosen Scala file")
       .inputSchema(jsonMapper, schema)
+      .outputSchema(
+        jsonMapper,
+        """|{
+           |  "type": "object",
+           |  "properties": {
+           |    "successful": {
+           |      "type": "boolean",
+           |      "description": "True if the build server reported success, even with warnings. False if compilation failed or was cancelled. If isError is true, there is no compilation result."
+           |    }
+           |  },
+           |  "required": ["successful"]
+           |}""".stripMargin,
+      )
       .build()
     new AsyncToolSpecification(
       tool,
       withImportWait { (_, arguments) =>
-        compiler.compileFile(arguments.getFileInFocus).map(toolResult).toMono
+        compiler
+          .compileFile(arguments.getFileInFocus)
+          .map {
+            case Left(error) => errorResult(error)
+            case Right(report) =>
+              CallToolResult
+                .builder()
+                .content(createContent(report.message))
+                .structuredContent(
+                  JMap.of("successful", Boolean.box(report.successful))
+                )
+                .isError(false)
+                .build()
+          }
+          .toMono
       },
     )
   }

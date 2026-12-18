@@ -19,6 +19,7 @@ import io.modelcontextprotocol.client.McpClient
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.modelcontextprotocol.spec.McpSchema.InitializeResult
 import io.modelcontextprotocol.spec.McpSchema.ProgressNotification
 import io.modelcontextprotocol.spec.McpSchema.TextContent
@@ -78,17 +79,16 @@ class TestMcpClient(url: String, val port: Int)(implicit ec: ExecutionContext)
       .builder(toolName)
       .arguments(jsonMapper, objectMapper.writeValueAsString(params))
     progressToken.foreach(requestBuilder.progressToken)
-    val callToolRequest = requestBuilder.build()
-    client
-      .callTool(callToolRequest)
-      .toFuture()
-      .toScala
+    callTool(requestBuilder.build())
       .map(result =>
         result.content.asScala.collect { case text: TextContent =>
           text.text
         }.toList
       )
   }
+
+  def callTool(request: CallToolRequest): Future[CallToolResult] =
+    client.callTool(request).toFuture().toScala
 
   override def initialize(): Future[InitializeResult] = {
     client.initialize().toFuture().asScala
