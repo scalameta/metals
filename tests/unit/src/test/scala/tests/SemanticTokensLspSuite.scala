@@ -1,5 +1,7 @@
 package tests
 
+import scala.meta.internal.metals.{BuildInfo => V}
+
 import munit.TestOptions
 
 /**
@@ -445,7 +447,7 @@ class SemanticTokensLspSuite extends BaseLspSuite("SemanticTokens") {
        |
        |<<val>>/*keyword*/ <<_>>/*variable,readonly*/ = <<process>>/*method*/(<<"test">>/*string*/)
        |""".stripMargin,
-    scalaVersion = Some("3.9.0"),
+    scalaVersion = Some(V.scalaLTS39),
   )
 
   test("new-changes") {
