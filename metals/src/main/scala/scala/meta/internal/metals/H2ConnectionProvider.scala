@@ -43,16 +43,23 @@ abstract class H2ConnectionProvider(
     ref.get() match {
       case empty @ ConnectionState.Empty =>
         if (ref.compareAndSet(empty, ConnectionState.InProgress)) {
-          val conn = tryAutoServer()
-          val isFileBacked =
-            Try(conn.getMetaData().getURL().startsWith("jdbc:h2:file:"))
-              .getOrElse(false)
-          H2ConnectionProvider.connections.put(
-            conn,
-            H2ConnectionProvider.Registration(this, isFileBacked),
-          )
-          ref.set(ConnectionState.Connected(conn))
-          conn
+          var connected = false
+          try {
+            val conn = tryAutoServer()
+            val isFileBacked =
+              Try(conn.getMetaData().getURL().startsWith("jdbc:h2:file:"))
+                .getOrElse(false)
+            H2ConnectionProvider.connections.put(
+              conn,
+              H2ConnectionProvider.Registration(this, isFileBacked),
+            )
+            ref.set(ConnectionState.Connected(conn))
+            connected = true
+            conn
+          } finally {
+            // a failed attempt must not leave later calls waiting on it
+            if (!connected) ref.set(ConnectionState.Empty)
+          }
         } else
           connect()
       case Tables.ConnectionState.InProgress =>
