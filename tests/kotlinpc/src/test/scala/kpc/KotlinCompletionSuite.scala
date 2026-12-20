@@ -98,11 +98,11 @@ class KotlinCompletionSuite extends BaseKotlinPCSuite {
   }
 
   test("completion-replaces-whole-name") {
-    val text = main.replace("msg.uppercase()", "msg.upper@@case()")
+    val text = main.replace("msg.uppercase()", "msg.upper@@xyz()")
     assert(
       applyCompletion(text, "uppercase").contains("println(msg.uppercase())")
     )
-    val escaped = main.replace("  val sb", "  `wh@@en`\n  val sb") +
+    val escaped = main.replace("  val sb", "  `wh@@xyz`\n  val sb") +
       "fun `when`() {}\n"
     assert(applyCompletion(escaped, "when").contains("  `when`\n  val sb"))
   }
