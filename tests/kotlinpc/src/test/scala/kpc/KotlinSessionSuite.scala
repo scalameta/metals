@@ -91,6 +91,7 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
     val release = new CountDownLatch(1)
     busy.execute(() => release.await())
     val other = KotlinPresentationCompiler()
+      .withLogger(logger)
       .withExecutorService(busy)
       .withConfiguration(
         PresentationCompilerConfigImpl(
@@ -128,12 +129,14 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
   }
 
   test("no-session-after-shutdown") {
-    val other = KotlinPresentationCompiler().newInstance(
-      "other",
-      List(stdlib).asJava,
-      Nil.asJava,
-      () => List(modelPath, mainPath).asJava,
-    )
+    val other = KotlinPresentationCompiler()
+      .withLogger(logger)
+      .newInstance(
+        "other",
+        List(stdlib).asJava,
+        Nil.asJava,
+        () => List(modelPath, mainPath).asJava,
+      )
     val params = at(mainPath, caret(main, "eet(u)"))
     assert(other.hover(params).get().isPresent)
     other.shutdown()
@@ -141,12 +144,14 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
   }
 
   test("disk-change-of-unopened-file") {
-    val other = KotlinPresentationCompiler().newInstance(
-      "disk",
-      List(stdlib).asJava,
-      Nil.asJava,
-      () => List(modelPath, mainPath).asJava,
-    )
+    val other = KotlinPresentationCompiler()
+      .withLogger(logger)
+      .newInstance(
+        "disk",
+        List(stdlib).asJava,
+        Nil.asJava,
+        () => List(modelPath, mainPath).asJava,
+      )
     def diskErrors() = other
       .didChange(changed(mainPath.toUri, main))
       .get()
@@ -290,12 +295,14 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
 
   test("restart-reads-new-library-functions") {
     val lib = Files.createTempDirectory("kotlinpc-lib")
-    val other = KotlinPresentationCompiler().newInstance(
-      "restart",
-      List(stdlib, lib).asJava,
-      Nil.asJava,
-      () => List(modelPath, mainPath).asJava,
-    )
+    val other = KotlinPresentationCompiler()
+      .withLogger(logger)
+      .newInstance(
+        "restart",
+        List(stdlib, lib).asJava,
+        Nil.asJava,
+        () => List(modelPath, mainPath).asJava,
+      )
     // The first request reads the library names of the whole classpath.
     val unqualified = main.replace("  val sb", "  printl@@\n  val sb")
     def delays() = completions(importing("kotlinx.coroutines.dela@@"), other)
@@ -319,12 +326,14 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
   }
 
   test("target-without-stdlib-gets-kotlin-stdlib-only") {
-    val other = KotlinPresentationCompiler().newInstance(
-      "no-stdlib",
-      Nil.asJava,
-      Nil.asJava,
-      () => List(modelPath, mainPath).asJava,
-    )
+    val other = KotlinPresentationCompiler()
+      .withLogger(logger)
+      .newInstance(
+        "no-stdlib",
+        Nil.asJava,
+        Nil.asJava,
+        () => List(modelPath, mainPath).asJava,
+      )
     val text = main.replace(
       "package demo\n",
       "package demo\nimport kotlinx.coroutines.delay\n",
