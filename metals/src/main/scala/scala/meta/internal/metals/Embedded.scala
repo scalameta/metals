@@ -163,14 +163,14 @@ final class Embedded(
     serviceLoader(
       classOf[PresentationCompiler],
       "scala.meta.internal.kpc.KotlinPresentationCompiler",
-      KotlinLoader.classLoader,
+      kotlinLoader.classLoader,
     )
 
   private val kotlinPrefetch = new AtomicReference[Future[Unit]]()
 
   /**
-   * Starts the Kotlin download in the background, once. If the download
-   * fails, the next Kotlin request downloads again.
+   * Starts the Kotlin download in the background, once. After a failed
+   * download, `KotlinLoader` decides when to download again.
    */
   def prefetchKotlinPresentationCompiler()(implicit
       ec: ExecutionContext
@@ -178,7 +178,7 @@ final class Embedded(
     if (kotlinPrefetch.get() == null) {
       val started = Promise[Unit]()
       if (kotlinPrefetch.compareAndSet(null, started.future)) {
-        started.completeWith(Future(KotlinLoader.classLoader).ignoreValue)
+        started.completeWith(Future(kotlinLoader.classLoader).ignoreValue)
         started.future.failed.foreach(e =>
           scribe.warn(s"Could not download Kotlin support: $e")
         )
@@ -188,34 +188,22 @@ final class Embedded(
 
   def kotlinPrefetchJob: Option[Future[Unit]] = Option(kotlinPrefetch.get())
 
-  // A lazy val locks its owner while it initializes. In its own object, the
-  // download locks only this object, and the other lazy vals of Embedded
-  // stay available.
-  private object KotlinLoader {
-    lazy val classLoader: URLClassLoader = {
-      val jars =
-        Option(System.getProperty("metals.kotlin-pc-classpath")) match {
-          case Some(classpath) =>
-            classpath.split(File.pathSeparator).toList.map(Paths.get(_))
-          case None =>
-            workDoneProgress.trackBlocking("Downloading Kotlin support") {
-              Embedded.downloadDependency(
-                Embedded.dependencyOf(
-                  "org.scalameta",
-                  "mtags-kotlin_2.13",
-                  BuildInfo.metalsVersion,
-                )
-              )
-            }
+  private val kotlinLoader = new KotlinLoader(() =>
+    Option(System.getProperty("metals.kotlin-pc-classpath")) match {
+      case Some(classpath) =>
+        classpath.split(File.pathSeparator).toList.map(Paths.get(_))
+      case None =>
+        workDoneProgress.trackBlocking("Downloading Kotlin support") {
+          Embedded.downloadDependency(
+            Embedded.dependencyOf(
+              "org.scalameta",
+              "mtags-kotlin_2.13",
+              BuildInfo.metalsVersion,
+            )
+          )
         }
-      new URLClassLoader(
-        jars.map(_.toUri.toURL).toArray,
-        new PresentationCompilerClassLoader(
-          Embedded.this.getClass.getClassLoader
-        ),
-      )
     }
-  }
+  )
 
   private def serviceLoader[T](
       cls: Class[T],
@@ -957,4 +945,44 @@ object Embedded {
     }
   }
 
+}
+
+/**
+ * Loads the jars of the Kotlin presentation compiler once. After a failed
+ * download, it rethrows the failure, and the first call 5 minutes or more
+ * after the failure downloads again. The download locks only this loader, and
+ * the lazy vals of `Embedded` stay available.
+ */
+final class KotlinLoader(
+    download: () => List[Path],
+    nanoTime: () => Long = () => System.nanoTime(),
+) {
+  private var loaded: Option[URLClassLoader] = None
+  private var failure: Option[(Long, Throwable)] = None
+
+  def classLoader: URLClassLoader = synchronized {
+    loaded.getOrElse {
+      for (
+        (time, e) <- failure if nanoTime() - time < KotlinLoader.retryAfterNanos
+      )
+        throw e
+      try {
+        val jars = download()
+        val classLoader = new URLClassLoader(
+          jars.map(_.toUri.toURL).toArray,
+          new PresentationCompilerClassLoader(classOf[Embedded].getClassLoader),
+        )
+        loaded = Some(classLoader)
+        classLoader
+      } catch {
+        case NonFatal(e) =>
+          failure = Some((nanoTime(), e))
+          throw e
+      }
+    }
+  }
+}
+
+object KotlinLoader {
+  val retryAfterNanos: Long = 5.minutes.toNanos
 }

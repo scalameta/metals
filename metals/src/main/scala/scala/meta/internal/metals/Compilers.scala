@@ -2064,7 +2064,8 @@ class Compilers(
       )
       Some(compiler.await)
     } catch {
-      // The next request tries again, for example after a failed download.
+      // The next request tries again. After a failed download, `KotlinLoader`
+      // waits before it downloads again.
       // Only this compiler is removed: another request can have put a new one.
       case NonFatal(e) =>
         if (compiler != null) jcache.remove(key, compiler)
