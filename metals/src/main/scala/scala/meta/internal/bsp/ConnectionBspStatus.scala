@@ -51,6 +51,17 @@ class ConnectionBspStatus(
     }
   }
 
+  def currentState: BspServerState = status.get().currentState
+
+  /** The last error message reported by the build server, if any. */
+  def lastError: Option[String] = {
+    val current = status.get()
+    current.currentState match {
+      case ErrorMessage(message) => Some(message)
+      case _ => current.lastError.map(_.message)
+    }
+  }
+
   def isBuildServerResponsive: Option[Boolean] =
     status.get().currentState match {
       case NoResponse => Some(false)

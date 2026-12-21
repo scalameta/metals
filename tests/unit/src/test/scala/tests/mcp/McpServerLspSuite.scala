@@ -126,6 +126,8 @@ class McpServerLspSuite extends BaseLspSuite("mcp-server") with McpTestUtils {
       _ = assert(all.contains("## Environment"), all)
       _ = assert(all.contains("Build server: "), all)
       _ = assert(all.contains("Metals "), all)
+      _ = assert(all.contains("## Build setup"), all)
+      _ = assert(all.contains("Build server connection: Bloop"), all)
       _ = assert(all.contains("a"), all)
       onlyB <- client.doctor(target = Some("b"), includeHealthy = Some(false))
       _ = assert(onlyB.contains("Build targets matching 'b'"), onlyB)

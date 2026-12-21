@@ -2,6 +2,8 @@ package scala.meta.internal.metals.mcp
 
 import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.doctor.Doctor
+import scala.meta.internal.metals.doctor.DoctorBuildSetup
+import scala.meta.internal.metals.doctor.DoctorBuildToolInfo
 import scala.meta.internal.metals.doctor.DoctorFolderResults
 import scala.meta.internal.metals.doctor.DoctorStatus
 import scala.meta.internal.metals.doctor.DoctorTargetInfo
@@ -21,11 +23,16 @@ object McpDoctorPrinter {
    * @param target when set, only build targets whose name contains this text
    *               (case insensitive) are printed, always in full detail
    * @param includeHealthy whether to list the names of healthy targets
+   * @param setup build tools, last import and build server connection
+   * @param nowMillis the current time, used to say how long ago the last
+   *                  import was
    */
   def print(
       results: DoctorFolderResults,
       target: Option[String] = None,
       includeHealthy: Boolean = true,
+      setup: DoctorBuildSetup = DoctorBuildSetup.empty,
+      nowMillis: Long = System.currentTimeMillis(),
   ): String = {
     val allTargets = results.targets.getOrElse(Nil)
     val filter = target.map(_.toLowerCase)
@@ -46,11 +53,12 @@ object McpDoctorPrinter {
     }
     val sections = List(
       header(results),
+      buildSetup(setup, nowMillis),
       messages(results),
       targets(target, allTargets, selected, shown, includeHealthy),
       legend(results, shown),
       errorReports(reports),
-      nextSteps(results, shown),
+      nextSteps(results, shown, setup),
     ).filter(_.nonEmpty)
     sections.mkString("\n\n")
   }
@@ -71,6 +79,54 @@ object McpDoctorPrinter {
       h.projectsJavaInfo.map(java => s"Java used by the project: $java"),
     ).flatten
     s"## Environment\n${lines.mkString("\n")}"
+  }
+
+  private def buildSetup(setup: DoctorBuildSetup, nowMillis: Long): String = {
+    val tools =
+      if (setup.buildTools.isEmpty) List("No build tool detected")
+      else
+        "Detected build tools:" ::
+          setup.buildTools.map(tool => s"- ${buildTool(tool)}")
+    val importLine = setup.lastImport.map { last =>
+      val changed = last.buildFilesChanged match {
+        case Some(true) => "build files changed since then"
+        case Some(false) => "build files unchanged since then"
+        case None => "could not compare with the current build files"
+      }
+      s"Last import: ${last.status}, ${ago(nowMillis - last.whenMillis)}; $changed"
+    }
+    val bloopLine = setup.bloop.map { bloop =>
+      val verdict =
+        if (bloop.isSupported) ""
+        else " - UNSUPPORTED, older than the minimum"
+      s"Bloop: v${bloop.version}, minimum supported v${bloop.minimumVersion}$verdict"
+    }
+    val connection = setup.bspState.map { state =>
+      val server = setup.buildServer.map(s => s"$s, ").getOrElse("")
+      val error = state.lastError.map(e => s"; last error: $e").getOrElse("")
+      s"Build server connection: $server${state.state}$error"
+    }
+    val lines = tools ++ List(importLine, bloopLine, connection).flatten
+    if (setup == DoctorBuildSetup.empty) ""
+    else s"## Build setup\n${lines.mkString("\n")}"
+  }
+
+  private def buildTool(tool: DoctorBuildToolInfo): String = {
+    val version = tool.version.map(v => s" $v").getOrElse("")
+    val limits = List(
+      tool.minimumVersion.map(v => s"minimum $v"),
+      tool.recommendedVersion.map(v => s"recommended $v"),
+    ).flatten
+    val support = if (limits.isEmpty) "" else s" (${limits.mkString(", ")})"
+    s"${tool.name}$version$support, root ${tool.root}"
+  }
+
+  private def ago(millis: Long): String = {
+    val minutes = millis.max(0) / 60000
+    if (minutes < 1) "just now"
+    else if (minutes < 60) s"$minutes min ago"
+    else if (minutes < 60 * 48) s"${minutes / 60} h ago"
+    else s"${minutes / (60 * 24)} days ago"
   }
 
   private def messages(results: DoctorFolderResults): String =
@@ -250,6 +306,7 @@ object McpDoctorPrinter {
   private def nextSteps(
       results: DoctorFolderResults,
       shown: Seq[DoctorTargetInfo],
+      setup: DoctorBuildSetup,
   ): String = {
     val serverDown = results.header.isBuildServerResponsive.contains(false)
     val noTargets = results.targets.forall(_.isEmpty)
@@ -259,7 +316,27 @@ object McpDoctorPrinter {
     val mentionsImport = withRecommendation.exists(
       _.recommenedFix.toLowerCase.contains("import")
     )
+    val failedImport = setup.lastImport.filter(last =>
+      Set("Failed", "Cancelled", "Rejected").contains(last.status)
+    )
     val steps = List(
+      failedImport.map { last =>
+        if (last.buildFilesChanged.contains(true))
+          s"The last import ${last.status.toLowerCase} and the build files changed since: call `import-build`."
+        else
+          s"The last import ${last.status.toLowerCase}: call `import-build` to see why it fails, the build output is in its result."
+      },
+      if (
+        failedImport.isEmpty &&
+        setup.lastImport.exists(_.buildFilesChanged.contains(true))
+      )
+        Some(
+          "The build files changed since the last import: call `import-build`."
+        )
+      else None,
+      setup.bloop.filterNot(_.isSupported).map { bloop =>
+        s"Bloop v${bloop.version} is older than the minimum v${bloop.minimumVersion}: set `bloopVersion` in the Metals user configuration to a newer version, then call `import-build`."
+      },
       if (serverDown)
         Some(
           "The build server does not respond: call `import-build` to reconnect, it returns the build output if that fails."

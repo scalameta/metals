@@ -1,9 +1,14 @@
 package tests.mcp
 
 import scala.meta.internal.metals.doctor.Doctor
+import scala.meta.internal.metals.doctor.DoctorBloopInfo
+import scala.meta.internal.metals.doctor.DoctorBspState
+import scala.meta.internal.metals.doctor.DoctorBuildSetup
+import scala.meta.internal.metals.doctor.DoctorBuildToolInfo
 import scala.meta.internal.metals.doctor.DoctorExplanation
 import scala.meta.internal.metals.doctor.DoctorFolderHeader
 import scala.meta.internal.metals.doctor.DoctorFolderResults
+import scala.meta.internal.metals.doctor.DoctorLastImport
 import scala.meta.internal.metals.doctor.DoctorMessage
 import scala.meta.internal.metals.doctor.DoctorStatus
 import scala.meta.internal.metals.doctor.DoctorTargetInfo
@@ -219,5 +224,101 @@ class McpDoctorPrinterSuite extends FunSuite {
       out.contains(s"running on Java ${System.getProperty("java.version")}"),
       out,
     )
+  }
+
+  private val now = 10L * 60 * 60 * 1000
+
+  private def setup(
+      lastImport: Option[DoctorLastImport] = None,
+      bloop: Option[DoctorBloopInfo] = None,
+      bsp: DoctorBspState = DoctorBspState("connected", None),
+  ) = DoctorBuildSetup(
+    List(
+      DoctorBuildToolInfo(
+        "sbt",
+        "/work/app",
+        Some("1.10.0"),
+        Some("0.13.17"),
+        Some("1.10.7"),
+      )
+    ),
+    lastImport,
+    Some("Bloop v2.0.1"),
+    bloop,
+    Some(bsp),
+  )
+
+  test("build-setup-section") {
+    val last = DoctorLastImport("Failed", now - 12 * 60 * 1000, Some(false))
+    val bloop = DoctorBloopInfo("2.0.1", "2.0.17", isSupported = false)
+    val bsp = DoctorBspState("not responding", Some("connection lost"))
+    val out = McpDoctorPrinter.print(
+      resultsWith(Nil),
+      setup = setup(Some(last), Some(bloop), bsp),
+      nowMillis = now,
+    )
+    assert(out.contains("## Build setup\nDetected build tools:"), out)
+    assert(
+      out.contains(
+        "- sbt 1.10.0 (minimum 0.13.17, recommended 1.10.7), root /work/app"
+      ),
+      out,
+    )
+    assert(
+      out.contains(
+        "Last import: Failed, 12 min ago; build files unchanged since then"
+      ),
+      out,
+    )
+    assert(
+      out.contains(
+        "Bloop: v2.0.1, minimum supported v2.0.17 - UNSUPPORTED, older than the minimum"
+      ),
+      out,
+    )
+    assert(
+      out.contains(
+        "Build server connection: Bloop v2.0.1, not responding; last error: connection lost"
+      ),
+      out,
+    )
+  }
+
+  test("next-steps-for-failed-import-and-old-bloop") {
+    val last = DoctorLastImport("Failed", now - 60 * 1000, Some(false))
+    val bloop = DoctorBloopInfo("2.0.1", "2.0.17", isSupported = false)
+    val out = McpDoctorPrinter.print(
+      resultsWith(Nil, header.copy(isBuildServerResponsive = Some(true))),
+      setup = setup(Some(last), Some(bloop)),
+      nowMillis = now,
+    )
+    assert(
+      out.contains("The last import failed: call `import-build` to see why"),
+      out,
+    )
+    assert(
+      out.contains("set `bloopVersion` in the Metals user configuration"),
+      out,
+    )
+  }
+
+  test("next-step-when-build-files-changed-since-import") {
+    val last = DoctorLastImport("Installed", now - 5 * 60 * 1000, Some(true))
+    val out = McpDoctorPrinter.print(
+      resultsWith(Nil, header.copy(isBuildServerResponsive = Some(true))),
+      setup = setup(Some(last)),
+      nowMillis = now,
+    )
+    assert(
+      out.contains(
+        "The build files changed since the last import: call `import-build`."
+      ),
+      out,
+    )
+  }
+
+  test("no-build-setup-section-without-information") {
+    val out = McpDoctorPrinter.print(resultsWith(Nil))
+    assert(!out.contains("## Build setup"), out)
   }
 }

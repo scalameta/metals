@@ -21,8 +21,15 @@ import scala.meta.internal.bsp.BspResolvedResult.ResolvedBspOne
 import scala.meta.internal.bsp.BspResolvedResult.ResolvedMultiple
 import scala.meta.internal.bsp.BspResolvedResult.ResolvedNone
 import scala.meta.internal.bsp.BspSession
+import scala.meta.internal.bsp.Connected
 import scala.meta.internal.bsp.ConnectionBspStatus
+import scala.meta.internal.bsp.Disconnected
+import scala.meta.internal.bsp.ErrorMessage
+import scala.meta.internal.bsp.NoResponse
+import scala.meta.internal.builds.BuildTool
 import scala.meta.internal.builds.BuildTools
+import scala.meta.internal.builds.VersionRecommendation
+import scala.meta.internal.metals.BloopServers
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.ClientConfiguration
@@ -232,6 +239,67 @@ final class Doctor(
             }
         }
     }
+  }
+
+  /**
+   * Build tools, the last import and the build server connection. Reads the
+   * build files to find out whether they changed since the last import.
+   */
+  def buildSetup(): DoctorBuildSetup =
+    serviceInfo match {
+      case FallbackService => DoctorBuildSetup.empty
+      case project: ProjectService =>
+        val tools = project.buildTools.current().toList.sortBy(_.executableName)
+        val server = project.currentBuildServer()
+        DoctorBuildSetup(
+          tools.map(buildToolInfo),
+          lastImport(tools),
+          server.map(s => s"${s.main.name} v${s.main.version}"),
+          server.filter(_.mainConnectionIsBloop).map { s =>
+            DoctorBloopInfo(
+              s.main.version,
+              BloopServers.minimumBloopVersion,
+              !isUnsupportedBloopVersion(),
+            )
+          },
+          Some(bspState(project.bspStatus)),
+        )
+    }
+
+  private def buildToolInfo(tool: BuildTool): DoctorBuildToolInfo = {
+    val versions = tool match {
+      case v: VersionRecommendation =>
+        Some((v.version, v.minimumVersion, v.recommendedVersion))
+      case _ => None
+    }
+    DoctorBuildToolInfo(
+      tool.executableName,
+      tool.projectRoot.toString,
+      versions.map(_._1),
+      versions.map(_._2),
+      versions.map(_._3),
+    )
+  }
+
+  private def lastImport(tools: List[BuildTool]): Option[DoctorLastImport] =
+    tables.digests.last().map { last =>
+      val current = tools.flatMap(_.digestWithRetry(workspace))
+      DoctorLastImport(
+        last.status.toString,
+        last.millis,
+        if (current.isEmpty) None else Some(!current.contains(last.md5)),
+      )
+    }
+
+  private def bspState(status: ConnectionBspStatus): DoctorBspState = {
+    val state = status.currentState match {
+      case Disconnected => "disconnected"
+      case NoResponse => "not responding"
+      case _: Connected => "connected"
+      case _: ErrorMessage => "connected, reported an error"
+      case _ => "unknown"
+    }
+    DoctorBspState(state, status.lastError)
   }
 
   def buildTargetsJson(): DoctorFolderResults = {
