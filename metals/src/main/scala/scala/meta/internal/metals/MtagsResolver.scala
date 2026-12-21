@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.concurrent.Await
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
+import scala.concurrent.TimeoutException
 import scala.concurrent.duration._
 import scala.util.control.NonFatal
 
@@ -181,6 +182,8 @@ object MtagsResolver {
             )
           )
         } catch {
+          case e: TimeoutException =>
+            State.Failure(System.currentTimeMillis(), e)
           case NonFatal(_) if tries > 0 =>
             fetch(fetchResolveType, tries - 1)
           case NonFatal(e) =>
