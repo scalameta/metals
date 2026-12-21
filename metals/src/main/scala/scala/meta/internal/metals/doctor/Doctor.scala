@@ -29,7 +29,6 @@ import scala.meta.internal.bsp.NoResponse
 import scala.meta.internal.builds.BuildTool
 import scala.meta.internal.builds.BuildTools
 import scala.meta.internal.builds.VersionRecommendation
-import scala.meta.internal.metals.BloopServers
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.ClientConfiguration
@@ -50,6 +49,7 @@ import scala.meta.internal.metals.ScalaTarget
 import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.StdReportContext
 import scala.meta.internal.metals.Tables
+import scala.meta.internal.metals.bloop.BloopServers
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
 import scala.meta.internal.metals.doctor.MetalsServiceInfo.FallbackService
 import scala.meta.internal.metals.doctor.MetalsServiceInfo.ProjectService
