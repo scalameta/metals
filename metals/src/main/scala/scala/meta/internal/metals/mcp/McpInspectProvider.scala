@@ -4,6 +4,7 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.util.Random
 import scala.util.chaining.*
+import scala.util.matching.Regex
 
 import scala.meta.internal.metals.CompilerOffsetParams
 import scala.meta.internal.metals.Compilers
@@ -125,9 +126,24 @@ private class McpInspectProvider(
   }
 
   private def getCompletions(typeParamCount: Int) = {
-    def isInteresting(completion: CompletionItem): Boolean = {
-      !McpQueryEngine.uninterestingCompletions(completion.getLabel())
-    }
+    def isInteresting(completion: CompletionItem): Boolean =
+      completion.data.forall { data =>
+        val owner = data.symbol.owner
+        // Keeps members when inspecting the owner itself, e.g. `scala.Predef`.
+        val isUniversal =
+          owner != symbol.symbol && McpInspectProvider.uninterestingOwners(
+            owner
+          )
+        val isUniversalOverride =
+          McpInspectProvider.uninterestingOverride.matches(
+            completion.getLabel()
+          )
+        !isUniversal && !isUniversalOverride
+      }
+
+    // Workspace implicits and extensions offered with an auto-import.
+    def needsImport(completion: CompletionItem): Boolean =
+      Option(completion.getAdditionalTextEdits).exists(!_.isEmpty)
 
     def isDeprecated(completion: CompletionItem): Boolean = {
       Option(completion.getTags.asScala)
@@ -152,7 +168,8 @@ private class McpInspectProvider(
             .asScala
             .collect {
               case completion
-                  if isInteresting(completion) && !isDeprecated(completion) =>
+                  if isInteresting(completion) && !needsImport(completion) &&
+                    !isDeprecated(completion) =>
                 completion.getLabel()
             }
             .toList
@@ -241,6 +258,15 @@ private class McpInspectProvider(
 }
 
 object McpInspectProvider {
+  private val uninterestingOwners: Set[String] = Set(
+    "scala/Any#", "java/lang/Object#", "scala/Predef.",
+    "scala/Predef.ArrowAssoc#", "scala/Predef.Ensuring#",
+    "scala/Predef.StringFormat#", "scala/Predef.any2stringadd#",
+  )
+
+  private val uninterestingOverride: Regex =
+    raw"toString(\(\))?: String|hashCode(\(\))?: Int|equals\([^:]+: (Any|Object)\): Boolean".r
+
   def inspect(
       compilers: Compilers,
       workspace: AbsolutePath,
