@@ -2,8 +2,6 @@ package scala.meta.internal.pc
 
 import java.{util => ju}
 
-import scala.reflect.internal.util.ScriptSourceFile
-
 import scala.meta.internal.jdk.CollectionConverters._
 import scala.meta.internal.mtags.MtagsEnrichments._
 import scala.meta.pc.OffsetParams
@@ -29,13 +27,7 @@ class SelectionRangeProvider(
    */
   def selectionRange(): List[l.SelectionRange] =
     params.asScala.toList.map { param =>
-      // Runs on the caller thread, so don't register a unit.
-      val filename = param.uri().toString()
-      val plain = new MetalsSourceFile(filename, param.text().toCharArray)
-      val source =
-        if (filename.isScalaScript || filename.isSbt || filename.isMill)
-          ScriptSourceFile(plain.file, plain.content)
-        else plain
+      val source = sourceFileFor(param.text(), param.uri().toString())
       val pos = source.position(param.offset)
 
       // NOTE that we locate the pos in the tree _only_ so that we have a fresh

@@ -847,6 +847,13 @@ class MetalsGlobal(
     previousRun.foreach(prev => currentRun.symSource ++= prev.symSource)
   }
 
+  def sourceFileFor(code: String, filename: String): SourceFile = {
+    val plain = new MetalsSourceFile(filename, code.toCharArray)
+    if (filename.isScalaScript || filename.isSbt || filename.isMill)
+      ScriptSourceFile(plain.file, plain.content)
+    else plain
+  }
+
   /**
    * @param `willBeRemovedAfterUsing`
    *    - if set to true the file won't be added to last compiled units
@@ -866,14 +873,7 @@ class MetalsGlobal(
         code.take(offset) + cursorName + code.drop(offset)
       case _ => code
     }
-    val unit = new CompilationUnit(
-      new MetalsSourceFile(filename, codeWithCursor.toCharArray)
-    )
-
-    val source =
-      if (filename.isScalaScript || filename.isSbt || filename.isMill)
-        ScriptSourceFile(unit.source.file, unit.source.content)
-      else unit.source
+    val source = sourceFileFor(codeWithCursor, filename)
     val richUnit = new RichCompilationUnit(source)
     // An explicitly queried document must be fully typed even when an earlier
     // request loaded and pruned it through the source path. A pruned SemanticDB
