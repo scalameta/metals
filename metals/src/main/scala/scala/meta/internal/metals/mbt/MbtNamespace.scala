@@ -19,6 +19,7 @@ case class MbtNamespace(
     @Nullable mainClasses: ju.List[MbtMainClass] = null,
     @Nullable uncheckedSources: ju.List[String] = null,
     @Nullable testClasses: ju.List[MbtTestClass] = null,
+    @Nullable kotlincOptions: ju.List[String] = null,
 ) {
   def getSources: ju.List[String] =
     Option(this.sources).getOrElse(ju.Collections.emptyList())
@@ -27,6 +28,9 @@ case class MbtNamespace(
       .getOrElse(ju.Collections.emptyList())
   def getJavacOptions: ju.List[String] =
     Option(this.javacOptions)
+      .getOrElse(ju.Collections.emptyList())
+  def getKotlincOptions: ju.List[String] =
+    Option(this.kotlincOptions)
       .getOrElse(ju.Collections.emptyList())
   def getDependencyModuleIds: ju.List[String] =
     Option(this.dependencyModules).getOrElse(ju.Collections.emptyList())
