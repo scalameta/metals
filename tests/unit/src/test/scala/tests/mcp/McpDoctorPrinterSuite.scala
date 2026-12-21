@@ -1,5 +1,7 @@
 package tests.mcp
 
+import scala.meta.internal.builds.Digest
+import scala.meta.internal.metals.doctor.BspConnectionState
 import scala.meta.internal.metals.doctor.Doctor
 import scala.meta.internal.metals.doctor.DoctorBloopInfo
 import scala.meta.internal.metals.doctor.DoctorBspState
@@ -231,7 +233,7 @@ class McpDoctorPrinterSuite extends FunSuite {
   private def setup(
       lastImport: Option[DoctorLastImport] = None,
       bloop: Option[DoctorBloopInfo] = None,
-      bsp: DoctorBspState = DoctorBspState("connected", None),
+      bsp: DoctorBspState = DoctorBspState(BspConnectionState.Connected, None),
   ) = DoctorBuildSetup(
     List(
       DoctorBuildToolInfo(
@@ -249,9 +251,13 @@ class McpDoctorPrinterSuite extends FunSuite {
   )
 
   test("build-setup-section") {
-    val last = DoctorLastImport("Failed", now - 12 * 60 * 1000, Some(false))
+    val last =
+      DoctorLastImport(Digest.Status.Failed, now - 12 * 60 * 1000, Some(false))
     val bloop = DoctorBloopInfo("2.0.1", "2.0.17", isSupported = false)
-    val bsp = DoctorBspState("not responding", Some("connection lost"))
+    val bsp = DoctorBspState(
+      BspConnectionState.NotResponding,
+      Some("connection lost"),
+    )
     val out = McpDoctorPrinter.print(
       resultsWith(Nil),
       setup = setup(Some(last), Some(bloop), bsp),
@@ -285,7 +291,8 @@ class McpDoctorPrinterSuite extends FunSuite {
   }
 
   test("next-steps-for-failed-import-and-old-bloop") {
-    val last = DoctorLastImport("Failed", now - 60 * 1000, Some(false))
+    val last =
+      DoctorLastImport(Digest.Status.Failed, now - 60 * 1000, Some(false))
     val bloop = DoctorBloopInfo("2.0.1", "2.0.17", isSupported = false)
     val out = McpDoctorPrinter.print(
       resultsWith(Nil, header.copy(isBuildServerResponsive = Some(true))),
@@ -303,7 +310,8 @@ class McpDoctorPrinterSuite extends FunSuite {
   }
 
   test("next-step-when-build-files-changed-since-import") {
-    val last = DoctorLastImport("Installed", now - 5 * 60 * 1000, Some(true))
+    val last =
+      DoctorLastImport(Digest.Status.Installed, now - 5 * 60 * 1000, Some(true))
     val out = McpDoctorPrinter.print(
       resultsWith(Nil, header.copy(isBuildServerResponsive = Some(true))),
       setup = setup(Some(last)),

@@ -1,13 +1,7 @@
 package scala.meta.internal.metals.mcp
 
 import scala.meta.internal.metals.BuildInfo
-import scala.meta.internal.metals.doctor.Doctor
-import scala.meta.internal.metals.doctor.DoctorBuildSetup
-import scala.meta.internal.metals.doctor.DoctorBuildToolInfo
-import scala.meta.internal.metals.doctor.DoctorFolderResults
-import scala.meta.internal.metals.doctor.DoctorStatus
-import scala.meta.internal.metals.doctor.DoctorTargetInfo
-import scala.meta.internal.metals.doctor.ErrorReportInfo
+import scala.meta.internal.metals.doctor.*
 
 /**
  * Renders the results of the Metals Doctor as plain text meant for LLMs.
@@ -104,7 +98,7 @@ object McpDoctorPrinter {
     val connection = setup.bspState.map { state =>
       val server = setup.buildServer.map(s => s"$s, ").getOrElse("")
       val error = state.lastError.map(e => s"; last error: $e").getOrElse("")
-      s"Build server connection: $server${state.state}$error"
+      s"Build server connection: $server${state.state.description}$error"
     }
     val lines = tools ++ List(importLine, bloopLine, connection).flatten
     if (setup == DoctorBuildSetup.empty) ""
@@ -130,16 +124,17 @@ object McpDoctorPrinter {
   }
 
   private def messages(results: DoctorFolderResults): String =
-    results.messages.filter(_.nonEmpty) match {
-      case None => ""
-      case Some(messages) =>
+    results.messages
+      .filter(_.nonEmpty)
+      .map { messages =>
         val body = messages.map { message =>
           val recommendations =
             message.recommendations.map(r => s"  - $r").mkString("\n")
           s"${message.title}\n$recommendations"
         }
         s"## Problems\n${body.mkString("\n\n")}"
-    }
+      }
+      .getOrElse("")
 
   private def targets(
       filter: Option[String],
@@ -147,27 +142,26 @@ object McpDoctorPrinter {
       selected: Seq[DoctorTargetInfo],
       shown: Seq[DoctorTargetInfo],
       includeHealthy: Boolean,
-  ): String =
-    filter match {
-      case Some(text) if selected.isEmpty && all.nonEmpty =>
-        s"## Build targets\nNo build target matches '$text'. Available targets: ${all.map(_.name).mkString(", ")}"
-      case Some(text) =>
-        s"## Build targets matching '$text' (${selected.size})\n" +
-          selected.map(target).mkString("\n\n")
-      case None =>
-        val healthy = selected.filterNot(hasProblem)
-        val brokenSection =
-          if (shown.isEmpty) ""
-          else
-            s"## Build targets with problems (${shown.size})\n" +
-              shown.map(target).mkString("\n\n")
-        val healthySection =
-          if (healthy.isEmpty || !includeHealthy) ""
-          else
-            s"## Healthy build targets (${healthy.size})\n" +
-              healthy.map(healthyLine).mkString("\n")
-        List(brokenSection, healthySection).filter(_.nonEmpty).mkString("\n\n")
-    }
+  ): String = filter match {
+    case Some(text) if selected.isEmpty && all.nonEmpty =>
+      s"## Build targets\nNo build target matches '$text'. Available targets: ${all.map(_.name).mkString(", ")}"
+    case Some(text) =>
+      s"## Build targets matching '$text' (${selected.size})\n" +
+        selected.map(target).mkString("\n\n")
+    case None =>
+      val healthy = selected.filterNot(hasProblem)
+      val brokenSection =
+        if (shown.isEmpty) ""
+        else
+          s"## Build targets with problems (${shown.size})\n" +
+            shown.map(target).mkString("\n\n")
+      val healthySection =
+        if (healthy.isEmpty || !includeHealthy) ""
+        else
+          s"## Healthy build targets (${healthy.size})\n" +
+            healthy.map(healthyLine).mkString("\n")
+      List(brokenSection, healthySection).filter(_.nonEmpty).mkString("\n\n")
+  }
 
   private def isSbt(target: DoctorTargetInfo): Boolean =
     target.targetType.startsWith("sbt ")
@@ -187,14 +181,7 @@ object McpDoctorPrinter {
       !allStatuses(target).forall(_.isCorrect)
 
   private def allStatuses(target: DoctorTargetInfo): List[DoctorStatus] =
-    List(
-      target.compilationStatus,
-      target.diagnosticsStatus,
-      target.interactiveStatus,
-      target.indexesStatus,
-      target.debuggingStatus,
-      target.javaStatus,
-    )
+    Feature.values.toList.map(_.statusOf(target))
 
   private def healthyLine(target: DoctorTargetInfo): String =
     if (isSbt(target))
@@ -203,13 +190,14 @@ object McpDoctorPrinter {
 
   private def target(target: DoctorTargetInfo): String = {
     val location = target.baseDirectory.map(dir => s", $dir").getOrElse("")
-    val expectedForSbt = Set("diagnostics", "debugging")
-    val statuses = featureStatuses(target).map { case (feature, status) =>
+    val expectedForSbt = Set(Feature.Diagnostics, Feature.Debugging)
+    val statuses = Feature.values.toList.map { feature =>
+      val status = feature.statusOf(target)
       val note =
         if (isSbt(target) && expectedForSbt(feature) && !status.isCorrect)
           " (expected for sbt build definitions)"
         else ""
-      s"  - $feature: ${statusName(status)}$note"
+      s"  - ${feature.label}: ${statusName(status)}$note"
     }
     val recommendation =
       if (target.recommenedFix.isEmpty) ""
@@ -219,34 +207,28 @@ object McpDoctorPrinter {
   }
 
   /**
-   * The order matches the order of `DoctorFolderResults.explanations`.
+   * The features the Doctor reports a status for. The order matches the order
+   * of `DoctorFolderResults.explanations`.
    */
-  private def featureStatuses(
-      target: DoctorTargetInfo
-  ): List[(String, DoctorStatus)] =
-    List(
-      "compilation" -> target.compilationStatus,
-      "diagnostics" -> target.diagnosticsStatus,
-      "interactive features" -> target.interactiveStatus,
-      "semanticdb" -> target.indexesStatus,
-      "debugging" -> target.debuggingStatus,
-      "java support" -> target.javaStatus,
-    )
+  private enum Feature(
+      val label: String,
+      val statusOf: DoctorTargetInfo => DoctorStatus,
+  ) {
+    case Compilation extends Feature("compilation", _.compilationStatus)
+    case Diagnostics extends Feature("diagnostics", _.diagnosticsStatus)
+    case Interactive
+        extends Feature("interactive features", _.interactiveStatus)
+    case Semanticdb extends Feature("semanticdb", _.indexesStatus)
+    case Debugging extends Feature("debugging", _.debuggingStatus)
+    case Java extends Feature("java support", _.javaStatus)
+  }
 
-  private val statusesByName: List[DoctorStatus] =
-    List(
-      DoctorStatus.check,
-      DoctorStatus.error,
-      DoctorStatus.alert,
-      DoctorStatus.info,
-    )
-
-  private def statusName(status: DoctorStatus): String =
-    if (status == DoctorStatus.check) "ok"
-    else if (status == DoctorStatus.error) "ERROR"
-    else if (status == DoctorStatus.alert) "WARNING"
-    else if (status == DoctorStatus.info) "info"
-    else status.explanation.trim
+  private def statusName(status: DoctorStatus): String = status match {
+    case DoctorStatus.check => "ok"
+    case DoctorStatus.error => "ERROR"
+    case DoctorStatus.alert => "WARNING"
+    case DoctorStatus.info => "info"
+  }
 
   /**
    * Explains only the statuses that occur among the printed targets, in
@@ -257,17 +239,12 @@ object McpDoctorPrinter {
       shown: Seq[DoctorTargetInfo],
   ): String = {
     val explanations = results.explanations
-    val features = shown.headOption.map(featureStatuses).getOrElse(Nil)
+    val features = Feature.values.toList
     if (explanations.size != features.size) ""
     else {
       val blocks = for {
-        ((explanation, (_, _)), index) <- explanations
-          .zip(features)
-          .zipWithIndex
-        present = shown
-          .map(featureStatuses(_)(index)._2)
-          .filterNot(_.isCorrect)
-          .toSet
+        (explanation, feature) <- explanations.zip(features)
+        present = shown.map(feature.statusOf).filterNot(_.isCorrect).toSet
         if present.nonEmpty
         title = explanation("title").str
         lines = explanation("explanations").arr.map(_.str).toList
@@ -283,7 +260,7 @@ object McpDoctorPrinter {
       line: String,
       present: Set[DoctorStatus],
   ): Option[String] =
-    statusesByName
+    DoctorStatus.values
       .find(status => line.trim.startsWith(status.explanation.trim))
       .filter(present)
       .map(status =>
@@ -316,55 +293,41 @@ object McpDoctorPrinter {
     val mentionsImport = withRecommendation.exists(
       _.recommenedFix.toLowerCase.contains("import")
     )
-    val failedImport = setup.lastImport.filter(last =>
-      Set("Failed", "Cancelled", "Rejected").contains(last.status)
-    )
+    val failedImport = setup.lastImport.filter { last =>
+      last.status.isFailed || last.status.isCancelled || last.status.isRejected
+    }
     val steps = List(
       failedImport.map { last =>
         if (last.buildFilesChanged.contains(true))
-          s"The last import ${last.status.toLowerCase} and the build files changed since: call `import-build`."
+          s"The last import ${last.status.toString.toLowerCase} and the build files changed since: call `import-build`."
         else
-          s"The last import ${last.status.toLowerCase}: call `import-build` to see why it fails, the build output is in its result."
+          s"The last import ${last.status.toString.toLowerCase}: call `import-build` to see why it fails, the build output is in its result."
       },
-      if (
+      Option.when(
         failedImport.isEmpty &&
-        setup.lastImport.exists(_.buildFilesChanged.contains(true))
-      )
-        Some(
-          "The build files changed since the last import: call `import-build`."
-        )
-      else None,
+          setup.lastImport.exists(_.buildFilesChanged.contains(true))
+      )("The build files changed since the last import: call `import-build`."),
       setup.bloop.filterNot(_.isSupported).map { bloop =>
         s"Bloop v${bloop.version} is older than the minimum v${bloop.minimumVersion}: set `bloopVersion` in the Metals user configuration to a newer version, then call `import-build`."
       },
-      if (serverDown)
-        Some(
-          "The build server does not respond: call `import-build` to reconnect, it returns the build output if that fails."
-        )
-      else None,
-      if (noTargets && !serverDown)
-        Some(
-          "No build targets: call `import-build`, it returns the build output if the import fails."
-        )
-      else None,
-      if (failing.nonEmpty)
-        Some(
-          s"Compilation fails in ${names(failing)}: call `compile-module` with that module (or `compile-full`) to get the errors, fix them in the sources."
-        )
-      else None,
-      if (blocked.nonEmpty)
-        Some(
-          s"${names(blocked)} compile only in best-effort mode because of upstream errors: fix the failing modules first."
-        )
-      else None,
-      if (withRecommendation.nonEmpty)
-        Some(
-          "Apply the recommendations above by editing the build files, then call `import-build`." +
-            (if (mentionsImport)
-               " A recommendation that says to import the build means calling `import-build`."
-             else "")
-        )
-      else None,
+      Option.when(serverDown)(
+        "The build server does not respond: call `import-build` to reconnect, it returns the build output if that fails."
+      ),
+      Option.when(noTargets && !serverDown)(
+        "No build targets: call `import-build`, it returns the build output if the import fails."
+      ),
+      Option.when(failing.nonEmpty)(
+        s"Compilation fails in ${names(failing)}: call `compile-module` with that module (or `compile-full`) to get the errors, fix them in the sources."
+      ),
+      Option.when(blocked.nonEmpty)(
+        s"${names(blocked)} compile only in best-effort mode because of upstream errors: fix the failing modules first."
+      ),
+      Option.when(withRecommendation.nonEmpty)(
+        "Apply the recommendations above by editing the build files, then call `import-build`." +
+          (if (mentionsImport)
+             " A recommendation that says to import the build means calling `import-build`."
+           else "")
+      ),
     ).flatten
     if (steps.isEmpty) ""
     else

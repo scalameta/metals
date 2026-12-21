@@ -1,5 +1,7 @@
 package scala.meta.internal.metals.doctor
 
+import scala.meta.internal.builds.Digest
+
 /**
  * What the Doctor knows about the build setup besides the build targets:
  * detected build tools, the last import and the build server connection.
@@ -32,13 +34,13 @@ final case class DoctorBuildToolInfo(
 )
 
 /**
- * @param status status of the last recorded import (e.g. Installed, Failed)
+ * @param status status of the last recorded import
  * @param whenMillis when the status was recorded
  * @param buildFilesChanged whether the build files differ from the ones of
  *        the last import, `None` if that could not be determined
  */
 final case class DoctorLastImport(
-    status: String,
+    status: Digest.Status,
     whenMillis: Long,
     buildFilesChanged: Option[Boolean],
 )
@@ -50,8 +52,19 @@ final case class DoctorBloopInfo(
 )
 
 /**
- * @param state one of "disconnected", "connected", "not responding" or
- *        "connected, reported an error"
+ * @param state state of the connection to the build server
  * @param lastError the last error reported by the build server
  */
-final case class DoctorBspState(state: String, lastError: Option[String])
+final case class DoctorBspState(
+    state: BspConnectionState,
+    lastError: Option[String],
+)
+
+enum BspConnectionState(val description: String) {
+  case Disconnected extends BspConnectionState("disconnected")
+  case NotResponding extends BspConnectionState("not responding")
+  case Connected extends BspConnectionState("connected")
+  case ConnectedWithError
+      extends BspConnectionState("connected, reported an error")
+  case Unknown extends BspConnectionState("unknown")
+}

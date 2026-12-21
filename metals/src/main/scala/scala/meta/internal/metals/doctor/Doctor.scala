@@ -285,7 +285,7 @@ final class Doctor(
     tables.digests.last().map { last =>
       val current = tools.flatMap(_.digestWithRetry(workspace))
       DoctorLastImport(
-        last.status.toString,
+        last.status,
         last.millis,
         if (current.isEmpty) None else Some(!current.contains(last.md5)),
       )
@@ -293,11 +293,11 @@ final class Doctor(
 
   private def bspState(status: ConnectionBspStatus): DoctorBspState = {
     val state = status.currentState match {
-      case Disconnected => "disconnected"
-      case NoResponse => "not responding"
-      case _: Connected => "connected"
-      case _: ErrorMessage => "connected, reported an error"
-      case _ => "unknown"
+      case Disconnected => BspConnectionState.Disconnected
+      case NoResponse => BspConnectionState.NotResponding
+      case _: Connected => BspConnectionState.Connected
+      case _: ErrorMessage => BspConnectionState.ConnectedWithError
+      case _ => BspConnectionState.Unknown
     }
     DoctorBspState(state, status.lastError)
   }
