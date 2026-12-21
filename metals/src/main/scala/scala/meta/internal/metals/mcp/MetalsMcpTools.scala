@@ -99,6 +99,13 @@ trait MetalsMcpTools extends Cancelable {
     new AsyncToolSpecification(
       tool,
       withErrorHandling { (_, _) =>
+        val importLog = BuildImportLog.forWorkspace(projectPath)
+        val logMark = importLog.mark()
+        def buildOutput(): String =
+          importLog
+            .outputSince(logMark, BuildImportLog.MaxReportedLines)
+            .map(out => s"\n\nBuild output (from metals.log):\n$out")
+            .getOrElse("")
         connectionProvider
           .slowConnectToBuildServer(forceImport = true, TaskProgress.empty)
           .map {
@@ -106,9 +113,10 @@ trait MetalsMcpTools extends Cancelable {
             case BuildChange.Reconnected =>
               successResult("Reconnected to build server")
             case BuildChange.Reloaded => successResult("Build reloaded")
-            case BuildChange.Failed => errorResult("Failed to reimport build.")
+            case BuildChange.Failed =>
+              errorResult(s"Failed to reimport build.${buildOutput()}")
             case BuildChange.Cancelled =>
-              errorResult("Reimport cancelled by the user.")
+              errorResult(s"Reimport cancelled by the user.${buildOutput()}")
           }
           .toMono
       },
