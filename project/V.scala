@@ -13,7 +13,7 @@ object V {
 
   val scala3ForSBT2 = "3.9.0"
 
-  val latestScala3Next = "3.10.1"
+  val latestScala3Next = "3.10.2-RC3"
 
   // When you can add to removedScalaVersions in MtagsResolver.scala with the last released version
   val sbtScala = "2.12.20"
