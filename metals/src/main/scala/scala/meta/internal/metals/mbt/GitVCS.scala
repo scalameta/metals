@@ -150,6 +150,10 @@ object GitVCS {
     result.result()
   }
 
+  // Changes with the set of file types that `isRelevantPath` extracts, so
+  // that an extraction by an older version is made again.
+  private val SrcJarExtractionVersion = 2
+
   private def srcJarMetadataFile(
       srcJar: AbsolutePath,
       workspace: AbsolutePath,
@@ -160,7 +164,7 @@ object GitVCS {
       .resolve(".jar.meta")
 
   private def srcJarMetadata(srcJar: AbsolutePath, modifiedTime: Long): String =
-    s"$modifiedTime\n${srcJar.toNIO}"
+    s"$SrcJarExtractionVersion\n$modifiedTime\n${srcJar.toNIO}"
 
   private def hasSrcJarMetadata(
       metadataFile: AbsolutePath,
@@ -185,9 +189,9 @@ object GitVCS {
    * resulting paths are real on-disk paths. Intended for `.srcjar` entries in
    * `uncheckedSources` in `mbt.json`.
    *
-   * Extraction is skipped when `extractDir/.jar.meta` matches the srcjar's
-   * current modification time and path, in which case already-extracted files
-   * are listed directly from disk.
+   * Extraction is skipped when `extractDir/.jar.meta` matches the extraction
+   * version and the srcjar's current modification time and path, in which case
+   * already-extracted files are listed directly from disk.
    *
    * `extractOnly` skips the reading and listing of the files, and returns
    * an empty ParArray, only ensuring the files are extracted from the `.srcjars`.
