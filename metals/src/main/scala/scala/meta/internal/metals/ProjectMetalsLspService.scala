@@ -371,6 +371,7 @@ class ProjectMetalsLspService(
               scalafmtRunner,
               scalafixLlmRuleProvider,
               indexingPromise,
+              doctor,
             )
           ).run()
         } else {
@@ -392,6 +393,7 @@ class ProjectMetalsLspService(
               scalafmtRunner,
               scalafixLlmRuleProvider,
               indexingPromise,
+              doctor,
             )
           ).run()
         }

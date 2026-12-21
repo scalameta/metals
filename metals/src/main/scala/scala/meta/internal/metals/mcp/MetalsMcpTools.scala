@@ -22,6 +22,7 @@ import scala.meta.internal.metals.ConnectionProvider
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.MutableCancelable
 import scala.meta.internal.metals.TaskProgress
+import scala.meta.internal.metals.doctor.Doctor
 import scala.meta.internal.metals.mcp.McpDependencyFinder.FindDepKey
 import scala.meta.internal.metals.mcp.McpPrinter.*
 import scala.meta.internal.metals.mcp.McpQueryEngine
@@ -62,6 +63,7 @@ trait MetalsMcpTools extends Cancelable {
   protected def scalafmtRunner: ScalafmtRunner
   protected def scalafixLlmRuleProvider: ScalafixLlmRuleProvider
   protected def indexingPromise: Promise[Unit]
+  protected def doctor: Doctor
   protected def ec: ExecutionContext
   protected given ExecutionContext = ec
 
@@ -872,6 +874,30 @@ trait MetalsMcpTools extends Cancelable {
     )
   }
 
+  protected def createDoctorTool(): AsyncToolSpecification = {
+    val schema = """{"type": "object", "properties": { }}"""
+    val tool = Tool
+      .builder()
+      .name("doctor")
+      .description(
+        """|Diagnose the project setup. Reports the build tool, the build server (and whether it responds),
+           |the Java in use, every build target with the status of compilation, diagnostics, interactive features,
+           |semanticdb, debugging and java support, recommended fixes, and recent error reports.
+           |Works even when the build import failed. Use it first when the build does not work,
+           |then fix the reported problems and run `import-build`.""".stripMargin
+      )
+      .inputSchema(jsonMapper, schema)
+      .build()
+    new AsyncToolSpecification(
+      tool,
+      withErrorHandling { (_, _) =>
+        Future(
+          successResult(McpDoctorPrinter.print(doctor.buildTargetsJson()))
+        ).toMono
+      },
+    )
+  }
+
   protected def registerAllTools(
       asyncServer: io.modelcontextprotocol.server.McpAsyncServer
   ): Unit = {
@@ -892,6 +918,7 @@ trait MetalsMcpTools extends Cancelable {
     asyncServer.addTool(createRunScalafixRuleTool()).subscribe()
     asyncServer.addTool(createListScalafixRulesTool()).subscribe()
     asyncServer.addTool(createGetSourceTool()).subscribe()
+    asyncServer.addTool(createDoctorTool()).subscribe()
   }
 
   protected def buildCapabilities()
