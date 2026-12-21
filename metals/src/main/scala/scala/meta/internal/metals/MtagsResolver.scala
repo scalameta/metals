@@ -1,5 +1,6 @@
 package scala.meta.internal.metals
 
+import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.concurrent.Await
@@ -7,6 +8,7 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.TimeoutException
 import scala.concurrent.duration._
+import scala.util.Success
 import scala.util.control.NonFatal
 
 import scala.meta.internal.metals.BuildInfo
@@ -153,42 +155,74 @@ object MtagsResolver {
         resolveType: ResolveType.Value,
     )(implicit ec: ExecutionContext): Option[MtagsBinaries] = {
 
-      def fetch(fetchResolveType: ResolveType.Value, tries: Int = 5): State =
-        try {
-          val metalsVersion = removedScalaVersions.getOrElse(
+      def success(
+          jars: List[Path],
+          fetchResolveType: ResolveType.Value,
+      ): State =
+        State.Success(
+          MtagsBinaries.Artifacts(
             scalaVersion,
-            BuildInfo.metalsVersion,
+            jars,
+            fetchResolveType == ResolveType.StablePC,
           )
-          if (metalsVersion != BuildInfo.metalsVersion) {
-            scribe.warn(
-              s"$scalaVersion is no longer supported in the current Metals versions, using the last known supported version $metalsVersion"
-            )
-          }
-          val jarsFuture = Future {
-            fetchResolveType match {
-              case ResolveType.StablePC =>
-                Embedded.downloadScala3PresentationCompiler(scalaVersion)
-              case _ => Embedded.downloadMtags(scalaVersion, metalsVersion)
-            }
-          }
+        )
 
-          val jars = Await.result(jarsFuture, 60.seconds)
-
-          State.Success(
-            MtagsBinaries.Artifacts(
-              scalaVersion,
-              jars,
-              fetchResolveType == ResolveType.StablePC,
-            )
-          )
+      /**
+       * @param pending a download started by an earlier attempt that timed out
+       *                and is still running, awaited instead of starting a new one
+       */
+      def fetch(
+          fetchResolveType: ResolveType.Value,
+          tries: Int = 5,
+          pending: Option[Future[List[Path]]] = None,
+      ): State = {
+        val jarsFuture = pending.getOrElse(startDownload(fetchResolveType))
+        try {
+          success(Await.result(jarsFuture, 60.seconds), fetchResolveType)
         } catch {
+          // Coursier downloads can't be interrupted, so the download keeps
+          // running after the timeout. Instead of retrying, which would start
+          // another download from the same unresponsive repository, we keep
+          // the future so that later resolutions can reuse its result.
           case e: TimeoutException =>
-            State.Failure(System.currentTimeMillis(), e)
+            State.Failure(
+              System.currentTimeMillis(),
+              e,
+              Some(jarsFuture),
+              fetchResolveType,
+            )
           case NonFatal(_) if tries > 0 =>
             fetch(fetchResolveType, tries - 1)
           case NonFatal(e) =>
-            State.Failure(System.currentTimeMillis(), e)
+            State.Failure(
+              System.currentTimeMillis(),
+              e,
+              None,
+              fetchResolveType,
+            )
         }
+      }
+
+      def startDownload(
+          fetchResolveType: ResolveType.Value
+      ): Future[List[Path]] = {
+        val metalsVersion = removedScalaVersions.getOrElse(
+          scalaVersion,
+          BuildInfo.metalsVersion,
+        )
+        if (metalsVersion != BuildInfo.metalsVersion) {
+          scribe.warn(
+            s"$scalaVersion is no longer supported in the current Metals versions, using the last known supported version $metalsVersion"
+          )
+        }
+        Future {
+          fetchResolveType match {
+            case ResolveType.StablePC =>
+              Embedded.downloadScala3PresentationCompiler(scalaVersion)
+            case _ => Embedded.downloadMtags(scalaVersion, metalsVersion)
+          }
+        }
+      }
 
       def shouldResolveAgain(failure: State.Failure): Boolean = {
         (System
@@ -230,10 +264,19 @@ object MtagsResolver {
             value match {
               case null => logResolution(fetch(resolveType))
               case succ: State.Success => succ
-              case failure: State.Failure if shouldResolveAgain(failure) =>
-                logResolution(fetch(resolveType))
               case failure: State.Failure =>
-                failure
+                failure.pending.flatMap(_.value) match {
+                  // the download that timed out has finished successfully since
+                  case Some(Success(jars)) =>
+                    logResolution(success(jars, failure.resolveType))
+                  case _ if shouldResolveAgain(failure) =>
+                    val stillRunning =
+                      failure.pending.filterNot(_.isCompleted)
+                    logResolution(
+                      fetch(failure.resolveType, pending = stillRunning)
+                    )
+                  case _ => failure
+                }
             }
           },
         )
@@ -245,12 +288,14 @@ object MtagsResolver {
       }
     }
 
-    sealed trait State
-    object State {
+    private sealed trait State
+    private object State {
       case class Success(v: MtagsBinaries.Artifacts) extends State
       case class Failure(
           lastTryMillis: Long,
           exception: Throwable,
+          pending: Option[Future[List[Path]]],
+          resolveType: ResolveType.Value,
       ) extends State
     }
   }
