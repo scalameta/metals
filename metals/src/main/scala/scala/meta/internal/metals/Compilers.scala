@@ -44,6 +44,7 @@ import scala.meta.pc.VirtualFileParams
 
 import ch.epfl.scala.bsp4j.BuildTargetIdentifier
 import ch.epfl.scala.bsp4j.CompileReport
+import com.google.common.cache.Cache
 import com.google.common.cache.CacheBuilder
 import com.google.common.cache.RemovalListener
 import com.google.common.cache.RemovalNotification
@@ -121,6 +122,8 @@ class Compilers(
 
   private val outlineFilesProvider =
     new OutlineFilesProvider(buildTargets, buffers)
+
+  private val diagnosticRequests = new Compilers.DiagnosticRequests
 
   private val presentationCompilerCache = CacheBuilder
     .newBuilder()
@@ -379,15 +382,15 @@ class Compilers(
 
         for {
           ds <-
-            pc
-              .didChange(
+            diagnosticRequests
+              .run(
+                pc,
                 Compilers.DidChangeCompilerFileParams(
                   path.toNIO.toUri(),
                   input.value,
                   shouldReturnDiagnostics,
-                )
+                ),
               )
-              .asScala
         } yield {
           ds.asScala.map(adjust.adjustDiagnostic).toList
 
@@ -1934,6 +1937,55 @@ class Compilers(
 }
 
 object Compilers {
+
+  final class DiagnosticRequests {
+    private class Entry(val fingerprint: String) {
+      @volatile var crashed = false
+    }
+
+    private val byCompiler = CacheBuilder
+      .newBuilder()
+      .weakKeys()
+      .build[PresentationCompiler, Cache[URI, Entry]]()
+
+    def run(
+        pc: PresentationCompiler,
+        params: DidChangeCompilerFileParams,
+    ): Future[ju.List[Diagnostic]] = {
+      if (pc.isJava()) return pc.didChange(params).asScala
+
+      val target = byCompiler.get(
+        pc,
+        () => CacheBuilder.newBuilder().maximumSize(32).build[URI, Entry](),
+      )
+      val fingerprint = MD5.compute(params.text)
+      val entry = target.synchronized {
+        val previous = target.getIfPresent(params.uri)
+        if (previous != null && previous.fingerprint == fingerprint) previous
+        else {
+          // A crash can depend on another file in the target. Replace entries
+          // on edits so late results from before the edit cannot block retries.
+          if (previous != null)
+            target.asMap().replaceAll((_, e) => new Entry(e.fingerprint))
+          val fresh = new Entry(fingerprint)
+          target.put(params.uri, fresh)
+          fresh
+        }
+      }
+
+      if (!params.shouldReturnDiagnostics) pc.didChange(params).asScala
+      else if (entry.crashed)
+        Future.successful(ju.Collections.emptyList[Diagnostic]())
+      else
+        pc.didChange(params)
+          .thenApply { diagnostics =>
+            // After a failed recovery, the compiler returns no diagnostics and drops its driver.
+            if (diagnostics.isEmpty && !pc.isLoaded()) entry.crashed = true
+            diagnostics
+          }
+          .asScala
+    }
+  }
 
   sealed trait PresentationCompilerKey
   object PresentationCompilerKey {
