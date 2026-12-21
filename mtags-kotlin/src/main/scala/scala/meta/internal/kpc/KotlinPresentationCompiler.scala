@@ -58,6 +58,7 @@ case class KotlinPresentationCompiler(
     override val buildTargetId: String = "",
     classpath: Seq[Path] = Nil,
     sources: Supplier[util.List[Path]] = () => util.Collections.emptyList(),
+    options: Seq[String] = Nil,
     search: SymbolSearch = EmptySymbolSearch,
     config: PresentationCompilerConfig = PresentationCompilerConfigImpl(),
     executor: Option[ExecutorService] = None,
@@ -83,7 +84,8 @@ case class KotlinPresentationCompiler(
   private lazy val session = new KotlinCompilerSession(
     fullClasspath,
     () => sources.get().asScala.toSeq,
-    Paths.get(System.getProperty("java.home"))
+    Paths.get(System.getProperty("java.home")),
+    options
   )
 
   private val definitions = new KotlinDefinitionProvider(search)
@@ -376,7 +378,8 @@ case class KotlinPresentationCompiler(
   ): PresentationCompiler =
     copy(
       buildTargetId = buildTargetIdentifier,
-      classpath = classpath.asScala.toSeq
+      classpath = classpath.asScala.toSeq,
+      options = options.asScala.toSeq
     )
 
   override def newInstance(
@@ -388,6 +391,7 @@ case class KotlinPresentationCompiler(
     copy(
       buildTargetId = buildTargetIdentifier,
       classpath = classpath.asScala.toSeq,
+      options = options.asScala.toSeq,
       sources = sources
     )
 }

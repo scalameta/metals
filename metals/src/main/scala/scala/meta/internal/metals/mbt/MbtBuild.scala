@@ -129,6 +129,7 @@ case class MbtBuild(
           mainClasses = namespace.getMainClasses,
           uncheckedSources = namespace.getUncheckedSources.asScala.toSeq,
           testClasses = namespace.getTestClasses,
+          kotlincOptions = namespace.getKotlincOptions.asScala.toSeq,
         )
       }
     }

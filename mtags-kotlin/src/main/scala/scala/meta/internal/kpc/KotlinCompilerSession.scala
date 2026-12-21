@@ -31,6 +31,10 @@ import org.jetbrains.kotlin.analysis.project.structure.builder.KaSourceModuleBui
 import org.jetbrains.kotlin.analysis.project.structure.builder.KtLibraryModuleBuilder
 import org.jetbrains.kotlin.analysis.project.structure.builder.KtSdkModuleBuilder
 import org.jetbrains.kotlin.analysis.project.structure.builder.KtSourceModuleBuilder
+import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArgumentsConfigurator
+import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArgumentsConfiguratorKt
+import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
+import org.jetbrains.kotlin.cli.common.arguments.ParseCommandLineArgumentsKt
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
 import org.jetbrains.kotlin.psi.KtAnonymousInitializer
@@ -51,8 +55,25 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 final class KotlinCompilerSession(
     classpath: Seq[Path],
     sources: () => Seq[Path],
-    jdkHome: Path
+    jdkHome: Path,
+    options: Seq[String] = Nil
 ) {
+  // Reads the options that change analysis, such as `-opt-in` and
+  // `-language-version`, and ignores unknown options. The parser throws on a
+  // null entry, which a JSON build file can contain.
+  private val languageVersionSettings = {
+    val args = new K2JVMCompilerArguments()
+    ParseCommandLineArgumentsKt.parseCommandLineArguments(
+      options.filter(_ != null).asJava,
+      args,
+      false
+    )
+    CommonCompilerArgumentsConfiguratorKt.toLanguageVersionSettings(
+      args,
+      CommonCompilerArgumentsConfigurator.Reporter.DoNothing.INSTANCE
+    )
+  }
+
   final class Snapshot(
       val disposable: Disposable,
       val project: Project,
@@ -282,6 +303,7 @@ final class KotlinCompilerSession(
                       )
                       src.setPlatform(platform)
                       src.setModuleName("main")
+                      src.setLanguageVersionSettings(languageVersionSettings)
                       src.addRegularDependency(jdk)
                       src.addRegularDependency(deps)
                     }
