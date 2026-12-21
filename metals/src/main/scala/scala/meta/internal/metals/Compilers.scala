@@ -392,7 +392,10 @@ class Compilers(
     )
   }
 
-  def load(paths: Seq[AbsolutePath]): Future[Unit] =
+  def load(paths: Seq[AbsolutePath]): Future[Unit] = {
+    // An opened file can have unsaved text, for example a restored editor.
+    for (path <- paths; pc <- kotlinCompilersThatSee(path))
+      pc.didChange(kotlinBufferParams(path))
     if (Testing.isEnabled) Future.successful(())
     else {
       Future {
@@ -415,6 +418,7 @@ class Compilers(
         }
       }
     }
+  }
 
   def didClose(path: AbsolutePath): Unit = {
     inFlightDidChange.remove(path).foreach(_.token.cancel())
@@ -426,6 +430,7 @@ class Compilers(
         .filter(_.isLoaded())
         .foreach(_.didClose(path.toNIO.toUri()))
     }
+    kotlinCompilersThatSee(path).foreach(_.didClose(path.toNIO.toUri()))
   }
 
   private def cachedCompiler(
@@ -450,6 +455,32 @@ class Compilers(
         .orElse(cache.get(PresentationCompilerKey.Default(path.toLanguage)))
     }
   }
+
+  /**
+   * The loaded Kotlin compilers of the targets that see `path`, also in its
+   * own target. A Kotlin session reads the Java and Kotlin sources of these
+   * targets, and an open file must come from its buffer.
+   */
+  private def kotlinCompilersThatSee(
+      path: AbsolutePath
+  ): List[PresentationCompiler] =
+    if (!path.isJavaFilename && !path.isKotlinFilename) Nil
+    else
+      for {
+        target <- buildTargets
+          .inverseSourcesAll(path)
+          .flatMap(buildTargets.allInverseDependencies)
+          .distinct
+        compiler <- cache.get(PresentationCompilerKey.KotlinBuildTarget(target))
+        // A compiler that is still loading reads the buffers when it starts.
+        pc <- compiler.current
+      } yield pc
+
+  private def kotlinBufferParams(path: AbsolutePath) =
+    CompilerVirtualFileParams(
+      path.toNIO.toUri,
+      path.toInputFromBuffers(buffers).text,
+    )
 
   def didFocus(path: AbsolutePath): Future[Option[List[Diagnostic]]] = {
     val maybeDiagnostics =
@@ -709,6 +740,7 @@ class Compilers(
   }
 
   def didChange(path: AbsolutePath): Future[Unit] = {
+    kotlinCompilersThatSee(path).foreach(_.didChange(kotlinBufferParams(path)))
     if (userConfig().presentationCompilerDiagnostics)
       // Batch/debounce these requests since they can arrive in bursts
       fileDidChange(Seq(path))
@@ -749,10 +781,14 @@ class Compilers(
       for {
         target <- buildTargets.allInverseDependencies(report.getTarget)
         if target != report.getTarget
-        if outlineFilesProvider.shouldRestartPc(target, InverseDependency)
-        compiler <- buildTargetPCFromCache(target)
       } {
-        compiler.restart()
+        if (outlineFilesProvider.shouldRestartPc(target, InverseDependency))
+          buildTargetPCFromCache(target).foreach(_.restart())
+        cache
+          .get(PresentationCompilerKey.KotlinBuildTarget(target))
+          // A compiler that is still loading reads the new class files.
+          .flatMap(_.current)
+          .foreach(_.restart())
       }
     }
   }
@@ -806,6 +842,7 @@ class Compilers(
       key <- List(
         PresentationCompilerKey.ScalaBuildTarget(target),
         PresentationCompilerKey.JavaBuildTarget(target),
+        PresentationCompilerKey.KotlinBuildTarget(target),
       )
       compiler <- cache.get(key).map(_.await)
     } {
@@ -1847,6 +1884,7 @@ class Compilers(
         .orElse(protoGeneratedJavaTarget(path))
 
       target match {
+        case None if path.isKotlinFilename => None
         case None =>
           val tmpDirectory = workspace.resolve(Directories.tmp)
           val scalaVersion =
@@ -1870,12 +1908,15 @@ class Compilers(
             loadCompiler(value)
               .orElse(loadJavaCompiler(value))
           else if (path.isJavaFilename) loadJavaCompiler(value)
+          else if (path.isKotlinFilename) loadKotlinCompiler(value)
           else None
       }
     }
 
     if (path.isProtoFilename) loadProtoCompiler()
-    else if (!path.isScalaFilename && !path.isJavaFilename) None
+    else if (
+      !path.isScalaFilename && !path.isJavaFilename && !path.isKotlinFilename
+    ) None
     else if (path.isWorksheet)
       loadWorksheetCompiler(path).orElse(fromBuildTarget)
     else fromBuildTarget
@@ -2002,6 +2043,34 @@ class Compilers(
           },
         )
         .await
+    }
+  }
+
+  private def loadKotlinCompiler(
+      targetId: BuildTargetIdentifier
+  ): Option[PresentationCompiler] = {
+    val key = PresentationCompilerKey.KotlinBuildTarget(targetId)
+    var compiler: MtagsPresentationCompiler = null
+    try {
+      compiler = jcache.computeIfAbsent(
+        key,
+        { _ =>
+          workDoneProgress.trackBlocking(
+            s"${config.icons().sync}Loading Kotlin presentation compiler"
+          ) {
+            new KotlinLazyCompiler(targetId, search, completionItemPriority())
+          }
+        },
+      )
+      Some(compiler.await)
+    } catch {
+      // The next request tries again. After a failed download, `KotlinLoader`
+      // waits before it downloads again.
+      // Only this compiler is removed: another request can have put a new one.
+      case NonFatal(e) =>
+        if (compiler != null) jcache.remove(key, compiler)
+        scribe.warn(s"Kotlin presentation compiler is not available: $e")
+        None
     }
   }
 
@@ -2385,8 +2454,10 @@ class Compilers(
       useFallbackCompiler: Boolean,
       shouldPruneSemanticdb: Boolean = false,
   ): Future[s.TextDocuments] = {
+    // The Kotlin presentation compiler returns empty SemanticDB documents.
     def getCompiler(path: AbsolutePath): Option[PresentationCompiler] =
-      if (useFallbackCompiler && path.isScalaOrJava)
+      if (path.isKotlinFilename) None
+      else if (useFallbackCompiler && path.isScalaOrJava)
         Some(fallbackCompilerForTarget(path))
       else
         loadCompiler(path)
@@ -2523,6 +2594,8 @@ object Compilers {
     final case class ScalaBuildTarget(id: BuildTargetIdentifier)
         extends PresentationCompilerKey
     final case class JavaBuildTarget(id: BuildTargetIdentifier)
+        extends PresentationCompilerKey
+    final case class KotlinBuildTarget(id: BuildTargetIdentifier)
         extends PresentationCompilerKey
     final case class Default(language: s.Language)
         extends PresentationCompilerKey

@@ -86,7 +86,8 @@ class PackageProvider(
     for {
       packageParts <- Option
         .when(
-          path.isScalaOrJava && !path.isJarFileSystem &&
+          (path.isScalaOrJava || path.isKotlinFilename) &&
+            !path.isJarFileSystem &&
             !path.isScalaScript && !path.isWorksheet && path.toFile
               .length() == 0 && fileContent
               .isEmpty()
@@ -99,7 +100,8 @@ class PackageProvider(
         else {
           val packageName = packageParts.mkString(".")
           val text =
-            if (path.isScala) s"package $packageName\n\n@@"
+            if (path.isScala || path.isKotlinFilename)
+              s"package $packageName\n\n@@"
             else s"package $packageName;\n\n@@"
           Some(NewFileTemplate(text))
         }
