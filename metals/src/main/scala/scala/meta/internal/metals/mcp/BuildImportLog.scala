@@ -5,6 +5,8 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 
 import scala.util.Try
+import scala.util.Using
+import scala.util.control.NonFatal
 
 import scala.meta.internal.metals.Directories
 import scala.meta.io.AbsolutePath
@@ -17,14 +19,16 @@ import scala.meta.io.AbsolutePath
  * Build tool output is forwarded to the Metals log, hence the log is the
  * single place where the reason of a failure is available.
  */
-final class BuildImportLog(logFile: AbsolutePath) {
+final class BuildImportLog(private val logFile: AbsolutePath) extends AnyVal {
 
   /**
    * Current end of the log. Pass the result to [[outputSince]] after the
    * import finishes.
    */
-  def mark(): Long =
-    if (logFile.exists) Try(Files.size(logFile.toNIO)).getOrElse(0L) else 0L
+  def mark(): Long = try {
+    require(logFile.exists)
+    Files.size(logFile.toNIO)
+  } catch case NonFatal(_) => 0
 
   /**
    * The last `maxLines` lines written after `mark`, or `None` if nothing
@@ -37,9 +41,9 @@ final class BuildImportLog(logFile: AbsolutePath) {
       val written = Try {
         val size = Files.size(logFile.toNIO)
         val start = if (size < mark) 0L else mark
-        val channel =
+        Using.resource(
           Files.newByteChannel(logFile.toNIO, StandardOpenOption.READ)
-        try {
+        ) { channel =>
           channel.position(start)
           val buffer = java.nio.ByteBuffer.allocate((size - start).toInt)
           while (buffer.hasRemaining && channel.read(buffer) >= 0) {}
@@ -49,7 +53,7 @@ final class BuildImportLog(logFile: AbsolutePath) {
             buffer.position(),
             StandardCharsets.UTF_8,
           )
-        } finally channel.close()
+        }
       }.toOption
       written
         .map(_.linesIterator.filter(_.trim.nonEmpty).toVector)
@@ -65,7 +69,7 @@ final class BuildImportLog(logFile: AbsolutePath) {
 }
 
 object BuildImportLog {
-  val MaxReportedLines = 2000
+  final val MaxReportedLines = 2000
 
   def forWorkspace(workspace: AbsolutePath): BuildImportLog =
     new BuildImportLog(workspace.resolve(Directories.log))
