@@ -679,7 +679,7 @@ final class Doctor(
       javaTarget: JavaTarget
   ): DoctorTargetInfo = {
     val compilationStatus = extractCompilationStatus(javaTarget.info.getId())
-    val diagnosticsStatus = DoctorStatus(Icons.unicode.check, isCorrect = true)
+    val diagnosticsStatus = DoctorStatus.check
     val (javaSupport, javaRecommendation) =
       if (javaTarget.isSemanticdbEnabled)
         (DoctorStatus.check, None)
