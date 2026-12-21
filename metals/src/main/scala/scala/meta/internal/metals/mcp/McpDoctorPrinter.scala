@@ -1,5 +1,7 @@
 package scala.meta.internal.metals.mcp
 
+import scala.meta.internal.metals.BuildInfo
+import scala.meta.internal.metals.doctor.Doctor
 import scala.meta.internal.metals.doctor.DoctorFolderResults
 import scala.meta.internal.metals.doctor.DoctorStatus
 import scala.meta.internal.metals.doctor.DoctorTargetInfo
@@ -10,16 +12,45 @@ import scala.meta.internal.metals.doctor.ErrorReportInfo
  *
  * Everything the Doctor knows is printed: the build tool and build server
  * state, every build target with the status of each feature, the recommended
- * fixes and the error reports.
+ * fixes, the legend of the statuses that occur, the error reports and the
+ * MCP tools to call next.
  */
 object McpDoctorPrinter {
 
-  def print(results: DoctorFolderResults): String = {
+  /**
+   * @param target when set, only build targets whose name contains this text
+   *               (case insensitive) are printed, always in full detail
+   * @param includeHealthy whether to list the names of healthy targets
+   */
+  def print(
+      results: DoctorFolderResults,
+      target: Option[String] = None,
+      includeHealthy: Boolean = true,
+  ): String = {
+    val allTargets = results.targets.getOrElse(Nil)
+    val filter = target.map(_.toLowerCase)
+    val selected = filter match {
+      case Some(text) => allTargets.filter(_.name.toLowerCase.contains(text))
+      case None => allTargets
+    }
+    val shown = filter match {
+      case Some(_) => selected
+      case None => selected.filter(hasProblem)
+    }
+    val reports = filter match {
+      case Some(text) =>
+        results.errorReports.filter(
+          _.buildTarget.forall(_.toLowerCase.contains(text))
+        )
+      case None => results.errorReports
+    }
     val sections = List(
       header(results),
       messages(results),
-      targets(results),
-      errorReports(results.errorReports),
+      targets(target, allTargets, selected, shown, includeHealthy),
+      legend(results, shown),
+      errorReports(reports),
+      nextSteps(results, shown),
     ).filter(_.nonEmpty)
     sections.mkString("\n\n")
   }
@@ -28,6 +59,9 @@ object McpDoctorPrinter {
     val h = results.header
     val lines = List(
       Some(s"Workspace folder: ${results.folder}"),
+      Some(
+        s"Metals ${BuildInfo.metalsVersion} running on Java ${System.getProperty("java.version")} (${System.getProperty("java.home")})"
+      ),
       Some(s"Build server: ${h.buildServer}"),
       h.isBuildServerResponsive.map(responsive =>
         s"Build server responsive: ${if (responsive) "yes" else "NO"}"
@@ -51,26 +85,50 @@ object McpDoctorPrinter {
         s"## Problems\n${body.mkString("\n\n")}"
     }
 
-  private def targets(results: DoctorFolderResults): String =
-    results.targets.filter(_.nonEmpty) match {
-      case None => ""
-      case Some(targets) =>
-        val (broken, healthy) = targets.partition(hasProblem)
+  private def targets(
+      filter: Option[String],
+      all: Seq[DoctorTargetInfo],
+      selected: Seq[DoctorTargetInfo],
+      shown: Seq[DoctorTargetInfo],
+      includeHealthy: Boolean,
+  ): String =
+    filter match {
+      case Some(text) if selected.isEmpty && all.nonEmpty =>
+        s"## Build targets\nNo build target matches '$text'. Available targets: ${all.map(_.name).mkString(", ")}"
+      case Some(text) =>
+        s"## Build targets matching '$text' (${selected.size})\n" +
+          selected.map(target).mkString("\n\n")
+      case None =>
+        val healthy = selected.filterNot(hasProblem)
         val brokenSection =
-          if (broken.isEmpty) ""
+          if (shown.isEmpty) ""
           else
-            s"## Build targets with problems (${broken.size})\n" +
-              broken.map(target).mkString("\n\n")
+            s"## Build targets with problems (${shown.size})\n" +
+              shown.map(target).mkString("\n\n")
         val healthySection =
-          if (healthy.isEmpty) ""
+          if (healthy.isEmpty || !includeHealthy) ""
           else
             s"## Healthy build targets (${healthy.size})\n" +
-              healthy.map(_.name).map(name => s"- $name").mkString("\n")
+              healthy.map(healthyLine).mkString("\n")
         List(brokenSection, healthySection).filter(_.nonEmpty).mkString("\n\n")
     }
 
+  private def isSbt(target: DoctorTargetInfo): Boolean =
+    target.targetType.startsWith("sbt ")
+
+  /**
+   * sbt build definition targets never support debugging and get a fixed
+   * recommendation about it from the Doctor. That is a known limitation, not
+   * something to fix, so it must not make the target look broken.
+   */
   private def hasProblem(target: DoctorTargetInfo): Boolean =
-    target.recommenedFix.nonEmpty || !allStatuses(target).forall(_.isCorrect)
+    if (isSbt(target))
+      !target.compilationStatus.isCorrect ||
+      (target.recommenedFix.nonEmpty &&
+        target.recommenedFix != Doctor.sbtLimitationsRecommendation)
+    else
+      target.recommenedFix.nonEmpty ||
+      !allStatuses(target).forall(_.isCorrect)
 
   private def allStatuses(target: DoctorTargetInfo): List[DoctorStatus] =
     List(
@@ -82,22 +140,50 @@ object McpDoctorPrinter {
       target.javaStatus,
     )
 
+  private def healthyLine(target: DoctorTargetInfo): String =
+    if (isSbt(target))
+      s"- ${target.name} (sbt build definition, debugging and diagnostics are not supported by design)"
+    else s"- ${target.name}"
+
   private def target(target: DoctorTargetInfo): String = {
     val location = target.baseDirectory.map(dir => s", $dir").getOrElse("")
-    val statuses = List(
+    val expectedForSbt = Set("diagnostics", "debugging")
+    val statuses = featureStatuses(target).map { case (feature, status) =>
+      val note =
+        if (isSbt(target) && expectedForSbt(feature) && !status.isCorrect)
+          " (expected for sbt build definitions)"
+        else ""
+      s"  - $feature: ${statusName(status)}$note"
+    }
+    val recommendation =
+      if (target.recommenedFix.isEmpty) ""
+      else s"\n  Recommendation: ${target.recommenedFix}"
+    s"### ${target.name} (${target.targetType}, ${target.dataKind}$location)\n" +
+      statuses.mkString("\n") + recommendation
+  }
+
+  /**
+   * The order matches the order of `DoctorFolderResults.explanations`.
+   */
+  private def featureStatuses(
+      target: DoctorTargetInfo
+  ): List[(String, DoctorStatus)] =
+    List(
       "compilation" -> target.compilationStatus,
       "diagnostics" -> target.diagnosticsStatus,
       "interactive features" -> target.interactiveStatus,
       "semanticdb" -> target.indexesStatus,
       "debugging" -> target.debuggingStatus,
       "java support" -> target.javaStatus,
-    ).map { case (feature, status) => s"  - $feature: ${statusName(status)}" }
-    val recommendation =
-      if (target.recommenedFix.isEmpty) ""
-      else s"\n  Recommendation: ${target.recommenedFix}"
-    s"### ${target.name} (${target.targetType}$location)\n" +
-      statuses.mkString("\n") + recommendation
-  }
+    )
+
+  private val statusesByName: List[DoctorStatus] =
+    List(
+      DoctorStatus.check,
+      DoctorStatus.error,
+      DoctorStatus.alert,
+      DoctorStatus.info,
+    )
 
   private def statusName(status: DoctorStatus): String =
     if (status == DoctorStatus.check) "ok"
@@ -105,6 +191,48 @@ object McpDoctorPrinter {
     else if (status == DoctorStatus.alert) "WARNING"
     else if (status == DoctorStatus.info) "info"
     else status.explanation.trim
+
+  /**
+   * Explains only the statuses that occur among the printed targets, in
+   * words instead of the icons the Doctor uses.
+   */
+  private def legend(
+      results: DoctorFolderResults,
+      shown: Seq[DoctorTargetInfo],
+  ): String = {
+    val explanations = results.explanations
+    val features = shown.headOption.map(featureStatuses).getOrElse(Nil)
+    if (explanations.size != features.size) ""
+    else {
+      val blocks = for {
+        ((explanation, (_, _)), index) <- explanations
+          .zip(features)
+          .zipWithIndex
+        present = shown
+          .map(featureStatuses(_)(index)._2)
+          .filterNot(_.isCorrect)
+          .toSet
+        if present.nonEmpty
+        title = explanation("title").str
+        lines = explanation("explanations").arr.map(_.str).toList
+        relevant = lines.flatMap(line => describe(line, present))
+        if relevant.nonEmpty
+      } yield s"$title\n${relevant.map(l => s"  - $l").mkString("\n")}"
+      if (blocks.isEmpty) ""
+      else s"## What the statuses mean\n${blocks.mkString("\n")}"
+    }
+  }
+
+  private def describe(
+      line: String,
+      present: Set[DoctorStatus],
+  ): Option[String] =
+    statusesByName
+      .find(status => line.trim.startsWith(status.explanation.trim))
+      .filter(present)
+      .map(status =>
+        s"${statusName(status)} ${line.trim.stripPrefix(status.explanation.trim).trim}"
+      )
 
   private def errorReports(reports: List[ErrorReportInfo]): String =
     if (reports.isEmpty) ""
@@ -118,4 +246,59 @@ object McpDoctorPrinter {
       }
       s"## Error reports (${reports.size}, newest first)\n${body.mkString("\n")}"
     }
+
+  private def nextSteps(
+      results: DoctorFolderResults,
+      shown: Seq[DoctorTargetInfo],
+  ): String = {
+    val serverDown = results.header.isBuildServerResponsive.contains(false)
+    val noTargets = results.targets.forall(_.isEmpty)
+    val failing = shown.filter(_.compilationStatus == DoctorStatus.error)
+    val blocked = shown.filter(_.compilationStatus == DoctorStatus.alert)
+    val withRecommendation = shown.filter(_.recommenedFix.nonEmpty)
+    val mentionsImport = withRecommendation.exists(
+      _.recommenedFix.toLowerCase.contains("import")
+    )
+    val steps = List(
+      if (serverDown)
+        Some(
+          "The build server does not respond: call `import-build` to reconnect, it returns the build output if that fails."
+        )
+      else None,
+      if (noTargets && !serverDown)
+        Some(
+          "No build targets: call `import-build`, it returns the build output if the import fails."
+        )
+      else None,
+      if (failing.nonEmpty)
+        Some(
+          s"Compilation fails in ${names(failing)}: call `compile-module` with that module (or `compile-full`) to get the errors, fix them in the sources."
+        )
+      else None,
+      if (blocked.nonEmpty)
+        Some(
+          s"${names(blocked)} compile only in best-effort mode because of upstream errors: fix the failing modules first."
+        )
+      else None,
+      if (withRecommendation.nonEmpty)
+        Some(
+          "Apply the recommendations above by editing the build files, then call `import-build`." +
+            (if (mentionsImport)
+               " A recommendation that says to import the build means calling `import-build`."
+             else "")
+        )
+      else None,
+    ).flatten
+    if (steps.isEmpty) ""
+    else
+      s"## Suggested next steps\n${steps.map(s => s"- $s").mkString("\n")}\n- Call `doctor` again to verify the fix."
+  }
+
+  private def names(targets: Seq[DoctorTargetInfo]): String = {
+    val shown = targets.take(5).map(t => s"`${t.name}`")
+    val more =
+      if (targets.size > shown.size) s" and ${targets.size - shown.size} more"
+      else ""
+    shown.mkString(", ") + more
+  }
 }

@@ -1,5 +1,7 @@
 package tests.mcp
 
+import scala.meta.internal.metals.doctor.Doctor
+import scala.meta.internal.metals.doctor.DoctorExplanation
 import scala.meta.internal.metals.doctor.DoctorFolderHeader
 import scala.meta.internal.metals.doctor.DoctorFolderResults
 import scala.meta.internal.metals.doctor.DoctorMessage
@@ -24,17 +26,19 @@ class McpDoctorPrinterSuite extends FunSuite {
       name: String,
       compilation: DoctorStatus = DoctorStatus.check,
       fix: String = "",
+      targetType: String = "Scala 3.3.1",
+      debugging: DoctorStatus = DoctorStatus.check,
   ) = DoctorTargetInfo(
     name = name,
     gotoCommand = "",
     dataKind = "scala",
     baseDirectory = Some("file:///work/" + name),
-    targetType = "Scala 3.3.1",
+    targetType = targetType,
     compilationStatus = compilation,
     diagnosticsStatus = DoctorStatus.check,
     interactiveStatus = DoctorStatus.check,
     indexesStatus = DoctorStatus.check,
-    debuggingStatus = DoctorStatus.check,
+    debuggingStatus = debugging,
     javaStatus = DoctorStatus.check,
     recommenedFix = fix,
   )
@@ -61,7 +65,7 @@ class McpDoctorPrinterSuite extends FunSuite {
     )
     assert(out.contains("Java used by the project: Java 17"), out)
     assert(out.contains("## Build targets with problems (1)"), out)
-    assert(out.contains("### bad (Scala 3.3.1, file:///work/bad)"), out)
+    assert(out.contains("### bad (Scala 3.3.1, scala, file:///work/bad)"), out)
     assert(out.contains("  - compilation: ERROR"), out)
     assert(out.contains("Recommendation: Fix the compilation errors."), out)
     assert(out.contains("## Healthy build targets (1)\n- good"), out)
@@ -107,5 +111,113 @@ class McpDoctorPrinterSuite extends FunSuite {
       out,
     )
     assert(out.indexOf("- crash") < out.indexOf("- old"), out)
+  }
+
+  private def explanationsFor(targets: List[DoctorTargetInfo]) =
+    List(
+      DoctorExplanation.CompilationStatus.toJson(targets),
+      DoctorExplanation.Diagnostics.toJson(targets),
+      DoctorExplanation.Interactive.toJson(targets),
+      DoctorExplanation.SemanticDB(false).toJson(targets),
+      DoctorExplanation.Debugging.toJson(targets),
+      DoctorExplanation.JavaSupport.toJson(targets),
+    )
+
+  private def resultsWith(
+      targets: List[DoctorTargetInfo],
+      folderHeader: DoctorFolderHeader = header,
+  ) = DoctorFolderResults(
+    "app",
+    folderHeader,
+    None,
+    Some(targets),
+    explanationsFor(targets),
+    Nil,
+  )
+
+  private val sbtTarget = target(
+    "app-build",
+    targetType = "sbt 1.10.0",
+    fix = Doctor.sbtLimitationsRecommendation,
+    debugging = DoctorStatus.error,
+  )
+
+  test("sbt-build-definition-limitations-are-not-problems") {
+    val healthyServer = header.copy(isBuildServerResponsive = Some(true))
+    val out =
+      McpDoctorPrinter.print(resultsWith(List(sbtTarget), healthyServer))
+    assert(!out.contains("## Build targets with problems"), out)
+    assert(out.contains("## Healthy build targets (1)"), out)
+    assert(out.contains("- app-build (sbt build definition"), out)
+    assert(!out.contains("Suggested next steps"), out)
+  }
+
+  test("sbt-target-with-compilation-error-is-a-problem") {
+    val broken = sbtTarget.copy(compilationStatus = DoctorStatus.error)
+    val out = McpDoctorPrinter.print(resultsWith(List(broken)))
+    assert(out.contains("## Build targets with problems (1)"), out)
+    assert(out.contains("  - debugging: ERROR (expected for sbt"), out)
+    assert(out.contains("  - compilation: ERROR\n"), out)
+  }
+
+  test("legend-explains-only-statuses-that-occur") {
+    val bad = target("bad", DoctorStatus.error, "Fix it.")
+    val out = McpDoctorPrinter.print(resultsWith(List(bad, target("good"))))
+    assert(out.contains("## What the statuses mean"), out)
+    assert(out.contains("Compilation status:"), out)
+    assert(out.contains("  - ERROR - code isn't compiling"), out)
+    assert(!out.contains("ERROR  -"), out)
+    assert(!out.contains("best effort"), out)
+    assert(!out.contains("Debugging (run/test"), out)
+  }
+
+  test("next-steps-name-the-tools") {
+    val bad = target("bad", DoctorStatus.error, "Run import build.")
+    val down = header.copy(isBuildServerResponsive = Some(false))
+    val out = McpDoctorPrinter.print(resultsWith(List(bad), down))
+    assert(out.contains("## Suggested next steps"), out)
+    assert(
+      out.contains("The build server does not respond: call `import-build`"),
+      out,
+    )
+    assert(
+      out.contains("Compilation fails in `bad`: call `compile-module`"),
+      out,
+    )
+    assert(
+      out.contains("then call `import-build`. A recommendation that says"),
+      out,
+    )
+    assert(out.contains("Call `doctor` again"), out)
+  }
+
+  test("target-filter-prints-matches-in-full-even-if-healthy") {
+    val results = resultsWith(List(target("core"), target("web")))
+    val out = McpDoctorPrinter.print(results, target = Some("CORE"))
+    assert(out.contains("## Build targets matching 'CORE' (1)"), out)
+    assert(out.contains("### core (Scala 3.3.1, scala"), out)
+    assert(!out.contains("web"), out)
+    val missing = McpDoctorPrinter.print(results, target = Some("nope"))
+    assert(
+      missing.contains(
+        "No build target matches 'nope'. Available targets: core, web"
+      ),
+      missing,
+    )
+  }
+
+  test("include-healthy-false-hides-the-healthy-list") {
+    val results = resultsWith(List(target("core")))
+    val out = McpDoctorPrinter.print(results, includeHealthy = false)
+    assert(!out.contains("Healthy build targets"), out)
+  }
+
+  test("header-shows-metals-and-java-versions") {
+    val out = McpDoctorPrinter.print(resultsWith(Nil))
+    assert(out.contains("Metals "), out)
+    assert(
+      out.contains(s"running on Java ${System.getProperty("java.version")}"),
+      out,
+    )
   }
 }

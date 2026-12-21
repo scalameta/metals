@@ -59,6 +59,16 @@ abstract class TestMcpBaseClient(using protected val ec: ExecutionContext) {
     callTool("list-modules", params).map(_.mkString)
   }
 
+  def doctor(
+      target: Option[String] = None,
+      includeHealthy: Option[Boolean] = None,
+  ): Future[String] = {
+    val params = objectMapper.createObjectNode()
+    target.foreach(params.put("target", _))
+    includeHealthy.foreach(params.put("include_healthy", _))
+    callTool("doctor", params).map(_.mkString)
+  }
+
   def formatWithSelectors(
       files: Option[List[String]] = None,
       all: Boolean = false,

@@ -875,24 +875,45 @@ trait MetalsMcpTools extends Cancelable {
   }
 
   protected def createDoctorTool(): AsyncToolSpecification = {
-    val schema = """{"type": "object", "properties": { }}"""
+    val schema =
+      """|{
+         |  "type": "object",
+         |  "properties": {
+         |    "target": {
+         |      "type": "string",
+         |      "description": "Only report build targets (modules) whose name contains this text, in full detail even if healthy."
+         |    },
+         |    "include_healthy": {
+         |      "type": "boolean",
+         |      "description": "List the names of healthy build targets after the ones with problems. Set to false to keep the output short.",
+         |      "default": true
+         |    }
+         |  }
+         |}""".stripMargin
     val tool = Tool
       .builder()
       .name("doctor")
       .description(
-        """|Diagnose the project setup. Reports the build tool, the build server (and whether it responds),
-           |the Java in use, every build target with the status of compilation, diagnostics, interactive features,
-           |semanticdb, debugging and java support, recommended fixes, and recent error reports.
+        """|Diagnose the project setup. Reports the Metals and Java versions, the build tool, the build server
+           |(and whether it responds), the Java in use, build targets with problems and the status of compilation,
+           |diagnostics, interactive features, semanticdb, debugging and java support, recommended fixes,
+           |what the statuses mean, recent error reports and which tools to call next.
            |Works even when the build import failed. Use it first when the build does not work,
-           |then fix the reported problems and run `import-build`.""".stripMargin
+           |then fix the reported problems, run `import-build` and call `doctor` again to verify.""".stripMargin
       )
       .inputSchema(jsonMapper, schema)
       .build()
     new AsyncToolSpecification(
       tool,
-      withErrorHandling { (_, _) =>
+      withErrorHandling { (_, arguments) =>
+        val target = arguments.getOptNoEmptyString("target")
+        val includeHealthy =
+          arguments.getOptAs[Boolean]("include_healthy").getOrElse(true)
         Future(
-          successResult(McpDoctorPrinter.print(doctor.buildTargetsJson()))
+          successResult(
+            McpDoctorPrinter
+              .print(doctor.buildTargetsJson(), target, includeHealthy)
+          )
         ).toMono
       },
     )

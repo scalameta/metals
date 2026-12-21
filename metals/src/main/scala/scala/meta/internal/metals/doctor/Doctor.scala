@@ -705,9 +705,7 @@ final class Doctor(
       else DoctorStatus.error
     val sbtRecommendation =
       if (scalaTarget.isSbt)
-        Some(
-          "Diagnostics and debugging for sbt are not supported. This might be improved in future."
-        )
+        Some(Doctor.sbtLimitationsRecommendation)
       else None
     DoctorTargetInfo(
       scalaTarget.displayName,
@@ -743,6 +741,8 @@ case class DoctorVisibilityDidChangeParams(
 )
 
 object Doctor {
+  val sbtLimitationsRecommendation: String =
+    "Diagnostics and debugging for sbt are not supported. This might be improved in future."
 
   /**
    * Extracts the short summary [[scala.meta.internal.metals.Report.shortSummary]]
