@@ -508,6 +508,11 @@ class CompilerConfiguration(
         classpath: Seq[Path],
         srcFiles: Supplier[ju.List[Path]] = () => Nil.asJava,
     ): PresentationCompiler = {
+      // Only MBT gives Kotlin compiler options. BSP defines options requests
+      // only for other languages, such as scalac and javac.
+      val options = mbtBuild().mbtTargets
+        .find(_.id == buildTargetId)
+        .fold(Seq.empty[String])(_.kotlincOptions)
       val pc = configure(
         embedded.kotlinPresentationCompiler(),
         search,
@@ -515,7 +520,7 @@ class CompilerConfiguration(
       ).newInstance(
         buildTargetId.getUri(),
         classpath.asJava,
-        Nil.asJava,
+        options.asJava,
         srcFiles,
       )
       // The session reads open files from their buffers.

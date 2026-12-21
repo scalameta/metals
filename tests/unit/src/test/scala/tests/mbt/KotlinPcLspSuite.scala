@@ -164,6 +164,56 @@ class KotlinPcLspSuite
     }
   }
 
+  test("kotlinc-options") {
+    cleanWorkspace()
+    val optIn = "app/src/main/kotlin/a/OptIn.kt"
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{ "namespaces": { "app": {
+            |  "sources": ["**"],
+            |  "kotlincOptions": ["-opt-in=a.Exp"]
+            |} } }
+            |/$optIn
+            |package a
+            |
+            |@RequiresOptIn(level = RequiresOptIn.Level.ERROR)
+            |annotation class Exp
+            |
+            |@Exp fun exp(): Int = 1
+            |fun use(): Int = exp()
+            |""".stripMargin
+      )
+      _ <- server.didChangeConfiguration(
+        userConfig.copy(presentationCompilerDiagnostics = true).toString
+      )
+      _ <- server.didOpen(optIn)
+      _ <- server.didChange(optIn)(_.replace("= exp()", "= \"\" + exp()"))
+      withOptIn = client.pathDiagnostics(optIn)
+      _ = Files.writeString(
+        workspace.resolve(".metals/mbt.json").toNIO,
+        """{ "namespaces": { "app": { "sources": ["**"] } } }""",
+      )
+      _ <- server.didChangeWatchedFiles(".metals/mbt.json")
+      _ <- server.didChange(optIn)(_.replace("= \"\" + exp()", "= exp()"))
+    } yield {
+      assertNoDiff(
+        withOptIn,
+        """|app/src/main/kotlin/a/OptIn.kt:7:18: error: Return type mismatch: expected 'Int', actual 'String'.
+           |fun use(): Int = "" + exp()
+           |                 ^^^^^^^^^^
+           |""".stripMargin,
+      )
+      assertNoDiff(
+        client.pathDiagnostics(optIn),
+        """|app/src/main/kotlin/a/OptIn.kt:7:18: error: This declaration needs opt-in. Its usage must be marked with '@a.Exp' or '@OptIn(a.Exp::class)'
+           |fun use(): Int = exp()
+           |                 ^^^
+           |""".stripMargin,
+      )
+    }
+  }
+
   test("download-starts-at-indexing") {
     cleanWorkspace()
     for {

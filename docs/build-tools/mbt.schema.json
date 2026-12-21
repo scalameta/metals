@@ -101,6 +101,18 @@
               ]
             }
           },
+          "kotlincOptions": {
+            "type": "array",
+            "description": "Kotlin compiler options that the Kotlin presentation compiler uses for the .kt files of this namespace.",
+            "items": {
+              "type": "string",
+              "examples": [
+                "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+                "-language-version",
+                "2.1"
+              ]
+            }
+          },
           "dependencyModules": {
             "type": "array",
             "description": "List of external dependency IDs required by this namespace. Values reference entries in the top-level dependencyModules array.",

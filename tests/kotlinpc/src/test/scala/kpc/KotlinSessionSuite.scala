@@ -345,4 +345,38 @@ class KotlinSessionSuite extends BaseKotlinPCSuite {
       )
     finally other.shutdown()
   }
+
+  test("compiler-options") {
+    val text =
+      """|package demo
+         |
+         |@RequiresOptIn(level = RequiresOptIn.Level.ERROR)
+         |annotation class Exp
+         |
+         |@Exp fun exp(): Int = 1
+         |fun use(): Int = exp()
+         |""".stripMargin
+    val path = write("demo/OptIn.kt", text)
+    def withOptions(options: List[String]) =
+      KotlinPresentationCompiler().newInstance(
+        "opt-in",
+        List(stdlib).asJava,
+        options.asJava,
+        () => List(path).asJava,
+      )
+    val plain = withOptions(Nil)
+    val optIn = withOptions(List(null, "-Xunknown-option", "-opt-in=demo.Exp"))
+    try {
+      assertEquals(
+        errors(path, text, plain),
+        List(
+          "OPT_IN_USAGE_ERROR: This declaration needs opt-in. Its usage must be marked with '@demo.Exp' or '@OptIn(demo.Exp::class)'"
+        ),
+      )
+      assertEquals(errors(path, text, optIn), Nil)
+    } finally {
+      plain.shutdown()
+      optIn.shutdown()
+    }
+  }
 }
