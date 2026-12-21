@@ -652,11 +652,4 @@ object McpQueryEngine {
   val emptyParentsSymbols: ParentSymbols = new ParentSymbols {
     override def parents(): ju.List[String] = Nil.asJava
   }
-
-  val uninterestingCompletions: Set[String] = Set(
-    "asInstanceOf[T0]: T0", "equals(x$1: Object): Boolean",
-    "getClass(): Class[_ <: Object]", "hashCode(): Int",
-    "isInstanceOf[T0]: Boolean", "synchronized[T0](x$1: T0): T0",
-    "toString(): String", "+(other: String): String",
-  )
 }

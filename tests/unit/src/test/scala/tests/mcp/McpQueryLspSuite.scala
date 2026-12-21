@@ -2,6 +2,7 @@ package tests.mcp
 
 import java.nio.file.Path
 
+import scala.meta.internal.metals.BuildInfo as V
 import scala.meta.internal.metals.WorkspaceSymbolInformation
 import scala.meta.internal.metals.mcp.McpPrinter.*
 import scala.meta.internal.metals.mcp.SymbolType
@@ -634,6 +635,284 @@ class McpQueryLspSuite extends BaseLspSuite("query") {
       )
     } yield ()
   }
+
+  test("inspect-scala3") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""
+           |/metals.json
+           |{"a": {"scalaVersion": "${V.scala3}"}}
+           |/a/src/main/scala/com/test/Class1.scala
+           |package com.test
+           |
+           |class Class1(m: Int) {
+           |  def add(x: Int): Int = x + m
+           |}
+           |
+           |object Class1 {
+           |  def someFunction(x: Int): Int = x * 2
+           |}
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/com/test/Class1.scala")
+      _ = assertNoDiagnostics()
+      res <- server.headServer.mcpQueryEngine.inspect(
+        "com.test.Class1",
+        server.toPath("a/src/main/scala/com/test/Class1.scala"),
+      )
+      _ = assertNoDiff(
+        res.show,
+        """|class Class1
+           |	 - Class1(m: Int)
+           |	 - add(x: Int): Int
+           |object Class1
+           |	 - someFunction(x: Int): Int
+           |	 - apply(m: Int): Class1
+           |""".stripMargin,
+      )
+      resPredef <- server.headServer.mcpQueryEngine.inspect(
+        "scala.Predef",
+        server.toPath("a/src/main/scala/com/test/Class1.scala"),
+      )
+      _ = assert(clue(resPredef.show).contains(" - println(x: Any): Unit"))
+    } yield ()
+  }
+
+  def checkInspectCaseClass(
+      name: String,
+      scalaVersion: String,
+      expected: String,
+  ): Unit =
+    test(name) {
+      cleanWorkspace()
+      for {
+        _ <- initialize(
+          s"""
+             |/metals.json
+             |{"a": {"scalaVersion": "$scalaVersion"}}
+             |/a/src/main/scala/com/test/Point.scala
+             |package com.test
+             |
+             |case class Point(x: Int)
+             |""".stripMargin
+        )
+        _ <- server.didOpen("a/src/main/scala/com/test/Point.scala")
+        _ = assertNoDiagnostics()
+        res <- server.headServer.mcpQueryEngine.inspect(
+          "com.test.Point",
+          server.toPath("a/src/main/scala/com/test/Point.scala"),
+        )
+        _ = assertNoDiff(res.show, expected)
+      } yield ()
+    }
+
+  checkInspectCaseClass(
+    "inspect-case-class-scala2",
+    V.scala213,
+    """|class Point
+       |	 - <init>(x: Int): Point
+       |	 - x: Int
+       |	 - canEqual(x$1: Any): Boolean
+       |	 - copy(x: Int = ...): Point
+       |	 - productArity: Int
+       |	 - productElement(x$1: Int): Any
+       |	 - productElementName(x$1: Int): String
+       |	 - productIterator: Iterator[Any]
+       |	 - productPrefix: String
+       |	 - productElementNames: Iterator[String]
+       |""".stripMargin,
+  )
+
+  checkInspectCaseClass(
+    "inspect-case-class-scala3",
+    V.scala3,
+    """|class Point
+       |	 - Point(x: Int)
+       |	 - x: Int
+       |	 - _1: Int
+       |	 - canEqual(that: Any): Boolean
+       |	 - copy(x: Int = ...): Point
+       |	 - productArity: Int
+       |	 - productElement(n: Int): Any
+       |	 - productElementName(n: Int): String
+       |	 - productPrefix: String
+       |	 - productElementNames: Iterator[String]
+       |	 - productIterator: Iterator[Any]
+       |""".stripMargin,
+  )
+
+  test("inspect-universal-overloads") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""
+           |/metals.json
+           |{"a": {}}
+           |/a/src/main/scala/com/test/Point.scala
+           |package com.test
+           |
+           |class Point(x: Int) {
+           |  override def toString: String = s"Point($$x)"
+           |  def toString(radix: Int): String = Integer.toString(x, radix)
+           |  override def hashCode(): Int = x
+           |  override def equals(other: Any): Boolean = false
+           |  def equals(other: Point, strict: Boolean): Boolean = strict
+           |}
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/com/test/Point.scala")
+      _ = assertNoDiagnostics()
+      res <- server.headServer.mcpQueryEngine.inspect(
+        "com.test.Point",
+        server.toPath("a/src/main/scala/com/test/Point.scala"),
+      )
+      _ = assertNoDiff(
+        res.show,
+        """|class Point
+           |	 - <init>(x: Int): Point
+           |	 - equals(other: Point, strict: Boolean): Boolean
+           |	 - toString(radix: Int): String
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  def checkInspectWorkspaceExtensions(
+      name: String,
+      scalaVersion: String,
+      syntax: String,
+      expected: String,
+  ): Unit =
+    test(name) {
+      cleanWorkspace()
+      for {
+        _ <- initialize(
+          s"""
+             |/metals.json
+             |{"a": {"scalaVersion": "$scalaVersion"}}
+             |/a/src/main/scala/com/test/Point.scala
+             |package com.test
+             |
+             |class Point(val x: Int)
+             |/a/src/main/scala/com/test/syntax/package.scala
+             |$syntax
+             |""".stripMargin
+        )
+        _ <- server.didOpen("a/src/main/scala/com/test/Point.scala")
+        _ <- server.didOpen("a/src/main/scala/com/test/syntax/package.scala")
+        _ = assertNoDiagnostics()
+        res <- server.headServer.mcpQueryEngine.inspect(
+          "com.test.Point",
+          server.toPath("a/src/main/scala/com/test/Point.scala"),
+        )
+        _ = assertNoDiff(res.show, expected)
+      } yield ()
+    }
+
+  checkInspectWorkspaceExtensions(
+    "inspect-workspace-implicit-class",
+    V.scala213,
+    """|package com.test
+       |
+       |package object syntax {
+       |  implicit class AnyOps[A](a: A) {
+       |    def ===(other: A): Boolean = a == other
+       |  }
+       |  implicit class PointOps(point: com.test.Point) {
+       |    def ~(other: com.test.Point): Int = point.x + other.x
+       |  }
+       |}
+       |""".stripMargin,
+    """|class Point
+       |	 - <init>(x: Int): Point
+       |	 - x: Int
+       |""".stripMargin,
+  )
+
+  checkInspectWorkspaceExtensions(
+    "inspect-workspace-extension-scala3",
+    V.scala3,
+    """|package com.test.syntax
+       |
+       |extension [A](a: A) def ===(other: A): Boolean = a == other
+       |
+       |implicit class PointOps(point: com.test.Point) {
+       |  def ~(other: com.test.Point): Int = point.x + other.x
+       |}
+       |""".stripMargin,
+    """|class Point
+       |	 - Point(x: Int)
+       |	 - x: Int
+       |""".stripMargin,
+  )
+
+  def checkInspectCompanionExtensions(
+      name: String,
+      scalaVersion: String,
+      companion: String,
+      expected: String,
+  ): Unit =
+    test(name) {
+      cleanWorkspace()
+      for {
+        _ <- initialize(
+          s"""
+             |/metals.json
+             |{"a": {"scalaVersion": "$scalaVersion"}}
+             |/a/src/main/scala/com/test/Point.scala
+             |package com.test
+             |
+             |class Point(val x: Int)
+             |
+             |$companion
+             |""".stripMargin
+        )
+        _ <- server.didOpen("a/src/main/scala/com/test/Point.scala")
+        _ = assertNoDiagnostics()
+        res <- server.headServer.mcpQueryEngine.inspect(
+          "com.test.Point",
+          server.toPath("a/src/main/scala/com/test/Point.scala"),
+        )
+        _ = assertNoDiff(res.show, expected)
+      } yield ()
+    }
+
+  checkInspectCompanionExtensions(
+    "inspect-companion-implicit-class",
+    V.scala213,
+    """|object Point {
+       |  implicit class PointOps(point: Point) {
+       |    def ~(other: Point): Int = point.x + other.x
+       |  }
+       |}
+       |""".stripMargin,
+    """|class Point
+       |	 - <init>(x: Int): Point
+       |	 - x: Int
+       |	 - ~(other: Point): Int
+       |object Point
+       |	 - PointOps
+       |	 - PointOps(point: Point): Point.PointOps
+       |""".stripMargin,
+  )
+
+  checkInspectCompanionExtensions(
+    "inspect-companion-extension-scala3",
+    V.scala3,
+    """|object Point {
+       |  extension (point: Point) def ~(other: Point): Int = point.x + other.x
+       |}
+       |""".stripMargin,
+    """|class Point
+       |	 - Point(x: Int)
+       |	 - x: Int
+       |	 - ~(other: Point): Int
+       |object Point
+       |	 - apply(x: Int): Point
+       |	 - ~(other: Point): Int
+       |""".stripMargin,
+  )
 
   test("inspect-package-object") {
     cleanWorkspace()
