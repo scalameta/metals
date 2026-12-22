@@ -55,10 +55,9 @@ class ConnectionBspStatus(
 
   /** The last error message reported by the build server, if any. */
   def lastError: Option[String] = {
-    val current = status.get()
-    current.currentState match {
+    currentState match {
       case ErrorMessage(message) => Some(message)
-      case _ => current.lastError.map(_.message)
+      case _ => status.get().lastError.map(_.message)
     }
   }
 

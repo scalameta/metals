@@ -25,6 +25,7 @@ import scala.meta.io.AbsolutePath
  */
 final class BuildImportLog(private val logFile: AbsolutePath) extends AnyVal {
   import BuildImportLog.Mark
+  import BuildImportLog.fileKey
 
   /**
    * Current end of the log. Pass the result to [[outputSince]] after the
@@ -32,7 +33,7 @@ final class BuildImportLog(private val logFile: AbsolutePath) extends AnyVal {
    */
   def mark(): Mark =
     Try(Files.readAttributes(logFile.toNIO, classOf[BasicFileAttributes]))
-      .map(attributes => Mark(attributes.size(), Option(attributes.fileKey())))
+      .map(attributes => Mark(attributes.size(), fileKey(attributes)))
       .getOrElse(Mark(0L, None))
 
   /**
@@ -47,9 +48,8 @@ final class BuildImportLog(private val logFile: AbsolutePath) extends AnyVal {
     Try {
       val attributes =
         Files.readAttributes(logFile.toNIO, classOf[BasicFileAttributes])
-      val replaced = mark.fileKey.exists(key =>
-        Option(attributes.fileKey()).exists(_ != key)
-      )
+      val replaced =
+        mark.fileKey.exists(key => fileKey(attributes).exists(_ != key))
       val start =
         if (replaced || attributes.size() < mark.offset) 0L else mark.offset
       readTail(start, maxLines)
@@ -95,7 +95,12 @@ object BuildImportLog {
    * @param fileKey identity of the log file, if the file system has one, used
    *                to notice that the log was replaced by a new file
    */
-  final case class Mark(offset: Long, fileKey: Option[AnyRef])
+  final case class Mark(offset: Long, fileKey: Option[String])
+
+  // `BasicFileAttributes.fileKey` is an untyped object, its only contract is
+  // `equals` and `toString`, so the text is what is kept.
+  private def fileKey(attributes: BasicFileAttributes): Option[String] =
+    Option(attributes.fileKey()).map(_.toString)
 
   def forWorkspace(workspace: AbsolutePath): BuildImportLog =
     new BuildImportLog(workspace.resolve(Directories.log))
