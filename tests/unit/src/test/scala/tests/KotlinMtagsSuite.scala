@@ -1,11 +1,17 @@
 package tests
 
+import java.nio.file.Files
+
+import scala.meta.dialects
 import scala.meta.inputs.Input
 import scala.meta.internal.metals.ReportContext
 import scala.meta.internal.metals.Reporter
+import scala.meta.internal.metals.SemanticdbDefinition
+import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.mtags.UnresolvedOverriddenSymbol
 import scala.meta.internal.mtags.kotlin.KotlinMtags
 import scala.meta.internal.semanticdb as s
+import scala.meta.io.AbsolutePath
 
 class KotlinMtagsSuite extends munit.FunSuite {
 
@@ -268,6 +274,72 @@ class KotlinMtagsSuite extends munit.FunSuite {
     )
   }
 
+  test("semanticdb-definition") {
+    // The workspace symbol index and dependency sources go through this path.
+    val definitions = List.newBuilder[String]
+    SemanticdbDefinition.foreach(
+      Mtags.testingSingleton,
+      Input.VirtualFile(
+        "A.kt",
+        "package a\nclass C {\n  fun f() = 1\n}\nfun g() = 2\n",
+      ),
+      dialects.Scala213,
+      includeMembers = true,
+    )(definition => definitions += definition.info.symbol)(FailOnReport)
+    assertEquals(
+      definitions.result(),
+      List("a/", "a/C#", "a/C#f().", "a/C#`<init>`().", "a/g()."),
+    )
+  }
+
+  test("semanticdb-definition-nested-types") {
+    // Workspace symbol search in dependency sources asks without members.
+    val definitions = List.newBuilder[String]
+    SemanticdbDefinition.foreach(
+      Mtags.testingSingleton,
+      Input.VirtualFile(
+        "A.kt",
+        "package a\nclass Outer {\n  fun f() = 1\n  class Needle\n}\n",
+      ),
+      dialects.Scala213,
+      includeMembers = false,
+    )(definition => definitions += definition.info.symbol)(FailOnReport)
+    assertEquals(
+      definitions.result(),
+      List("a/", "a/Outer#", "a/Outer#Needle#"),
+    )
+  }
+
+  test("all-toplevels") {
+    // Definition fallback, the tree view and symbol hierarchy use this path.
+    val doc = Mtags.testingSingleton.allToplevels(
+      Input.VirtualFile("A.kt", "package a\nclass C {\n  fun f() = 1\n}\n"),
+      dialects.Scala213,
+    )(FailOnReport)
+    assertEquals(
+      symbols(doc, s.SymbolOccurrence.Role.DEFINITION),
+      List("a/C#", "a/C#f().", "a/C#`<init>`()."),
+    )
+  }
+
+  test("toplevels") {
+    // The tree view lists the toplevel symbols of library source files.
+    val file = Files.createTempDirectory("kotlin").resolve("A.kt")
+    Files.write(
+      file,
+      "package a\nclass C {\n  fun f() = 1\n}\nfun g() = 1\n".getBytes,
+    )
+    assertEquals(
+      Mtags.testingSingleton
+        .toplevels(AbsolutePath(file))
+        .symbols
+        .map(_.symbol)
+        .filterNot(_.contains("/AKt#"))
+        .toList,
+      List("a/", "a/C#", "a/g()."),
+    )
+  }
+
   private def definitions(code: String): List[String] =
     symbols(mtags(code).index(), s.SymbolOccurrence.Role.DEFINITION)
       .filterNot(sym => sym.endsWith("/") || sym.contains("/AKt#"))
@@ -421,6 +493,18 @@ class KotlinMtagsSuite extends munit.FunSuite {
         "isx getIsx setIsx", "ärger getärger setärger",
         "isärger isärger setärger"),
     )
+  }
+
+  test("supertype-references") {
+    // The search for subtypes of `Base` queries `Base:`.
+    val references = symbols(
+      mtags(
+        "package a\nclass A : Base(), b.Api\nobject O : Base()\n",
+        includeFuzzyReferences = true,
+      ).index(),
+      s.SymbolOccurrence.Role.REFERENCE,
+    ).filter(_.endsWith(":"))
+    assertEquals(references, List("Base:", "Api:", "Base:"))
   }
 
   test("modifiers-of-next-declaration") {
