@@ -167,6 +167,35 @@ class McpDoctorPrinterSuite extends FunSuite {
     assert(out.contains("  - compilation: ERROR\n"), out)
   }
 
+  test("sbt-target-with-other-warnings-is-a-problem") {
+    val noSemanticdb = sbtTarget.copy(indexesStatus = DoctorStatus.alert)
+    val out = McpDoctorPrinter.print(resultsWith(List(noSemanticdb)))
+    assert(out.contains("## Build targets with problems (1)"), out)
+    assert(out.contains("  - semanticdb: WARNING"), out)
+  }
+
+  test("sbt-limitation-is-not-a-suggested-step") {
+    val healthyServer = header.copy(isBuildServerResponsive = Some(true))
+    val out = McpDoctorPrinter.print(
+      resultsWith(List(sbtTarget), healthyServer),
+      target = Some("app-build"),
+    )
+    assert(out.contains("## Build targets matching 'app-build'"), out)
+    assert(!out.contains("Suggested next steps"), out)
+  }
+
+  test("target-filter-ignores-the-process-locale") {
+    val previous = java.util.Locale.getDefault
+    try {
+      java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr"))
+      val out = McpDoctorPrinter.print(
+        resultsWith(List(target("lib"))),
+        target = Some("LIB"),
+      )
+      assert(out.contains("### lib ("), out)
+    } finally java.util.Locale.setDefault(previous)
+  }
+
   test("legend-explains-only-statuses-that-occur") {
     val bad = target("bad", DoctorStatus.error, "Fix it.")
     val out = McpDoctorPrinter.print(resultsWith(List(bad, target("good"))))

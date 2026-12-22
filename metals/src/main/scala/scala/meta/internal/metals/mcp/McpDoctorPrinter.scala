@@ -1,5 +1,7 @@
 package scala.meta.internal.metals.mcp
 
+import java.util.Locale
+
 import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.doctor.*
 
@@ -29,9 +31,10 @@ object McpDoctorPrinter {
       nowMillis: Long = System.currentTimeMillis(),
   ): String = {
     val allTargets = results.targets.getOrElse(Nil)
-    val filter = target.map(_.toLowerCase)
+    val filter = target.map(_.toLowerCase(Locale.ROOT))
     val selected = filter match {
-      case Some(text) => allTargets.filter(_.name.toLowerCase.contains(text))
+      case Some(text) =>
+        allTargets.filter(_.name.toLowerCase(Locale.ROOT).contains(text))
       case None => allTargets
     }
     val shown = filter match {
@@ -41,7 +44,7 @@ object McpDoctorPrinter {
     val reports = filter match {
       case Some(text) =>
         results.errorReports.filter(
-          _.buildTarget.forall(_.toLowerCase.contains(text))
+          _.buildTarget.forall(_.toLowerCase(Locale.ROOT).contains(text))
         )
       case None => results.errorReports
     }
@@ -166,6 +169,13 @@ object McpDoctorPrinter {
   private def isSbt(target: DoctorTargetInfo): Boolean =
     target.targetType.startsWith("sbt ")
 
+  private val sbtExpectedLimitations: Set[Feature] =
+    Set(Feature.Diagnostics, Feature.Debugging)
+
+  private def hasActionableRecommendation(target: DoctorTargetInfo): Boolean =
+    target.recommenedFix.nonEmpty &&
+      target.recommenedFix != Doctor.sbtLimitationsRecommendation
+
   /**
    * sbt build definition targets never support debugging and get a fixed
    * recommendation about it from the Doctor. That is a known limitation, not
@@ -173,9 +183,9 @@ object McpDoctorPrinter {
    */
   private def hasProblem(target: DoctorTargetInfo): Boolean =
     if (isSbt(target))
-      !target.compilationStatus.isCorrect ||
-      (target.recommenedFix.nonEmpty &&
-        target.recommenedFix != Doctor.sbtLimitationsRecommendation)
+      Feature.values.exists(feature =>
+        !sbtExpectedLimitations(feature) && !feature.statusOf(target).isCorrect
+      ) || hasActionableRecommendation(target)
     else
       target.recommenedFix.nonEmpty ||
       !allStatuses(target).forall(_.isCorrect)
@@ -190,11 +200,12 @@ object McpDoctorPrinter {
 
   private def target(target: DoctorTargetInfo): String = {
     val location = target.baseDirectory.map(dir => s", $dir").getOrElse("")
-    val expectedForSbt = Set(Feature.Diagnostics, Feature.Debugging)
     val statuses = Feature.values.toList.map { feature =>
       val status = feature.statusOf(target)
       val note =
-        if (isSbt(target) && expectedForSbt(feature) && !status.isCorrect)
+        if (
+          isSbt(target) && sbtExpectedLimitations(feature) && !status.isCorrect
+        )
           " (expected for sbt build definitions)"
         else ""
       s"  - ${feature.label}: ${statusName(status)}$note"
@@ -289,9 +300,9 @@ object McpDoctorPrinter {
     val noTargets = results.targets.forall(_.isEmpty)
     val failing = shown.filter(_.compilationStatus == DoctorStatus.error)
     val blocked = shown.filter(_.compilationStatus == DoctorStatus.alert)
-    val withRecommendation = shown.filter(_.recommenedFix.nonEmpty)
+    val withRecommendation = shown.filter(hasActionableRecommendation)
     val mentionsImport = withRecommendation.exists(
-      _.recommenedFix.toLowerCase.contains("import")
+      _.recommenedFix.toLowerCase(Locale.ROOT).contains("import")
     )
     val failedImport = setup.lastImport.filter { last =>
       last.status.isFailed || last.status.isCancelled || last.status.isRejected
@@ -299,9 +310,9 @@ object McpDoctorPrinter {
     val steps = List(
       failedImport.map { last =>
         if (last.buildFilesChanged.contains(true))
-          s"The last import ${last.status.toString.toLowerCase} and the build files changed since: call `import-build`."
+          s"The last import ${last.status.toString.toLowerCase(Locale.ROOT)} and the build files changed since: call `import-build`."
         else
-          s"The last import ${last.status.toString.toLowerCase}: call `import-build` to see why it fails, the build output is in its result."
+          s"The last import ${last.status.toString.toLowerCase(Locale.ROOT)}: call `import-build` to see why it fails, the build output is in its result."
       },
       Option.when(
         failedImport.isEmpty &&
