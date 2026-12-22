@@ -12,6 +12,7 @@ import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
 import java.util
 import java.util.Collections
+import java.util.ServiceLoader
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.stream.Collectors
@@ -35,6 +36,7 @@ import scala.meta.internal.mtags
 import scala.meta.io.AbsolutePath
 
 import bill.api.BillCompiler
+import bill.api.BillCompilerFactory
 import bill.api.BillDiagnostic
 import bill.api.BillDiagnostic.Severity
 import bill.api.BillSource
@@ -82,11 +84,11 @@ object Bill {
       tests.BuildInfo.billCompilerClasspath.map(_.toURI.toURL).toArray,
       new SharedApiClassLoader,
     )
-    private val compiler = loader
-      .loadClass("bill.compiler.BillScalaCompiler")
-      .getConstructor(classOf[String], classOf[String])
-      .newInstance(classpath, outDir)
-      .asInstanceOf[BillCompiler]
+    private val compiler = ServiceLoader
+      .load(classOf[BillCompilerFactory], loader)
+      .iterator()
+      .next()
+      .create(classpath, outDir)
 
     def compile(sources: List[BillSource]): List[BillDiagnostic] =
       compiler.compile(sources.asJava).asScala.toList

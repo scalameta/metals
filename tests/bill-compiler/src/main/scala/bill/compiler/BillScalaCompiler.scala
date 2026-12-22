@@ -9,6 +9,7 @@ import scala.tools.nsc
 import scala.tools.nsc.reporters.StoreReporter
 
 import bill.api.BillCompiler
+import bill.api.BillCompilerFactory
 import bill.api.BillDiagnostic
 import bill.api.BillDiagnostic.Severity
 import bill.api.BillSource
@@ -70,4 +71,9 @@ final class BillScalaCompiler(classpath: String, outDir: String)
   }
 
   override def hasErrors(): Boolean = reporter.hasErrors
+}
+
+final class BillScalaCompilerFactory extends BillCompilerFactory {
+  override def create(classpath: String, outDir: String): BillCompiler =
+    new BillScalaCompiler(classpath, outDir)
 }
