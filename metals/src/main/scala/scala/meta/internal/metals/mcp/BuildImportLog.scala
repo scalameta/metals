@@ -59,7 +59,9 @@ final class BuildImportLog(private val logFile: AbsolutePath) extends AnyVal {
     Using.resource(
       Files.newByteChannel(logFile.toNIO, StandardOpenOption.READ)
     ) { channel =>
-      channel.position(start)
+      // The log may have been replaced after its attributes were read, so the
+      // size of the file that is actually read decides if the mark still fits
+      channel.position(if (channel.size() < start) 0L else start)
       val reader = new BufferedReader(
         new InputStreamReader(
           Channels.newInputStream(channel),
