@@ -35,6 +35,7 @@ import scala.meta.internal.metals.Timer
 import scala.meta.internal.metals.WorkDoneProgress
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
 import scala.meta.internal.metals.config.UserConfiguration
+import scala.meta.internal.metals.doctor.DoctorReferenceIndex
 import scala.meta.internal.metals.noAdjustRange
 import scala.meta.internal.mtags.MD5
 import scala.meta.internal.mtags.Semanticdbs
@@ -68,6 +69,14 @@ class MbtReferenceProvider(
     () => userConfig().mbt.semanticdbCacheEnabled,
     () => userConfig().mbt.semanticdbCacheMaxSize,
   )
+
+  /** Number of indexed documents kept in memory, shown by the Doctor. */
+  def indexStatistics: DoctorReferenceIndex =
+    DoctorReferenceIndex(
+      cache.cachedDocuments,
+      userConfig().mbt.semanticdbCacheMaxSize,
+      userConfig().mbt.semanticdbCacheEnabled,
+    )
 
   // When looking for usages of a method, we don't visit supermethods from these
   // types because it would result in a ton of noisy results. This list should
@@ -742,6 +751,8 @@ class MbtReferenceProvider(
           ): Boolean = size() > maxCacheSize()
         }
       )
+
+    def cachedDocuments: Int = cache.size()
 
     private def diskCachePath(path: AbsolutePath): AbsolutePath = {
       val relativePath = path.parent.toRelative(workspace)

@@ -2332,6 +2332,10 @@ abstract class MetalsLspService(
       mtagsResolver,
       getVisibleName,
       projectInfo,
+      () =>
+        Option.when(userConfig.referenceProvider.isMbt)(
+          mbtReferenceProvider.indexStatistics
+        ),
     )
 
   val folderReportsZippper: FolderReportsZippper =

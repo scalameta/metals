@@ -21,8 +21,15 @@ import scala.meta.internal.bsp.BspResolvedResult.ResolvedBspOne
 import scala.meta.internal.bsp.BspResolvedResult.ResolvedMultiple
 import scala.meta.internal.bsp.BspResolvedResult.ResolvedNone
 import scala.meta.internal.bsp.BspSession
+import scala.meta.internal.bsp.Connected
 import scala.meta.internal.bsp.ConnectionBspStatus
+import scala.meta.internal.bsp.Disconnected
+import scala.meta.internal.bsp.ErrorMessage
+import scala.meta.internal.bsp.NoResponse
+import scala.meta.internal.builds.BuildTool
 import scala.meta.internal.builds.BuildTools
+import scala.meta.internal.builds.SbtBuildTool
+import scala.meta.internal.builds.VersionRecommendation
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.ClientCommands
 import scala.meta.internal.metals.ClientConfiguration
@@ -43,6 +50,7 @@ import scala.meta.internal.metals.ScalaTarget
 import scala.meta.internal.metals.ServerCommands
 import scala.meta.internal.metals.StdReportContext
 import scala.meta.internal.metals.Tables
+import scala.meta.internal.metals.bloop.BloopServers
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
 import scala.meta.internal.metals.doctor.MetalsServiceInfo.FallbackService
 import scala.meta.internal.metals.doctor.MetalsServiceInfo.ProjectService
@@ -67,6 +75,7 @@ final class Doctor(
     mtagsResolver: MtagsResolver,
     folderName: String,
     serviceInfo: => MetalsServiceInfo,
+    referenceIndex: () => Option[DoctorReferenceIndex],
 )(using ec: ExecutionContext, rc: ReportContext)
     extends TargetsInfoProvider {
   private val hasProblems = new AtomicBoolean(false)
@@ -232,6 +241,77 @@ final class Doctor(
             }
         }
     }
+  }
+
+  /**
+   * Build tools, the last import and the build server connection. Reads the
+   * build files to find out whether they changed since the last import.
+   */
+  def buildSetup(): DoctorBuildSetup =
+    serviceInfo match {
+      case FallbackService => DoctorBuildSetup.empty
+      case project: ProjectService =>
+        val tools = project.buildTools.current().toList.sortBy(_.executableName)
+        val server = project.currentBuildServer()
+        DoctorBuildSetup(
+          tools.map(buildToolInfo),
+          lastImport(tools),
+          server.map(s => s"${s.main.name} v${s.main.version}"),
+          server.filter(_.mainConnectionIsBloop).map { s =>
+            DoctorBloopInfo(
+              s.main.version,
+              BloopServers.minimumBloopVersion,
+              !isUnsupportedBloopVersion(),
+            )
+          },
+          Some(bspState(project.bspStatus)),
+          referenceIndex(),
+        )
+    }
+
+  private def buildToolInfo(tool: BuildTool): DoctorBuildToolInfo = {
+    // `VersionRecommendation.version` is a fallback for most tools (for
+    // example a fixed value for Gradle and Maven even when the project has
+    // a wrapper), so the version of the project is reported only for sbt,
+    // which reads it from the build.
+    val detected = tool match {
+      case sbt: SbtBuildTool => sbt.workspaceVersion
+      case _ => None
+    }
+    val limits = tool match {
+      case v: VersionRecommendation =>
+        Some((v.minimumVersion, v.recommendedVersion))
+      case _ => None
+    }
+    DoctorBuildToolInfo(
+      tool.executableName,
+      tool.projectRoot.toString,
+      detected,
+      limits.map(_._1),
+      limits.map(_._2),
+    )
+  }
+
+  private def lastImport(tools: List[BuildTool]): Option[DoctorLastImport] =
+    tables.digests.last().map { last =>
+      // The table does not record which tool was imported, so the comparison
+      // is only meaningful when the digests of all tools are known.
+      val digests = tools.map(_.digestWithRetry(workspace))
+      val buildFilesChanged =
+        if (digests.isEmpty || digests.exists(_.isEmpty)) None
+        else Some(!digests.flatten.contains(last.md5))
+      DoctorLastImport(last.status, last.millis, buildFilesChanged)
+    }
+
+  private def bspState(status: ConnectionBspStatus): DoctorBspState = {
+    val state = status.currentState match {
+      case Disconnected => BspConnectionState.Disconnected
+      case NoResponse => BspConnectionState.NotResponding
+      case _: Connected => BspConnectionState.Connected
+      case _: ErrorMessage => BspConnectionState.ConnectedWithError
+      case _ => BspConnectionState.Unknown
+    }
+    DoctorBspState(state, status.lastError)
   }
 
   def buildTargetsJson(): DoctorFolderResults = {
@@ -589,19 +669,12 @@ final class Doctor(
     if (diagnostics.hasCompilationErrors(targetId))
       DoctorStatus.error
     else {
-      val scalaTargetMaybe = buildTargets.scalaTarget(targetId)
-
-      val dependenciesCompile =
-        scalaTargetMaybe.flatMap {
-          _.info.getDependencies().asScala.collectFirst { buildId =>
-            diagnostics.hasCompilationErrors(buildId)
-          }
-        }.isEmpty
-
+      // Best effort compilation is only a problem if some upstream target fails
+      val isBestEffort =
+        buildTargets.scalaTarget(targetId).exists(_.isBestEffort)
       if (
-        scalaTargetMaybe
-          .map(_.isBestEffort)
-          .getOrElse(false) && !dependenciesCompile
+        isBestEffort &&
+        diagnostics.upstreamTargetsWithCompilationErrors(targetId).nonEmpty
       ) DoctorStatus.alert
       else DoctorStatus.check
     }
@@ -611,7 +684,7 @@ final class Doctor(
       javaTarget: JavaTarget
   ): DoctorTargetInfo = {
     val compilationStatus = extractCompilationStatus(javaTarget.info.getId())
-    val diagnosticsStatus = DoctorStatus(Icons.unicode.check, isCorrect = true)
+    val diagnosticsStatus = DoctorStatus.check
     val (javaSupport, javaRecommendation) =
       if (javaTarget.isSemanticdbEnabled)
         (DoctorStatus.check, None)
@@ -705,9 +778,7 @@ final class Doctor(
       else DoctorStatus.error
     val sbtRecommendation =
       if (scalaTarget.isSbt)
-        Some(
-          "Diagnostics and debugging for sbt are not supported. This might be improved in future."
-        )
+        Some(Doctor.sbtLimitationsRecommendation)
       else None
     DoctorTargetInfo(
       scalaTarget.displayName,
@@ -743,6 +814,8 @@ case class DoctorVisibilityDidChangeParams(
 )
 
 object Doctor {
+  val sbtLimitationsRecommendation: String =
+    "Diagnostics and debugging for sbt are not supported. This might be improved in future."
 
   /**
    * Extracts the short summary [[scala.meta.internal.metals.Report.shortSummary]]

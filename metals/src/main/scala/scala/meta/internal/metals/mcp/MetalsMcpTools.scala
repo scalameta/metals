@@ -22,6 +22,7 @@ import scala.meta.internal.metals.ConnectionProvider
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.MutableCancelable
 import scala.meta.internal.metals.TaskProgress
+import scala.meta.internal.metals.doctor.Doctor
 import scala.meta.internal.metals.mcp.McpDependencyFinder.FindDepKey
 import scala.meta.internal.metals.mcp.McpPrinter.*
 import scala.meta.internal.metals.mcp.McpQueryEngine
@@ -62,6 +63,7 @@ trait MetalsMcpTools extends Cancelable {
   protected def scalafmtRunner: ScalafmtRunner
   protected def scalafixLlmRuleProvider: ScalafixLlmRuleProvider
   protected def indexingPromise: Promise[Unit]
+  protected def doctor: Doctor
   protected def ec: ExecutionContext
   protected given ExecutionContext = ec
 
@@ -99,6 +101,13 @@ trait MetalsMcpTools extends Cancelable {
     new AsyncToolSpecification(
       tool,
       withErrorHandling { (_, _) =>
+        val importLog = BuildImportLog.forWorkspace(projectPath)
+        val logMark = importLog.mark()
+        def buildOutput(): String =
+          importLog
+            .outputSince(logMark, BuildImportLog.MaxReportedLines)
+            .map(out => s"\n\nBuild output (from metals.log):\n$out")
+            .getOrElse("")
         connectionProvider
           .slowConnectToBuildServer(forceImport = true, TaskProgress.empty)
           .map {
@@ -106,9 +115,10 @@ trait MetalsMcpTools extends Cancelable {
             case BuildChange.Reconnected =>
               successResult("Reconnected to build server")
             case BuildChange.Reloaded => successResult("Build reloaded")
-            case BuildChange.Failed => errorResult("Failed to reimport build.")
+            case BuildChange.Failed =>
+              errorResult(s"Failed to reimport build.${buildOutput()}")
             case BuildChange.Cancelled =>
-              errorResult("Reimport cancelled by the user.")
+              errorResult(s"Reimport cancelled by the user.${buildOutput()}")
           }
           .toMono
       },
@@ -864,6 +874,57 @@ trait MetalsMcpTools extends Cancelable {
     )
   }
 
+  protected def createDoctorTool(): AsyncToolSpecification = {
+    val schema =
+      """|{
+         |  "type": "object",
+         |  "properties": {
+         |    "target": {
+         |      "type": "string",
+         |      "description": "Only report build targets (modules) whose name contains this text, in full detail even if healthy."
+         |    },
+         |    "include_healthy": {
+         |      "type": "boolean",
+         |      "description": "List the names of healthy build targets after the ones with problems. Set to false to keep the output short.",
+         |      "default": true
+         |    }
+         |  }
+         |}""".stripMargin
+    val tool = Tool
+      .builder()
+      .name("doctor")
+      .description(
+        """|Diagnose the project setup. Reports the Metals and Java versions, the build tool, the build server
+           |(and whether it responds), the detected build tools and their versions, the last build import
+           |(status and whether the build files changed since), the build server connection state and last error,
+           |the Java in use, build targets with problems and the status of compilation,
+           |diagnostics, interactive features, semanticdb, debugging and java support, recommended fixes,
+           |what the statuses mean, recent error reports and which tools to call next.
+           |Works even when the build import failed. Use it first when the build does not work,
+           |then fix the reported problems, run `import-build` and call `doctor` again to verify.""".stripMargin
+      )
+      .inputSchema(jsonMapper, schema)
+      .build()
+    new AsyncToolSpecification(
+      tool,
+      withErrorHandling { (_, arguments) =>
+        val target = arguments.getOptNoEmptyString("target")
+        val includeHealthy =
+          arguments.getOptAs[Boolean]("include_healthy").getOrElse(true)
+        Future(
+          successResult(
+            McpDoctorPrinter.print(
+              doctor.buildTargetsJson(),
+              target,
+              includeHealthy,
+              doctor.buildSetup(),
+            )
+          )
+        ).toMono
+      },
+    )
+  }
+
   protected def registerAllTools(
       asyncServer: io.modelcontextprotocol.server.McpAsyncServer
   ): Unit = {
@@ -884,6 +945,7 @@ trait MetalsMcpTools extends Cancelable {
     asyncServer.addTool(createRunScalafixRuleTool()).subscribe()
     asyncServer.addTool(createListScalafixRulesTool()).subscribe()
     asyncServer.addTool(createGetSourceTool()).subscribe()
+    asyncServer.addTool(createDoctorTool()).subscribe()
   }
 
   protected def buildCapabilities()
