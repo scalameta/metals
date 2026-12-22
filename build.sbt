@@ -418,7 +418,7 @@ lazy val metals = project
       "org.jboss.xnio" % "xnio-nio" % "3.8.17.Final",
       // for persistent data like "dismissed notification"
       "org.flywaydb" % "flyway-core" % "12.10.0",
-      "com.h2database" % "h2" % "2.5.252",
+      "com.h2database" % "h2" % "2.6.260",
       // for BSP
       "org.scala-sbt.ipcsocket" % "ipcsocket" % "1.8.1",
       "ch.epfl.scala" % "bsp4j" % V.bsp,
