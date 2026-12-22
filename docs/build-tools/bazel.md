@@ -48,7 +48,7 @@ this file across the team or add it to your .gitignore.
 
 - `.bsp/bazelbsp.json`
 
-This file contains all the neccessary info to start the Bazel BSP server.
+This file contains all the necessary info to start the Bazel BSP server.
 
 ```
 {
