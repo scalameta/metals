@@ -9,6 +9,7 @@ import tests.BaseLspSuite
 class McpDoctorLspSuite extends BaseLspSuite("mcp-doctor") with McpTestUtils {
 
   private val source = "a/src/main/scala/com/example/Hello.scala"
+  private val other = "b/src/main/scala/com/example/Other.scala"
 
   test("healthy-build-has-no-problems") {
     cleanWorkspace()
@@ -83,6 +84,62 @@ class McpDoctorLspSuite extends BaseLspSuite("mcp-doctor") with McpTestUtils {
       _ = assert(out.contains("Scala 2.11.12"), out)
       _ = assert(out.contains("interactive features: ERROR"), out)
       _ = assert(out.contains("Recommendation:"), out)
+      _ <- client.shutdown()
+    } yield ()
+  }
+
+  test("only-the-failing-module-is-listed-with-problems") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""
+           |/metals.json
+           |{"a": {}, "b": {}}
+           |/$source
+           |package com.example
+           |
+           |object Hello { val x: Int = "not an int" }
+           |/b/src/main/scala/com/example/Other.scala
+           |package com.example
+           |
+           |object Other { val y: Int = 1 }
+           |""".stripMargin
+      )
+      _ <- server.didOpen(source)
+      _ <- server.didSave(source)
+      _ <- server.didOpen(other)
+      _ <- server.didSave(other)
+      client <- startMcpServer()
+      out <- client.doctor()
+      _ = assert(out.contains("Build targets with problems (1)"), out)
+      _ = assert(out.contains("### a ("), out)
+      _ = assert(!out.contains("### b ("), out)
+      _ = assert(out.contains("Healthy build targets (1)"), out)
+      _ = assert(out.contains("- b"), out)
+      onlyB <- client.doctor(target = Some("b"))
+      _ = assert(onlyB.contains("### b ("), onlyB)
+      _ = assert(!onlyB.contains("compilation: ERROR"), onlyB)
+      _ <- client.shutdown()
+    } yield ()
+  }
+
+  test("workspace-without-a-build-file-is-built-by-scala-cli") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""
+           |/$source
+           |package com.example
+           |
+           |object Hello { def main(args: Array[String]): Unit = println("Hello") }
+           |""".stripMargin
+      )
+      client <- startMcpServer()
+      out <- client.doctor()
+      _ = assert(out.contains("Detected build tools:\n- scala-cli"), out)
+      _ = assert(out.contains("Build server: "), out)
+      _ = assert(out.contains("scala-cli"), out)
+      _ = assert(!out.contains("compilation: ERROR"), out)
       _ <- client.shutdown()
     } yield ()
   }
