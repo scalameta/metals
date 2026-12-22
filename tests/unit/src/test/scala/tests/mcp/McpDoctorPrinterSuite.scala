@@ -12,6 +12,7 @@ import scala.meta.internal.metals.doctor.DoctorFolderHeader
 import scala.meta.internal.metals.doctor.DoctorFolderResults
 import scala.meta.internal.metals.doctor.DoctorLastImport
 import scala.meta.internal.metals.doctor.DoctorMessage
+import scala.meta.internal.metals.doctor.DoctorReferenceIndex
 import scala.meta.internal.metals.doctor.DoctorStatus
 import scala.meta.internal.metals.doctor.DoctorTargetInfo
 import scala.meta.internal.metals.doctor.ErrorReportInfo
@@ -221,10 +222,33 @@ class McpDoctorPrinterSuite extends FunSuite {
       out,
     )
     assert(
-      out.contains("then call `import-build`. A recommendation that says"),
+      out.contains("Apply the recommendations above, then call `import-build`"),
       out,
     )
     assert(out.contains("Call `doctor` again"), out)
+  }
+
+  test("only-features-that-do-not-work-are-listed") {
+    val bad = target("bad", DoctorStatus.error)
+    val out = McpDoctorPrinter.print(resultsWith(List(bad)))
+    assert(out.contains("  - compilation: ERROR"), out)
+    assert(!out.contains("diagnostics:"), out)
+    assert(!out.contains("semanticdb:"), out)
+    assert(!out.contains(": ok"), out)
+  }
+
+  test("reference-index-statistics") {
+    val index = DoctorReferenceIndex(12, 500, persistentCache = true)
+    val out = McpDoctorPrinter.print(
+      resultsWith(Nil),
+      setup = setup(None, None).copy(referenceIndex = Some(index)),
+    )
+    assert(
+      out.contains(
+        "Reference index (MBT): 12 of at most 500 semanticdb documents in memory, also cached on disk"
+      ),
+      out,
+    )
   }
 
   test("target-filter-prints-matches-in-full-even-if-healthy") {
@@ -329,7 +353,7 @@ class McpDoctorPrinterSuite extends FunSuite {
       nowMillis = now,
     )
     assert(
-      out.contains("The last import failed: call `import-build` to see why"),
+      out.contains("The last import failed: call `import-build`."),
       out,
     )
     assert(
