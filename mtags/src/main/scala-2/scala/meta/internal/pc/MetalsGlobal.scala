@@ -840,6 +840,20 @@ class MetalsGlobal(
     }
   }
 
+  // Namer consults `Run.compiles` when completing lazy companions.
+  override def newTyperRun(): Unit = {
+    val previousRun = Option(currentRun)
+    super.newTyperRun()
+    previousRun.foreach(prev => currentRun.symSource ++= prev.symSource)
+  }
+
+  def sourceFileFor(code: String, filename: String): SourceFile = {
+    val plain = new MetalsSourceFile(filename, code.toCharArray)
+    if (filename.isScalaScript || filename.isSbt || filename.isMill)
+      ScriptSourceFile(plain.file, plain.content)
+    else plain
+  }
+
   /**
    * @param `willBeRemovedAfterUsing`
    *    - if set to true the file won't be added to last compiled units
@@ -859,14 +873,7 @@ class MetalsGlobal(
         code.take(offset) + cursorName + code.drop(offset)
       case _ => code
     }
-    val unit = new CompilationUnit(
-      new MetalsSourceFile(filename, codeWithCursor.toCharArray)
-    )
-
-    val source =
-      if (filename.isScalaScript || filename.isSbt || filename.isMill)
-        ScriptSourceFile(unit.source.file, unit.source.content)
-      else unit.source
+    val source = sourceFileFor(codeWithCursor, filename)
     val richUnit = new RichCompilationUnit(source)
     // An explicitly queried document must be fully typed even when an earlier
     // request loaded and pruned it through the source path. A pruned SemanticDB
@@ -886,24 +893,8 @@ class MetalsGlobal(
           ) && (isOutline || fullyCompiled(filename)) && !forceNew =>
         value
       case maybeOldUnit =>
-        if (maybeOldUnit.isEmpty) {
-          val previousRun = currentRun
-          // An evicted unit can still have source symbols in the current run.
-          val retainedSource = previousRun.symSource.collectFirst {
-            case (sym, file) if file == source.file && sym.pos.isDefined =>
-              sym.pos.source
-          }
-          if (
-            !retainedSource
-              .exists(s => util.Arrays.equals(s.content, source.content))
-          ) {
-            // A classfile signature can refer to a nested type being re-entered
-            // from source. Revalidate it before typing the new unit.
-            newTyperRun()
-            // Namer consults Run.compiles when completing lazy companions.
-            currentRun.symSource ++= previousRun.symSource
-          }
-        }
+        // Re-typing allocates fresh nested symbols; let scalac rebind stale ones.
+        newTyperRun()
         unitOfFile(richUnit.source.file) = richUnit
 
         // A source-path unit can have symbols without an interactive unit.
