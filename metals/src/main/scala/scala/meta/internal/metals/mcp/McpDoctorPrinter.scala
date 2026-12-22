@@ -103,7 +103,13 @@ object McpDoctorPrinter {
       val error = state.lastError.map(e => s"; last error: $e").getOrElse("")
       s"Build server connection: $server${state.state.description}$error"
     }
-    val lines = tools ++ List(importLine, bloopLine, connection).flatten
+    val indexLine = setup.referenceIndex.map { index =>
+      val disk =
+        if (index.persistentCache) "also cached on disk" else "memory only"
+      s"Reference index (MBT): ${index.cachedDocuments} of at most ${index.maxCachedDocuments} semanticdb documents in memory, $disk"
+    }
+    val lines =
+      tools ++ List(importLine, bloopLine, connection, indexLine).flatten
     if (setup == DoctorBuildSetup.empty) ""
     else s"## Build setup\n${lines.mkString("\n")}"
   }
@@ -200,21 +206,23 @@ object McpDoctorPrinter {
 
   private def target(target: DoctorTargetInfo): String = {
     val location = target.baseDirectory.map(dir => s", $dir").getOrElse("")
-    val statuses = Feature.values.toList.map { feature =>
-      val status = feature.statusOf(target)
+    // Features that work are not listed, a target is supported by default
+    val problems = for {
+      feature <- Feature.values.toList
+      status = feature.statusOf(target)
+      if !status.isCorrect
+    } yield {
       val note =
-        if (
-          isSbt(target) && sbtExpectedLimitations(feature) && !status.isCorrect
-        )
+        if (isSbt(target) && sbtExpectedLimitations(feature))
           " (expected for sbt build definitions)"
         else ""
-      s"  - ${feature.label}: ${statusName(status)}$note"
+      s"\n  - ${feature.label}: ${statusName(status)}$note"
     }
     val recommendation =
       if (target.recommenedFix.isEmpty) ""
       else s"\n  Recommendation: ${target.recommenedFix}"
-    s"### ${target.name} (${target.targetType}, ${target.dataKind}$location)\n" +
-      statuses.mkString("\n") + recommendation
+    s"### ${target.name} (${target.targetType}, ${target.dataKind}$location)" +
+      problems.mkString + recommendation
   }
 
   /**
@@ -301,18 +309,12 @@ object McpDoctorPrinter {
     val failing = shown.filter(_.compilationStatus == DoctorStatus.error)
     val blocked = shown.filter(_.compilationStatus == DoctorStatus.alert)
     val withRecommendation = shown.filter(hasActionableRecommendation)
-    val mentionsImport = withRecommendation.exists(
-      _.recommenedFix.toLowerCase(Locale.ROOT).contains("import")
-    )
     val failedImport = setup.lastImport.filter { last =>
       last.status.isFailed || last.status.isCancelled || last.status.isRejected
     }
     val steps = List(
       failedImport.map { last =>
-        if (last.buildFilesChanged.contains(true))
-          s"The last import ${last.status.toString.toLowerCase(Locale.ROOT)} and the build files changed since: call `import-build`."
-        else
-          s"The last import ${last.status.toString.toLowerCase(Locale.ROOT)}: call `import-build` to see why it fails, the build output is in its result."
+        s"The last import ${last.status.toString.toLowerCase(Locale.ROOT)}: call `import-build`."
       },
       Option.when(
         failedImport.isEmpty &&
@@ -322,22 +324,19 @@ object McpDoctorPrinter {
         s"Bloop v${bloop.version} is older than the minimum v${bloop.minimumVersion}: set `bloopVersion` in the Metals user configuration to a newer version, then call `import-build`."
       },
       Option.when(serverDown)(
-        "The build server does not respond: call `import-build` to reconnect, it returns the build output if that fails."
+        "The build server does not respond: call `import-build` to reconnect."
       ),
       Option.when(noTargets && !serverDown)(
-        "No build targets: call `import-build`, it returns the build output if the import fails."
+        "No build targets: call `import-build`."
       ),
       Option.when(failing.nonEmpty)(
-        s"Compilation fails in ${names(failing)}: call `compile-module` with that module (or `compile-full`) to get the errors, fix them in the sources."
+        s"Compilation fails in ${names(failing)}: call `compile-module` to get the errors."
       ),
       Option.when(blocked.nonEmpty)(
         s"${names(blocked)} compile only in best-effort mode because of upstream errors: fix the failing modules first."
       ),
       Option.when(withRecommendation.nonEmpty)(
-        "Apply the recommendations above by editing the build files, then call `import-build`." +
-          (if (mentionsImport)
-             " A recommendation that says to import the build means calling `import-build`."
-           else "")
+        "Apply the recommendations above, then call `import-build`."
       ),
     ).flatten
     if (steps.isEmpty) ""
