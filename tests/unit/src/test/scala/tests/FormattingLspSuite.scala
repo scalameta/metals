@@ -403,17 +403,17 @@ class FormattingLspSuite extends BaseLspSuite("formatting") {
     }
     for {
       _ <- initialize(
-        """|/metals.json
-           |{
-           |  "a": {
-           |     "scalaVersion": "3.0.0"
-           |  }
-           |}
-           |/.scalafmt.conf
-           |version = "2.7.5"
-           |/a/src/main/scala/A.scala
-           |object A
-           |""".stripMargin
+        s"""|/metals.json
+            |{
+            |  "a": {
+            |     "scalaVersion": "${V.scala3}"
+            |  }
+            |}
+            |/.scalafmt.conf
+            |version = "2.7.5"
+            |/a/src/main/scala/A.scala
+            |object A
+            |""".stripMargin
       )
       _ = assertNoDiff(
         server.textContents(".scalafmt.conf"),
@@ -505,7 +505,7 @@ class FormattingLspSuite extends BaseLspSuite("formatting") {
         s"""|/metals.json
             |{
             |  "a": {
-            |     "scalaVersion": "3.0.0"
+            |     "scalaVersion": "${V.scala3}"
             |  },
             |  "b" : {
             |     "scalaVersion": "${V.scala213}",
