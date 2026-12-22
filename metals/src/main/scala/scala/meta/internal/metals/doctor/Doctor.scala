@@ -28,6 +28,7 @@ import scala.meta.internal.bsp.ErrorMessage
 import scala.meta.internal.bsp.NoResponse
 import scala.meta.internal.builds.BuildTool
 import scala.meta.internal.builds.BuildTools
+import scala.meta.internal.builds.SbtBuildTool
 import scala.meta.internal.builds.VersionRecommendation
 import scala.meta.internal.metals.BuildTargets
 import scala.meta.internal.metals.ClientCommands
@@ -267,28 +268,37 @@ final class Doctor(
     }
 
   private def buildToolInfo(tool: BuildTool): DoctorBuildToolInfo = {
-    val versions = tool match {
+    // `VersionRecommendation.version` is a fallback for most tools (for
+    // example a fixed value for Gradle and Maven even when the project has
+    // a wrapper), so the version of the project is reported only for sbt,
+    // which reads it from the build.
+    val detected = tool match {
+      case sbt: SbtBuildTool => sbt.workspaceVersion
+      case _ => None
+    }
+    val limits = tool match {
       case v: VersionRecommendation =>
-        Some((v.version, v.minimumVersion, v.recommendedVersion))
+        Some((v.minimumVersion, v.recommendedVersion))
       case _ => None
     }
     DoctorBuildToolInfo(
       tool.executableName,
       tool.projectRoot.toString,
-      versions.map(_._1),
-      versions.map(_._2),
-      versions.map(_._3),
+      detected,
+      limits.map(_._1),
+      limits.map(_._2),
     )
   }
 
   private def lastImport(tools: List[BuildTool]): Option[DoctorLastImport] =
     tables.digests.last().map { last =>
-      val current = tools.flatMap(_.digestWithRetry(workspace))
-      DoctorLastImport(
-        last.status,
-        last.millis,
-        if (current.isEmpty) None else Some(!current.contains(last.md5)),
-      )
+      // The table does not record which tool was imported, so the comparison
+      // is only meaningful when the digests of all tools are known.
+      val digests = tools.map(_.digestWithRetry(workspace))
+      val buildFilesChanged =
+        if (digests.isEmpty || digests.exists(_.isEmpty)) None
+        else Some(!digests.flatten.contains(last.md5))
+      DoctorLastImport(last.status, last.millis, buildFilesChanged)
     }
 
   private def bspState(status: ConnectionBspStatus): DoctorBspState = {
