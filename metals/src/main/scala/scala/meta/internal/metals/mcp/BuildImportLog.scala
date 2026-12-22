@@ -1,12 +1,16 @@
 package scala.meta.internal.metals.mcp
 
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.nio.channels.Channels
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.util.ArrayDeque
 
 import scala.util.Try
 import scala.util.Using
-import scala.util.control.NonFatal
 
 import scala.meta.internal.metals.Directories
 import scala.meta.io.AbsolutePath
@@ -20,56 +24,78 @@ import scala.meta.io.AbsolutePath
  * single place where the reason of a failure is available.
  */
 final class BuildImportLog(private val logFile: AbsolutePath) extends AnyVal {
+  import BuildImportLog.Mark
 
   /**
    * Current end of the log. Pass the result to [[outputSince]] after the
    * import finishes.
    */
-  def mark(): Long = try {
-    require(logFile.exists)
-    Files.size(logFile.toNIO)
-  } catch case NonFatal(_) => 0
+  def mark(): Mark =
+    Try(Files.readAttributes(logFile.toNIO, classOf[BasicFileAttributes]))
+      .map(attributes => Mark(attributes.size(), Option(attributes.fileKey())))
+      .getOrElse(Mark(0L, None))
 
   /**
    * The last `maxLines` lines written after `mark`, or `None` if nothing
-   * was written. If the log was truncated or rotated in the meantime, the
-   * whole file is considered new.
+   * was written. If the log was truncated or replaced (rotated) in the
+   * meantime, the whole file is considered new.
+   *
+   * Only the last `maxLines` lines are kept in memory, however much the
+   * import has written.
    */
-  def outputSince(mark: Long, maxLines: Int): Option[String] =
-    if (!logFile.exists) None
-    else {
-      val written = Try {
-        val size = Files.size(logFile.toNIO)
-        val start = if (size < mark) 0L else mark
-        Using.resource(
-          Files.newByteChannel(logFile.toNIO, StandardOpenOption.READ)
-        ) { channel =>
-          channel.position(start)
-          val buffer = java.nio.ByteBuffer.allocate((size - start).toInt)
-          while (buffer.hasRemaining && channel.read(buffer) >= 0) {}
-          new String(
-            buffer.array(),
-            0,
-            buffer.position(),
-            StandardCharsets.UTF_8,
-          )
+  def outputSince(mark: Mark, maxLines: Int): Option[String] =
+    Try {
+      val attributes =
+        Files.readAttributes(logFile.toNIO, classOf[BasicFileAttributes])
+      val replaced = mark.fileKey.exists(key =>
+        Option(attributes.fileKey()).exists(_ != key)
+      )
+      val start =
+        if (replaced || attributes.size() < mark.offset) 0L else mark.offset
+      readTail(start, maxLines)
+    }.toOption.flatten
+
+  private def readTail(start: Long, maxLines: Int): Option[String] =
+    Using.resource(
+      Files.newByteChannel(logFile.toNIO, StandardOpenOption.READ)
+    ) { channel =>
+      channel.position(start)
+      val reader = new BufferedReader(
+        new InputStreamReader(
+          Channels.newInputStream(channel),
+          StandardCharsets.UTF_8,
+        )
+      )
+      val tail = new ArrayDeque[String]()
+      var total = 0L
+      reader.lines().forEach { line =>
+        if (line.trim.nonEmpty) {
+          total += 1
+          if (tail.size() >= maxLines) tail.removeFirst()
+          tail.addLast(line)
         }
-      }.toOption
-      written
-        .map(_.linesIterator.filter(_.trim.nonEmpty).toVector)
-        .filter(_.nonEmpty)
-        .map { lines =>
-          val tail = lines.takeRight(maxLines)
-          val omitted = lines.size - tail.size
-          val header =
-            if (omitted > 0) s"... ($omitted earlier lines omitted)\n" else ""
-          header + tail.mkString("\n")
-        }
+      }
+      if (total == 0) None
+      else {
+        val omitted = total - tail.size()
+        val header =
+          if (omitted > 0) s"... ($omitted earlier lines omitted)\n" else ""
+        Some(header + String.join("\n", tail))
+      }
     }
 }
 
 object BuildImportLog {
   final val MaxReportedLines = 2000
+
+  /**
+   * A position in the log.
+   *
+   * @param offset size of the log at the time of the mark
+   * @param fileKey identity of the log file, if the file system has one, used
+   *                to notice that the log was replaced by a new file
+   */
+  final case class Mark(offset: Long, fileKey: Option[AnyRef])
 
   def forWorkspace(workspace: AbsolutePath): BuildImportLog =
     new BuildImportLog(workspace.resolve(Directories.log))

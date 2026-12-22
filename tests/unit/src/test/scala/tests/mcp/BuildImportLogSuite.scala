@@ -61,7 +61,35 @@ class BuildImportLogSuite extends FunSuite {
   test("none-when-log-missing") {
     val dir = Files.createTempDirectory("build-import-log")
     val log = new BuildImportLog(AbsolutePath(dir.resolve("missing.log")))
-    assertEquals(log.mark(), 0L)
-    assertEquals(log.outputSince(0L, 10), None)
+    val mark = log.mark()
+    assertEquals(mark, BuildImportLog.Mark(0L, None))
+    assertEquals(log.outputSince(mark, 10), None)
+  }
+
+  test("treats-replaced-log-as-new") {
+    withLog("old log\n") { (file, log) =>
+      val mark = log.mark()
+      assume(mark.fileKey.nonEmpty, "the file system has no file identity")
+      Files.move(file.toNIO, file.toNIO.resolveSibling("metals.log.old"))
+      Files.writeString(file.toNIO, "fatal: boom, longer than the old log\n")
+      assertEquals(
+        log.outputSince(mark, 10),
+        Some("fatal: boom, longer than the old log"),
+      )
+    }
+  }
+
+  test("keeps-only-the-tail-of-a-huge-output") {
+    withLog("") { (file, log) =>
+      val mark = log.mark()
+      val lines = 200000
+      append(file, (1 to lines).map(i => s"line $i").mkString("", "\n", "\n"))
+      assertEquals(
+        log.outputSince(mark, 2),
+        Some(
+          s"... (${lines - 2} earlier lines omitted)\nline ${lines - 1}\nline $lines"
+        ),
+      )
+    }
   }
 }
