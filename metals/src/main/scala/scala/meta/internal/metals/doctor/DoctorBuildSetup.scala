@@ -11,6 +11,8 @@ import scala.meta.internal.builds.Digest
  * @param buildServer name and version of the connected build server
  * @param bloop set when the connected build server is Bloop
  * @param bspState state of the connection to the build server
+ * @param referenceIndex the index behind find references, set when the MBT
+ *        reference provider is used
  */
 final case class DoctorBuildSetup(
     buildTools: List[DoctorBuildToolInfo],
@@ -18,12 +20,25 @@ final case class DoctorBuildSetup(
     buildServer: Option[String],
     bloop: Option[DoctorBloopInfo],
     bspState: Option[DoctorBspState],
+    referenceIndex: Option[DoctorReferenceIndex] = None,
 )
 
 object DoctorBuildSetup {
   val empty: DoctorBuildSetup =
     DoctorBuildSetup(Nil, None, None, None, None)
 }
+
+/**
+ * @param cachedDocuments semanticdb documents of the MBT reference provider
+ *        currently kept in memory
+ * @param maxCachedDocuments the most documents kept in memory
+ * @param persistentCache whether the documents are also cached on disk
+ */
+final case class DoctorReferenceIndex(
+    cachedDocuments: Int,
+    maxCachedDocuments: Int,
+    persistentCache: Boolean,
+)
 
 final case class DoctorBuildToolInfo(
     name: String,

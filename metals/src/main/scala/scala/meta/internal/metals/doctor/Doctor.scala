@@ -75,6 +75,7 @@ final class Doctor(
     mtagsResolver: MtagsResolver,
     folderName: String,
     serviceInfo: => MetalsServiceInfo,
+    referenceIndex: () => Option[DoctorReferenceIndex],
 )(using ec: ExecutionContext, rc: ReportContext)
     extends TargetsInfoProvider {
   private val hasProblems = new AtomicBoolean(false)
@@ -264,6 +265,7 @@ final class Doctor(
             )
           },
           Some(bspState(project.bspStatus)),
+          referenceIndex(),
         )
     }
 

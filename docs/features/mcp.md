@@ -159,7 +159,7 @@ Notes on symbol search:
 | Tool           | Description                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------ |
 | `import-build` | Re-import the build after changes (e.g., adding dependencies to build.sbt). When the import fails or is cancelled, the result includes the build tool output from `.metals/metals.log`. |
-| `doctor`       | Diagnose the setup: Metals and Java versions, build tools and their versions, the last import (status, whether build files changed since), build server connection state, last error and Bloop version, build targets with problems and their feature statuses, recommended fixes, what the statuses mean, error reports and the tools to call next. Optional `target` (name filter) and `include_healthy` parameters keep the output short. Works even when the import failed. |
+| `doctor`       | Diagnose the setup: Metals and Java versions, build tools and their versions, the last import (status, whether build files changed since), build server connection state, last error and Bloop version, the state of the MBT reference index, build targets with problems and their feature statuses, recommended fixes, what the statuses mean, error reports and the tools to call next. Optional `target` (name filter) and `include_healthy` parameters keep the output short. Works even when the import failed. |
 | `find-dep`     | Search for dependencies using Coursier. Complete organization, artifact name, and version. |
 | `list-modules` | List all available modules (build targets) in the project.                                 |
 
