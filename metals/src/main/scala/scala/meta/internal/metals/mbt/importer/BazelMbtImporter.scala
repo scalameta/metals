@@ -162,18 +162,24 @@ abstract class BazelMbtImporter(
         importDepModules,
       )
       scalaVersions = targetsXmlDump.getStrings("scala_version")
-      effectiveScalaVersion <- BazelScalaVersionResolver.resolve(
-        queryEnv,
-        outputBase,
-        allDependencyModules,
-        scalaVersions,
-        userConfig(),
-      )
+      effectiveScalaVersion <-
+        BazelScalaVersionResolver.resolve(
+          queryEnv,
+          outputBase,
+          allDependencyModules,
+          scalaVersions,
+          userConfig(),
+        )
       scalaVersionByTarget = targets.map { target =>
-        target -> scalaVersions
+        val isScalaTarget = targetsXmlDump.ruleClassesByTarget
           .get(target)
-          .flatMap(BazelScalaVersionResolver.maxVersion)
-          .orElse(effectiveScalaVersion)
+          .exists(isScalaRule)
+        val scalaVersion =
+          scalaVersions
+            .get(target)
+            .flatMap(BazelScalaVersionResolver.maxVersion)
+            .orElse(effectiveScalaVersion.filter(_ => isScalaTarget))
+        target -> scalaVersion
       }.toMap
       build = BazelMbtBuildSupport.fromDiscovery(
         namespaceMode,
@@ -203,6 +209,9 @@ abstract class BazelMbtImporter(
     ruleClass == "scala_binary" || ruleClass == "java_binary" || isTestRule(
       ruleClass
     )
+
+  private def isScalaRule(ruleClass: String): Boolean =
+    ruleClass.startsWith("scala_")
 
   // Try to include all the rules seen in the wild.
   private def isTestRule(ruleClass: String): Boolean =

@@ -342,14 +342,21 @@ class MavenLockFileParserTest extends BaseSuite {
       AbsolutePath(Files.createTempDirectory("warn-flood-test"))
     val previousLogger = scribe.Logger.root
     val debugs = ListBuffer.empty[String]
+    val warnings = ListBuffer.empty[String]
     val capturingWriter = new Writer {
       override def write(
           record: LogRecord,
           output: LogOutput,
           outputFormat: OutputFormat,
       ): Unit = {
-        if (record.level.value >= Level.Debug.value) {
-          debugs += output.plainText
+        val text = output.plainText
+        // The missing JARs summary is counted on its own, other debug logs are expected
+        if (text.contains("Maven artifact JAR(s) not found locally")) {
+          debugs += text
+        }
+        // No record of Warn or higher is expected, whatever its text
+        if (record.level.value >= Level.Warn.value) {
+          warnings += text
         }
       }
     }
@@ -363,7 +370,8 @@ class MavenLockFileParserTest extends BaseSuite {
       presentJar.writeBytes(Array.emptyByteArray)
 
       scribe.Logger.root
-        .withHandler(writer = capturingWriter, minimumLevel = Some(Level.Warn))
+        .withMinimumLevel(Level.Debug)
+        .withHandler(writer = capturingWriter, minimumLevel = Some(Level.Debug))
         .replace()
 
       val scanned = ScannedExtDir(extDir, extDir.list.toList)
@@ -386,6 +394,7 @@ class MavenLockFileParserTest extends BaseSuite {
         .parse(Seq("maven"), Seq(scanned))
       assertEquals(resolvedOut.size, 1)
       assertEquals(debugs.toList, Nil)
+      assertEquals(warnings.toList, Nil)
 
       // Case 2: 3 missing binary JARs -> exactly 1 summary warning (not 2-4 per artifact)
       val missingJson = gson.fromJson(
@@ -404,6 +413,7 @@ class MavenLockFileParserTest extends BaseSuite {
         .get
         .parse(Seq("maven"), Seq(scanned))
       assertEquals(missingOut, Seq.empty)
+      assertEquals(warnings.toList, Nil)
       assertEquals(debugs.size, 1)
       assert(
         debugs.head.contains("3 Maven artifact JAR(s) not found locally"),

@@ -790,7 +790,6 @@ class BazelMbtLspSuite
             |      "dependencyModules": [
             |        "org.jsoup:jsoup:1.21.1"
             |      ],
-            |      "scalaVersion": "2.13.18",
             |      "dependsOn": [],
             |      "classDirectories": []
             |    },
@@ -803,7 +802,6 @@ class BazelMbtLspSuite
             |      "dependencyModules": [
             |        "org.jsoup:jsoup:1.21.1"
             |      ],
-            |      "scalaVersion": "2.13.18",
             |      "dependsOn": [
             |        "//lib"
             |      ],

@@ -69,6 +69,20 @@ class FileChanges(
     }
   }
 
+  /**
+   * Fingerprints are recorded before compilation finishes, so if it didn't
+   * succeed we need to forget them and mark the targets as dirty again.
+   * Otherwise saving the same content again would not retry the compilation.
+   */
+  def compilationCancelled(ids: Seq[BuildTargetIdentifier]): Unit = {
+    val cancelled = ids.toSet
+    for {
+      path <- previousSignatures.keys
+      if buildTargets.inverseSources(path).exists(cancelled)
+    } previousSignatures.remove(path)
+    dirtyBuildTargets.addAll(ids)
+  }
+
   def willCompile(ids: Seq[BuildTargetIdentifier]): Unit =
     buildTargets
       .buildTargetTransitiveDependencies(ids.toList)
@@ -80,11 +94,13 @@ class FileChanges(
       assumeDidNotChange: Boolean = false,
   ): Future[Option[BuildTargetIdentifier]] = {
     expand(path).map(
-      _.filter(bt =>
-        userConfig().buildOnFocus && dirtyBuildTargets.contains(
-          bt
-        ) || (!assumeDidNotChange && didContentChange(path, fingerprint, bt))
-      )
+      _.filter { bt =>
+        // Always check for changes first, since it also marks the inverse
+        // dependencies as dirty, even if the target itself is already dirty
+        val didChange =
+          !assumeDidNotChange && didContentChange(path, fingerprint, bt)
+        didChange || userConfig().buildOnFocus && dirtyBuildTargets.contains(bt)
+      }
     )
   }
 

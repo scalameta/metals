@@ -29,6 +29,9 @@ class GradleRepositoriesTest extends BaseSuite {
     "default",
     Embedded.repositories,
     s"""|  repositories {
+        |    maven {
+        |      url "https://maven-central.storage-download.googleapis.com/maven2"
+        |    }
         |    mavenCentral()
         |    ivy {
         |      url "${userHomeString + ".ivy2/local"}"

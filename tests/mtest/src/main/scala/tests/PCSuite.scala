@@ -16,6 +16,7 @@ import scala.meta.internal.mtags.Mtags
 import scala.meta.io.AbsolutePath
 
 import coursierapi.Fetch
+import coursierapi.MavenRepository
 import coursierapi.Repository
 import munit.Assertions.fail
 import org.eclipse.lsp4j.MarkupContent
@@ -31,7 +32,11 @@ trait PCSuite {
   protected val workspace = new TestingWorkspaceSearch
 
   protected val allRepos: Seq[Repository] =
-    Repository.defaults().asScala.toSeq
+    List(
+      MavenRepository.of(
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      )
+    ) ++ Repository.defaults().asScala.toSeq
 
   protected def createFetch(): Fetch =
     Fetch.create().withRepositories(allRepos: _*)

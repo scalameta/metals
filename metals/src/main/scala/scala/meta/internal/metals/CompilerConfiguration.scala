@@ -151,6 +151,9 @@ class CompilerConfiguration(
 
   sealed trait MtagsPresentationCompiler {
     protected def awaitCompiler: PresentationCompiler
+    // Observation and cleanup must not wait for a classpath, create a fallback,
+    // or renew an idle compiler's last-access timestamp.
+    def current: Option[PresentationCompiler]
     def shutdown(): Unit
     @volatile var lastAccessedMs: Long = time.currentMillis()
     final def await: PresentationCompiler = {
@@ -171,6 +174,7 @@ class CompilerConfiguration(
           classpath.asJava,
           List.empty[String].asJava,
         )
+    def current: Option[PresentationCompiler] = Some(pc)
     protected def awaitCompiler: PresentationCompiler = pc
     export pc.shutdown
   }
@@ -223,6 +227,7 @@ class CompilerConfiguration(
     }
 
     export standalone.shutdown
+    def current: Option[PresentationCompiler] = Some(standalone)
     protected def awaitCompiler: PresentationCompiler = standalone
   }
 
@@ -305,6 +310,10 @@ class CompilerConfiguration(
         .asJava
       newCompiler(embedded.scalaLibraries(scalaVersion), () => sourceItems())
     }
+
+    def current: Option[PresentationCompiler] = Option(
+      presentationCompilerRef.get()
+    )
 
     protected def awaitCompiler: PresentationCompiler = {
       val compilerConfig = config.initialConfig.compilers
