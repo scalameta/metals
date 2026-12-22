@@ -109,7 +109,8 @@ object McpDoctorPrinter {
     }
     val indexLine = setup.referenceIndex.map { index =>
       val disk =
-        if (index.persistentCache) "also cached on disk" else "memory only"
+        if (index.persistentCache) "disk cache enabled"
+        else "disk cache disabled"
       s"Reference index (MBT): ${index.cachedDocuments} of at most ${index.maxCachedDocuments} semanticdb documents in memory, $disk"
     }
     val lines =

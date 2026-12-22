@@ -32,7 +32,7 @@ object DoctorBuildSetup {
  * @param cachedDocuments semanticdb documents of the MBT reference provider
  *        currently kept in memory
  * @param maxCachedDocuments the most documents kept in memory
- * @param persistentCache whether the documents are also cached on disk
+ * @param persistentCache whether the disk cache of the documents is enabled
  */
 final case class DoctorReferenceIndex(
     cachedDocuments: Int,
