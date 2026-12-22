@@ -669,19 +669,12 @@ final class Doctor(
     if (diagnostics.hasCompilationErrors(targetId))
       DoctorStatus.error
     else {
-      val scalaTargetMaybe = buildTargets.scalaTarget(targetId)
-
-      val dependenciesCompile =
-        scalaTargetMaybe.flatMap {
-          _.info.getDependencies().asScala.collectFirst { buildId =>
-            diagnostics.hasCompilationErrors(buildId)
-          }
-        }.isEmpty
-
+      // Best effort compilation is only a problem if some upstream target fails
+      val isBestEffort =
+        buildTargets.scalaTarget(targetId).exists(_.isBestEffort)
       if (
-        scalaTargetMaybe
-          .map(_.isBestEffort)
-          .getOrElse(false) && !dependenciesCompile
+        isBestEffort &&
+        diagnostics.upstreamTargetsWithCompilationErrors(targetId).nonEmpty
       ) DoctorStatus.alert
       else DoctorStatus.check
     }

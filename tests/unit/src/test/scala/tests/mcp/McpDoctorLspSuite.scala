@@ -29,6 +29,7 @@ class McpDoctorLspSuite extends BaseLspSuite("mcp-doctor") with McpTestUtils {
       out <- client.doctor()
       _ = assert(out.contains("## Build setup"), out)
       _ = assert(out.contains("Healthy build targets"), out)
+      _ = assert(out.contains("No build tool detected by Metals"), out)
       _ = assert(!out.contains("Build targets with problems"), out)
       _ = assert(!out.contains("## Suggested next steps"), out)
       _ <- client.shutdown()
@@ -140,6 +141,7 @@ class McpDoctorLspSuite extends BaseLspSuite("mcp-doctor") with McpTestUtils {
       _ = assert(out.contains("Build server: "), out)
       _ = assert(out.contains("scala-cli"), out)
       _ = assert(!out.contains("compilation: ERROR"), out)
+      _ = assert(!out.contains("best-effort"), out)
       _ <- client.shutdown()
     } yield ()
   }

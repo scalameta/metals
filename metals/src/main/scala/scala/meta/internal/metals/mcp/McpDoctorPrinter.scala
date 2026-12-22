@@ -80,7 +80,11 @@ object McpDoctorPrinter {
 
   private def buildSetup(setup: DoctorBuildSetup, nowMillis: Long): String = {
     val tools =
-      if (setup.buildTools.isEmpty) List("No build tool detected")
+      if (setup.buildTools.isEmpty && setup.buildServer.isDefined)
+        List(
+          "No build tool detected by Metals, the build comes from the connected build server"
+        )
+      else if (setup.buildTools.isEmpty) List("No build tool detected")
       else
         "Detected build tools:" ::
           setup.buildTools.map(tool => s"- ${buildTool(tool)}")
