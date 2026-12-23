@@ -7,6 +7,8 @@ import java.nio.file.Paths
 import java.util as ju
 import javax.annotation.Nullable
 
+import scala.collection.immutable.ArraySeq
+
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.io.AbsolutePath
 
@@ -45,12 +47,7 @@ case class MbtBuild(
     new bsp4j.DependencyModulesResult(
       mbtTargets
         .filter(_.dependencyModules.nonEmpty)
-        .map { target =>
-          new bsp4j.DependencyModulesItem(
-            target.id,
-            target.dependencyModules.map(_.asBsp).asJava,
-          )
-        }
+        .map(_.dependencyModulesItem)
         .asJava
     )
 
@@ -120,7 +117,7 @@ case class MbtBuild(
           ),
           scalacOptions = namespace.getScalacOptions.asScala.toSeq,
           javacOptions = namespace.getJavacOptions.asScala.toSeq,
-          dependencyModules = nsModules,
+          dependencyModules = ArraySeq.from(nsModules),
           scalaVersion = Option(namespace.scalaVersion),
           javaHome = Option(namespace.javaHome),
           dependsOn = dependsOnIds,
@@ -206,6 +203,7 @@ object MbtBuild {
             s"mbt-build: ignoring invalid dependency module ID '${module.id}'. Expected format: 'organization:name:version'."
           )
         }
+        shareModuleIds(build)
         Snapshot(
           build.copy(dependencyModules = validModules.asJava),
           Some(digest),
@@ -216,6 +214,20 @@ object MbtBuild {
     case e: Exception =>
       scribe.warn(s"Failed to parse MBT build from JSON file '$file'", e)
       Snapshot(empty, None)
+  }
+
+  /**
+   * Gson allocates a new string for every module reference in every namespace.
+   * Replace them with the ID of the referenced module, so that memory use
+   * depends on the number of unique modules.
+   */
+  private def shareModuleIds(build: MbtBuild): Unit = {
+    val sharedIds =
+      build.getDependencyModules().asScala.map(m => m.id -> m.id).toMap
+    for {
+      namespace <- build.getNamespaces.values.asScala
+      ids <- Option(namespace.dependencyModules)
+    } ids.replaceAll(id => sharedIds.getOrElse(id, id))
   }
 
   def namespaceTargetId(name: String): String = {
