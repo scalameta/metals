@@ -442,7 +442,7 @@ class FlatMapToForComprehensionCodeAction(
     perhapsPatAndNextQual
       .map { (pat, nextCondition) =>
         val term = turnPatToTerm(pat)
-        val (elems, maybeYieldTerm): (List[Enumerator], Option[Term]) =
+        val (elems, maybeYieldTerm) =
           perhapsLastPat match {
             case Some(lastPat) => // there was an iteration before it.
               term match {
