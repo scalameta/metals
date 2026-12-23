@@ -661,22 +661,28 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
     // remove cached symbols from Jars
     // that are not used
     val usedJars = mutable.HashSet.empty[AbsolutePath]
-    val isVisited = new ju.HashSet[String]()
+    // The same sources are usually repeated in many targets, so only keep data
+    // for the unique ones.
+    val visitedPaths = mutable.HashMap.empty[String, AbsolutePath]
+    var cacheHits = 0
+    var cacheMisses = 0
 
-    val result = for {
+    for {
       item <- dependencySources.getItems.asScala
-      sourceUri <- Option(item.getSources).toList.flatMap(_.asScala)
-      path = sourceUri.toAbsolutePath
-      _ = data.addDependencySource(path, item.getTarget)
-      if !isVisited.contains(sourceUri)
-    } yield {
-      progress.progress = progress.progress + 1
-      isVisited.add(sourceUri)
-      processDependencyPath(path, item.getTarget, usedJars, sourceUri)
-    }
-    val (cacheHits, cacheMisses) = result.foldLeft((0, 0)) {
-      case ((cacheHits, cacheMisses), (cacheHit, cacheMiss)) =>
-        (cacheHits + cacheHit, cacheMisses + cacheMiss)
+      sources <- Option(item.getSources)
+      sourceUri <- sources.asScala
+    } {
+      val isFirstVisit = !visitedPaths.contains(sourceUri)
+      val path =
+        visitedPaths.getOrElseUpdate(sourceUri, sourceUri.toAbsolutePath)
+      data.addDependencySource(path, item.getTarget)
+      if (isFirstVisit) {
+        progress.progress = progress.progress + 1
+        val (hits, misses) =
+          processDependencyPath(path, item.getTarget, usedJars, sourceUri)
+        cacheHits += hits
+        cacheMisses += misses
+      }
     }
     metrics.recordEvent(
       new Event()

@@ -6,6 +6,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.util as ju
 
+import scala.collection.immutable.ArraySeq
 import scala.util.Properties
 
 import scala.meta.internal.metals.Directories
@@ -40,11 +41,19 @@ case class MbtTarget(
     workspace.resolve(".metals/mbt-out").createDirectories()
   }
 
-  private lazy val classpathEntries: Seq[String] =
-    dependencyModules.flatMap(_.jarUri.map(_.toString))
-
+  // There can be thousands of targets with hundreds of modules each, so the
+  // lists below are array-backed, computed once per target, and only hold
+  // references to data owned by the shared `MbtDependencyModule` instances.
   private lazy val classpath: ju.List[String] =
-    classpathEntries.asJava
+    ArraySeq.from(dependencyModules.flatMap(_.jarUri.map(_.toString))).asJava
+
+  private lazy val dependencySources: ju.List[String] =
+    ArraySeq
+      .from(dependencyModules.flatMap(_.sourcesURI.map(_.toString)).distinct)
+      .asJava
+
+  private lazy val bspDependencyModules: ju.List[bsp4j.DependencyModule] =
+    ArraySeq.from(dependencyModules.map(_.asBsp)).asJava
 
   private def baseDirectory(workspace: AbsolutePath): AbsolutePath =
     workspace
@@ -218,16 +227,10 @@ case class MbtTarget(
     )
 
   def dependencySourcesItem: bsp4j.DependencySourcesItem =
-    new bsp4j.DependencySourcesItem(
-      id,
-      dependencyModules.flatMap(_.sourcesURI.map(_.toString)).distinct.asJava,
-    )
+    new bsp4j.DependencySourcesItem(id, dependencySources)
 
   def dependencyModulesItem: bsp4j.DependencyModulesItem =
-    new bsp4j.DependencyModulesItem(
-      id,
-      dependencyModules.map(_.asBsp).asJava,
-    )
+    new bsp4j.DependencyModulesItem(id, bspDependencyModules)
 
 }
 
