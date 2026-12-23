@@ -102,7 +102,7 @@ object MetalsPlugin extends AutoPlugin {
         val configurations =
           allConfigurations.map(_.name).filter(existing.contains).mkString(",")
         List(
-          "com.sourcegraph" % "semanticdb-javac" % BuildInfo.javaSemanticdbVersion % configurations
+          "org.scalameta" % "semanticdb-javac" % BuildInfo.metalsVersion % configurations
         )
       } else
         Nil

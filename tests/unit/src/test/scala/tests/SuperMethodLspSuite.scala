@@ -234,6 +234,37 @@ class SuperMethodLspSuite extends BaseLspSuite("gotosupermethod") {
     checkSuperMethod(code)
   }
 
+  test("java-nearest-super-method") {
+    val code =
+      """
+        |package a;
+        |interface Contract { void <<1->0>>run(); }
+        |interface OtherContract { void <<2->0>>run(); }
+        |interface HasHash { int <<3->0>>hashCode(); }
+        |class Parent implements Contract { @Override public void <<4->1>>run() {} }
+        |class Child extends Parent implements OtherContract { @Override public void <<5->4>>run() {} }
+        |class Hashed implements HasHash { @Override public int <<6->3>>hashCode() { return 1; } }
+        |""".stripMargin
+    val path = "a/src/main/java/a/A.java"
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{ "a": {} }
+            |/$path
+            |${strip(code)}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(path)
+      _ = assertNoDiagnostics()
+      (context, assertions) = parseWithUri(
+        code,
+        server.toPath(path).toURI.toString,
+      )
+      result <- server.assertGotoSuperMethod(assertions, context)
+    } yield result
+  }
+
   def toLenseString(lens: CodeLens): String = {
     s"""|${lens.getCommand.getCommand}:${lens.getCommand.getTitle}
         |""".stripMargin
