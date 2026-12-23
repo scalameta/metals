@@ -336,8 +336,13 @@ class MbtReferenceProvider(
       queryRange: l.Position,
       path: AbsolutePath,
   ): Seq[s.SymbolOccurrence] = {
-    val requestDoc = cache.indexSingle(path)
-    this.enclosingOccurrences(requestDoc, queryRange)
+    cache
+      .cached(path)
+      .map(this.enclosingOccurrences(_, queryRange))
+      .filter(_.exists(_.symbol.isGlobal))
+      .getOrElse(
+        this.enclosingOccurrences(cache.indexSingle(path), queryRange)
+      )
   }
 
   def textDocument(
@@ -355,7 +360,8 @@ class MbtReferenceProvider(
       path: AbsolutePath,
       enclosingRange: l.Range,
   ): Seq[(s.SymbolOccurrence, Option[l.Location])] = {
-    val doc = cache.indexSingle(path)
+    // only looks at global symbols
+    val doc = cache.cached(path).getOrElse(cache.indexSingle(path))
     val definitions = doc.occurrences
       .filter(occ => occ.role.isDefinition && occ.symbol.endsWith(")."))
       .flatMap(occ => occ.range.map(r => occ.symbol -> r.toLocation(doc.uri)))
@@ -599,10 +605,6 @@ class MbtReferenceProvider(
         addLocation(matchSymbol, occ.symbol, range, doc)
       }
 
-      processSynthetics(doc)
-    }
-
-    def processSynthetics(doc: s.TextDocument): Unit = {
       for {
         synthetic <- doc.synthetics
         if includeSynthetics(synthetic)
@@ -629,23 +631,11 @@ class MbtReferenceProvider(
     while (remaining.hasNext && !timer.hasElapsed(timeout)) {
       val candidates = remaining.next()
       val docTimer = new Timer(time)
-      val docs = cache.referenceCandidates(candidates)
+      val docs = cache.index(candidates).documents
       scribe.info(
         s"references: indexed ${candidates.length} candidates in $docTimer"
       )
-      docs.foreach {
-        case doc: s.TextDocument => processDoc(doc)
-        case index: ReferenceIndex =>
-          val doc = index.document
-          val matches =
-            if (doc.language.isScala) scalaMatchingOccurrence
-            else javaMatchingOccurrence
-          index.foreachMatch(matches, includeDefinition) {
-            (matched, symbol, range) =>
-              addLocation(matched, symbol, range, doc)
-          }
-          processSynthetics(doc)
-      }
+      docs.foreach(processDoc)
       processedCandidates += candidates.length
       taskProgress.update(processedCandidates, totalCandidates)
     }
@@ -729,7 +719,10 @@ class MbtReferenceProvider(
     } yield info.symbol).toSeq
   }
 
-  private type CachedDocument = s.TextDocument | ReferenceIndex
+  /**
+   * @param isComplete false if the document was reduced by [[GlobalTextDocument]]
+   */
+  private case class CachedDocument(doc: s.TextDocument, isComplete: Boolean)
 
   // NOTE: this cache is similar to InteractiveSemanticdbs and it makes sense to
   // extract it out to a reused class. InteractiveSemanticdbs is used in a lot
@@ -805,31 +798,54 @@ class MbtReferenceProvider(
         }
     }
 
+    /** Returns the full document, including all local symbols. */
     def indexSingle(path: AbsolutePath): s.TextDocument = {
-      index(Seq(path)).documents.headOption.getOrElse {
+      load(Seq(path), requireComplete = true).headOption.getOrElse {
         scribe.warn(s"references: no document found for $path")
         s.TextDocument()
       }
     }
-    def index(paths: Seq[AbsolutePath]): s.TextDocuments =
-      s.TextDocuments(documents = load(paths, referencesOnly = false).collect {
-        case doc: s.TextDocument => doc
-      })
 
-    def referenceCandidates(paths: Seq[AbsolutePath]): Seq[CachedDocument] =
-      load(paths, referencesOnly = true)
+    /**
+     * Returns documents that might be missing data about local symbols, see
+     * [[GlobalTextDocument]].
+     */
+    def index(paths: Seq[AbsolutePath]): s.TextDocuments =
+      s.TextDocuments(documents = load(paths, requireComplete = false))
+
+    /**
+     * Returns an up to date document only if it's already in memory. It might be
+     * missing data about local symbols, see [[GlobalTextDocument]].
+     */
+    def cached(path: AbsolutePath): Option[s.TextDocument] =
+      for {
+        entry <- Option(cache.get(path))
+        if path.exists || buffers.contains(path)
+        if entry.doc.md5 == MD5.compute(path.toInputFromBuffers(buffers).text)
+      } yield entry.doc
 
     private def load(
         paths: Seq[AbsolutePath],
-        referencesOnly: Boolean,
-    ): Seq[CachedDocument] = {
-      val docs = Buffer.empty[CachedDocument]
+        requireComplete: Boolean,
+    ): Seq[s.TextDocument] = {
+      val docs = Buffer.empty[s.TextDocument]
 
       def remember(path: AbsolutePath, doc: s.TextDocument): Unit = {
-        val entry = if (referencesOnly) ReferenceIndex(doc) else doc
-        cache.put(path, entry)
-        docs += entry
+        val loaded =
+          if (requireComplete) CachedDocument(doc, isComplete = true)
+          else CachedDocument(GlobalTextDocument(doc), isComplete = false)
+        // A concurrent request might have already stored the complete document.
+        val stored = cache.merge(
+          path,
+          loaded,
+          (existing, loaded) =>
+            if (existing.isComplete && existing.doc.md5 == loaded.doc.md5)
+              existing
+            else loaded,
+        )
+        docs += stored.doc
       }
+
       val pathsWithMd5 = paths.collect {
         case path if path.exists || buffers.contains(path) =>
           val input = path.toInputFromBuffers(buffers)
@@ -839,12 +855,10 @@ class MbtReferenceProvider(
 
       val toIndex = pathsWithMd5.filter { (path, md5) =>
         Option(cache.get(path)) match {
-          case Some(index: ReferenceIndex)
-              if referencesOnly && index.document.md5 == md5 =>
-            docs += index
-            false
-          case Some(doc: s.TextDocument) if doc.md5 == md5 =>
-            docs += doc
+          case Some(entry)
+              if entry.doc.md5 == md5 &&
+                (entry.isComplete || !requireComplete) =>
+            docs += entry.doc
             false
           case _ =>
             loadFromDisk(path, md5) match {
