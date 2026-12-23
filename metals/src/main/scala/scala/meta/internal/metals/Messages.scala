@@ -244,14 +244,14 @@ object Messages {
   }
 
   object ChooseBuildServer {
-    def bsp: MessageActionItem = new MessageActionItem("Use BSP")
-    def mbt: MessageActionItem = new MessageActionItem("Use MBT")
+    def bsp: MessageActionItem = new MessageActionItem("With build server")
+    def mbt: MessageActionItem = new MessageActionItem("Standalone mode only")
     def notNow: MessageActionItem = Messages.notNow
 
     def params(buildToolName: String): ShowMessageRequestParams = {
       val params = new ShowMessageRequestParams()
       params.setMessage(
-        s"New $buildToolName workspace detected. Which build server would you like to use?"
+        s"New $buildToolName workspace detected. Would you like to use a build server?"
       )
       params.setType(MessageType.Info)
       params.setActions(List(bsp, mbt, notNow).asJava)
