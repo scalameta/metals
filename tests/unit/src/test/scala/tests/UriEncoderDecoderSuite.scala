@@ -107,4 +107,38 @@ class UriEncoderDecoderSuite extends BaseSuite {
     }
   }
 
+  for {
+    (name, toJarUri) <- List[(String, String => String)](
+      "encoded-separator" -> (path => s"jar:$path%21/"),
+      "literal-separator" -> (path => s"jar:$path!/"),
+      "empty-authority" -> (path => s"jar://$path!/"),
+    )
+  } test(s"jar-uri-without-file-scheme-$name") {
+    val dir = Files.createTempDirectory("metals-9227").resolve("a b+1")
+    Files.createDirectories(dir)
+    val zip = dir.resolve("src.zip")
+    val entry = "java.base/java/util/Optional.java"
+    val content = "package java.util;\nclass Optional {}\n"
+
+    val out = new ZipOutputStream(Files.newOutputStream(zip))
+    try {
+      out.putNextEntry(new ZipEntry(entry))
+      out.write(content.getBytes(StandardCharsets.UTF_8))
+      out.closeEntry()
+    } finally out.close()
+
+    val nio = (toJarUri(zip.toUri.getRawPath) + entry).toAbsolutePath.toNIO
+    try {
+      assertEquals(nio.toString, s"/$entry")
+      assertNoDiff(
+        new String(Files.readAllBytes(nio), StandardCharsets.UTF_8),
+        content,
+      )
+    } finally {
+      nio.getFileSystem.close()
+      Files.deleteIfExists(zip)
+      Files.deleteIfExists(dir)
+    }
+  }
+
 }
