@@ -1482,12 +1482,14 @@ object UserConfigurationOptions {
         ),
         IntConfigurationOption.forConfig[MbtConfig](
           key = "semanticdb-cache-max-size",
-          defaultValue = Int.MaxValue,
+          defaultValue = MbtConfig.DefaultSemanticdbCacheMaxSize,
           example = """2000""",
           title = "Semanticdb cache maximum size",
           description =
             """|Maximum number of semanticdb documents to keep in the in-memory cache.
                |When this limit is exceeded, the least recently used documents are evicted.
+               |The default should keep the cache at around 3GB at most, lower it if Metals is
+               |running with a smaller heap.
                |""".stripMargin,
         )(
           _.semanticdbCacheMaxSize,

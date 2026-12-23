@@ -1,10 +1,13 @@
 package tests.mbt
 
 import scala.meta.internal.metals.InitializationOptions
+import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.config.AutoImportBuildKind
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.mbt.MbtBuildServer
+import scala.meta.internal.semanticdb.Scala.*
 
+import org.eclipse.lsp4j as l
 import tests.BuildInfo
 import tests.TestingServer
 
@@ -58,6 +61,107 @@ trait ScalaReferenceSpec { this: BaseMbtReferenceSuite =>
        |  "b": {"dependsOn": ["a"]}
        |}
        |""".stripMargin
+  }
+
+  testLSP("implicit-argument") {
+    cleanWorkspace()
+    val a = "a/src/main/scala/a/A.scala"
+    val b = "a/src/main/scala/a/B.scala"
+    for {
+      _ <- initialize(
+        s"""
+           |$baseInit
+           |/$a
+           |package a
+           |object A {
+           |  implicit def evidence: String = "value"
+           |  def apply(i: Int)(implicit s: String): Int = i
+           |}
+           |/$b
+           |package a
+           |import A.evidence
+           |object B {
+           |  val value = A(1)
+           |}
+           |""".stripMargin
+      )
+      _ <- server.didOpenAndFocus(a)
+      _ <- server.assertReferencesSubquery(
+        a,
+        "def evid@@ence",
+        """|a/src/main/scala/a/A.scala:3:16: reference
+           |  implicit def evidence: String = "value"
+           |               ^^^^^^^^
+           |a/src/main/scala/a/B.scala:2:10: reference
+           |import A.evidence
+           |         ^^^^^^^^
+           |a/src/main/scala/a/B.scala:4:15: reference
+           |  val value = A(1)
+           |              ^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // The anonymous class created for a lambda is defined at the whole lambda, so
+  // looking up a position inside should give the same result whether the document
+  // was cached as a reference candidate or loaded in full.
+  testLSP("local-overlapping-global") {
+    cleanWorkspace()
+    val a = "a/src/main/scala/a/A.scala"
+    val b = "a/src/main/scala/a/B.scala"
+    val onCount = new l.Position(3, 10)
+    val inLambda = new l.Position(4, 40)
+    for {
+      _ <- initialize(
+        s"""
+           |$baseInit
+           |/$a
+           |package a
+           |object A {
+           |  def identity(i: Int): Int = i
+           |}
+           |/$b
+           |package a
+           |object B {
+           |  def run(): Any = {
+           |    val count = A.identity(1)
+           |    val r: Runnable = () => println(A.identity(2)); r
+           |  }
+           |}
+           |""".stripMargin
+      )
+      _ <- server.didOpenAndFocus(a)
+      _ <- server.assertReferencesSubquery(
+        a,
+        "def ident@@ity",
+        """|a/src/main/scala/a/A.scala:3:7: reference
+           |  def identity(i: Int): Int = i
+           |      ^^^^^^^^
+           |a/src/main/scala/a/B.scala:4:19: reference
+           |    val count = A.identity(1)
+           |                  ^^^^^^^^
+           |a/src/main/scala/a/B.scala:5:39: reference
+           |    val r: Runnable = () => println(A.identity(2)); r
+           |                                      ^^^^^^^^
+           |""".stripMargin,
+      )
+      path = server.toPath(b)
+      provider = server.server.mbtReferenceProvider
+      fromCandidate = provider.enclosingOccurrences(inLambda, path)
+      // there is no global symbol there, so it needs the full document
+      local = provider.enclosingOccurrences(onCount, path)
+      allOccurrences = provider
+        .textDocument(path)
+        .occurrences
+        .filter(_.encloses(inLambda))
+      fromFull = provider.enclosingOccurrences(inLambda, path)
+    } yield {
+      assert(allOccurrences.exists(_.symbol.isLocal), allOccurrences)
+      assert(allOccurrences.exists(_.symbol.isGlobal), allOccurrences)
+      assertEquals(fromCandidate, fromFull)
+      assertEquals(local.map(_.symbol.isLocal), Seq(true))
+    }
   }
 
   testLSP("field") {
