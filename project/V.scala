@@ -57,7 +57,7 @@ object V {
 
   val mavenBloop = "2.0.5"
 
-  val mill = "1.4.1"
+  val mill = "1.4.2"
 
   // use from project/plugins.sbt
   val mdoc = _root_.mdoc.BuildInfo.version
