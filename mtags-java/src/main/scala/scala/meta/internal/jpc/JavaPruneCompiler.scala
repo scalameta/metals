@@ -89,7 +89,8 @@ class JavaPruneCompiler(
   def compileOptions(
       files: List[PruneJavaFile],
       classpath: Seq[Path] = Nil,
-      extraOptions: List[String] = Nil
+      extraOptions: List[String] = Nil,
+      referenceMethod: Option[String] = None
   ): List[String] = {
     val options = List.newBuilder[String]
     options ++= List(
@@ -104,7 +105,8 @@ class JavaPruneCompiler(
       "",
       "-proc:none"
     )
-    val processedExtraOptions = processExtraOptions(extraOptions, files)
+    val processedExtraOptions =
+      processExtraOptions(extraOptions, files, referenceMethod)
     // Always pass -classpath explicitly, even when empty: an absent
     // -classpath makes javac fall back to the host JVM's own
     // java.class.path, leaking our own runtime dependencies into the
@@ -273,7 +275,12 @@ class JavaPruneCompiler(
       result
     }
     val store = new JavaCompileTaskListener()
-    val options = compileOptions(files, classpath, extraOptions)
+    val method = params.head.javaReferenceMethod()
+    val referenceMethod = Option.when(
+      method.isPresent && params.forall(_.javaReferenceMethod() == method)
+    )(method.get())
+    val options =
+      compileOptions(files, classpath, extraOptions, referenceMethod)
     cache.getTask(options, files.map(_.source)) {
       val context = hotContext()
       val task =
@@ -342,7 +349,8 @@ class JavaPruneCompiler(
 
   private def processExtraOptions(
       extraOptions: List[String],
-      files: List[PruneJavaFile]
+      files: List[PruneJavaFile],
+      referenceMethod: Option[String]
   ): List[String] = {
     val options = List.newBuilder[String]
     if (headerCompiler == null) {
@@ -355,7 +363,9 @@ class JavaPruneCompiler(
     val headerCompilerOption = files.iterator
       .map(file => "-keep-bodies:" + file.source.getName())
       .mkString("-Xplugin:MetalsHeaderCompiler ", " ", "")
-    options += headerCompilerOption
+    options += referenceMethod.fold(headerCompilerOption)(name =>
+      s"$headerCompilerOption -reference-method:$name"
+    )
     var isAnnotationPath = false
     var processorPathPresent = false
     extraOptions.foreach { extraOption =>
