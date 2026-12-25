@@ -15,6 +15,44 @@ class MbtReferenceSuite extends MbtReferenceSpec {
 
   override def withMbt: Boolean = true
 
+  testLSP("java-reference-queries-share-candidate-files") {
+    cleanWorkspace()
+    val api = "a/src/main/java/a/Api.java"
+    val client = "a/src/main/java/a/Client.java"
+    for {
+      _ <- initialize(
+        s"""|$baseInit
+            |/$api
+            |package a;
+            |public class Api {
+            |  static void first() {}
+            |  static void second() {}
+            |}
+            |/$client
+            |package a;
+            |class Client {
+            |  Client() { Api.first(); }
+            |  Runnable run() { return Api::first; }
+            |  void call() { Api.second(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpenAndFocus(api)
+      first <- server.referencesSubquery(api, "void fi@@rst")
+      second <- server.referencesSubquery(api, "void se@@cond")
+      again <- server.referencesSubquery(api, "void fi@@rst")
+    } yield {
+      def lines(locations: List[org.eclipse.lsp4j.Location]) =
+        locations
+          .filter(_.getUri.endsWith("Client.java"))
+          .map(_.getRange.getStart.getLine)
+          .sorted
+      assertEquals(lines(first), List(2, 3))
+      assertEquals(lines(second), List(4))
+      assertEquals(lines(again), lines(first))
+    }
+  }
+
   override def userConfig: UserConfiguration =
     super.userConfig.copy(
       fallbackScalaVersion = Some(BuildInfo.scalaVersion),
