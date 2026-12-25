@@ -481,12 +481,22 @@ class MbtReferenceProvider(
       overridden <- sym +: info.overriddenSymbols
       if !ignoredSuperSymbols(overridden)
     } yield overridden
+    var incomplete = false
+    def indexCandidates(paths: Seq[AbsolutePath]): Seq[s.TextDocument] = {
+      val docs = cache.index(paths).documents
+      if (docs.size < paths.size) incomplete = true
+      docs
+    }
+    val implementationTimeout = timeout.div(2)
     val implementationMethods =
       (findImplementations(
-        timer,
         // Use maximum half of the timeout for finding implementations
-        timeout.div(2),
-        cache,
+        paths => {
+          if (timer.hasElapsed(implementationTimeout)) {
+            incomplete = true
+            Nil
+          } else indexCandidates(paths)
+        },
         superMembers,
         path,
       ) ++ superMembers).distinct
@@ -525,10 +535,21 @@ class MbtReferenceProvider(
       toQuerySymbols.filter(sym => sym.isGlobal)
     val candidatesList =
       if (enclosingGlobalOccurrences.nonEmpty) {
-        val candidates = sortedCandidates(
+        val indexed = sortedCandidates(
           MbtPossibleReferencesParams(references = toQuerySymbols),
           path,
         )
+        val candidates =
+          if (includeDefinition && path.isJava) {
+            val owners = for {
+              symbol <- enclosingSymbols
+              if symbol.isGlobal
+              location <- mbt.definition(Symbol(symbol).toplevel.value)
+              file = location.getUri.toAbsolutePath
+              if file != path
+            } yield file
+            (indexed ++ owners).distinct
+          } else indexed
         // Fallback mode with no build targets
         if (buildTargets.all.isEmpty) candidates
         else {
@@ -625,17 +646,17 @@ class MbtReferenceProvider(
     while (remaining.hasNext && !timer.hasElapsed(timeout)) {
       val candidates = remaining.next()
       val docTimer = new Timer(time)
-      val docs = cache.index(candidates).documents
+      val docs = indexCandidates(candidates)
       scribe.info(
-        s"references: indexed ${candidates.length} candidates in $docTimer"
+        s"references: indexed ${docs.length} candidates in $docTimer"
       )
       docs.foreach(processDoc)
-      processedCandidates += candidates.length
+      processedCandidates += docs.length
       taskProgress.update(processedCandidates, totalCandidates)
     }
-    val isIncomplete = remaining.hasNext
+    val isIncomplete = incomplete || remaining.hasNext
     if (isIncomplete) {
-      scribe.warn("references timed out, returning partial results")
+      scribe.warn("references incomplete, returning partial results")
       taskProgress.update(
         processedCandidates,
         totalCandidates,
@@ -689,9 +710,7 @@ class MbtReferenceProvider(
   }
 
   private def findImplementations(
-      timer: Timer,
-      timeout: FiniteDuration,
-      cache: TextDocumentCache,
+      indexCandidates: Seq[AbsolutePath] => Seq[s.TextDocument],
       overriddenSymbols: Seq[String],
       path: AbsolutePath,
   ): Seq[String] = {
@@ -705,8 +724,7 @@ class MbtReferenceProvider(
     val isOverridenSymbol = overriddenSymbols.toSet
     (for {
       paths <- groupPathsForIndexing(candidates)
-      if !timer.hasElapsed(timeout)
-      doc <- cache.index(paths).documents
+      doc <- indexCandidates(paths)
       info <- doc.symbols.iterator
       overrideSymbol <- info.overriddenSymbols.iterator
       if isOverridenSymbol(overrideSymbol)
@@ -730,15 +748,16 @@ class MbtReferenceProvider(
       isPersistenceEnabled: () => Boolean,
       maxCacheSize: () => Int,
   ) {
-    private val cache: java.util.Map[AbsolutePath, s.TextDocument] =
+    private case class Entry(sourceVersion: String, doc: s.TextDocument)
+    private val cache: java.util.Map[AbsolutePath, Entry] =
       Collections.synchronizedMap(
-        new JLinkedHashMap[AbsolutePath, s.TextDocument](
+        new JLinkedHashMap[AbsolutePath, Entry](
           16, // initial capacity
           0.75f, // load factor
           true, // accessOrder - enables LRU ordering
         ) {
           override def removeEldestEntry(
-              eldest: java.util.Map.Entry[AbsolutePath, s.TextDocument]
+              eldest: java.util.Map.Entry[AbsolutePath, Entry]
           ): Boolean = size() > maxCacheSize()
         }
       )
@@ -802,16 +821,20 @@ class MbtReferenceProvider(
           path -> md5
       }.toMap
 
+      lazy val javaContext = mbt.javaSourceVersion()
+      def context(path: AbsolutePath) = if (path.isJava) javaContext else ""
       val toIndex = pathsWithMd5.filter { (path, md5) =>
         Option(cache.get(path)) match {
-          case Some(doc) if doc.md5 == md5 =>
+          case Some(Entry(version, doc))
+              if version == context(path) && doc.md5 == md5 =>
             docs += doc
             false
+          case _ if context(path).nonEmpty => true
           case _ =>
             loadFromDisk(path, md5) match {
               case Some(doc) =>
                 docs += doc
-                cache.put(path, doc)
+                cache.put(path, Entry("", doc))
                 false
               case None =>
                 true
@@ -823,16 +846,18 @@ class MbtReferenceProvider(
       } else {
         val needCompiler = Buffer.empty[AbsolutePath]
         for ((path, md5) <- toIndex) {
-          semanticdbs().textDocument(path).toOption match {
-            case Some(doc) if doc.md5 == md5 =>
-              // basic semanticdb uses relative uris
-              val docAdjusted = doc.withUri(path.toURI.toString)
-              docs += docAdjusted
-              cache.put(path, docAdjusted)
-              saveToDisk(path, docAdjusted)
-            case _ =>
-              needCompiler += path
-          }
+          if (context(path).nonEmpty) needCompiler += path
+          else
+            semanticdbs().textDocument(path).toOption match {
+              case Some(doc) if doc.md5 == md5 =>
+                // basic semanticdb uses relative uris
+                val docAdjusted = doc.withUri(path.toURI.toString)
+                docs += docAdjusted
+                cache.put(path, Entry("", docAdjusted))
+                saveToDisk(path, docAdjusted)
+              case _ =>
+                needCompiler += path
+            }
         }
         if (needCompiler.isEmpty) {
           s.TextDocuments(documents = docs.toSeq)
@@ -864,12 +889,14 @@ class MbtReferenceProvider(
             }
           }
           val result = fetchDocs(maxRetries = 3)
+          lazy val currentVersion = mbt.javaSourceVersion()
           for {
             doc <- result
             path <- doc.uri.toAbsolutePathSafe
+            if !path.isJava || currentVersion == javaContext
           } {
-            cache.put(path, doc)
-            saveToDisk(path, doc)
+            cache.put(path, Entry(context(path), doc))
+            if (context(path).isEmpty) saveToDisk(path, doc)
           }
           docs ++= result
           s.TextDocuments(documents = docs.toSeq)

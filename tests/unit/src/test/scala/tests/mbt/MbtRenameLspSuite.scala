@@ -2,12 +2,14 @@ package tests.mbt
 
 import scala.concurrent.Future
 
+import scala.meta.inputs.Input
 import scala.meta.internal.metals.InitializationOptions
 import scala.meta.internal.metals.config.AutoImportBuildKind
 import scala.meta.internal.metals.config.ReferenceProviderConfig
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.mbt.MbtBuildServer
+import scala.meta.internal.metals.mbt.OnDidChangeSymbolsParams
 
 import tests.BaseRenameLspSuite
 import tests.BuildInfo
@@ -40,6 +42,48 @@ class MbtRenameLspSuite extends BaseRenameLspSuite("mbt-rename") {
        |  }
        |}""".stripMargin
 
+  test("java-rename-incomplete-last-batch") {
+    cleanWorkspace()
+    val owner = "a/src/main/java/a/Owner.java"
+    val caller = "a/src/main/scala/b/Caller.scala"
+    val declaration =
+      "package a; public class Owner { public static int value() { return 1; } }"
+    for {
+      _ <- initialize(
+        s"""|/.metals/mbt.json
+            |{}
+            |/$owner
+            |$declaration
+            |""".stripMargin
+      )
+      _ <- server.didOpen(owner)
+      _ <- server.server.mbtSymbolSearch.onDidChangeSymbols(
+        OnDidChangeSymbolsParams(
+          workspace.resolve(caller),
+          Input
+            .VirtualFile(caller, "object Caller { val use = a.Owner.value() }"),
+          symbols = Nil,
+          references = List("value()."),
+          methodSymbols = Nil,
+          overrides = Nil,
+        )
+      )
+      edit <- server.renameToEdit(
+        owner,
+        declaration.replace("value", "@@value"),
+        "renamed",
+      )
+    } yield {
+      assertEquals(
+        TestRanges
+          .renderEditAsString(owner, declaration, edit)
+          .getOrElse(declaration),
+        declaration,
+      )
+      assert(client.workspaceErrorShowMessages.contains("Rename aborted"))
+    }
+  }
+
   List("owner", "caller").foreach { firstSave =>
     test(s"java-unsaved-references-save-$firstSave-first") {
       cleanWorkspace()
@@ -59,7 +103,6 @@ class MbtRenameLspSuite extends BaseRenameLspSuite("mbt-rename") {
           sources: Map[String, String],
           expected: Set[String],
           from: String = owner,
-          renameExpected: Option[Set[String]] = None,
       ) = {
         val query = sources(from).replace(name, s"@@$name")
         val newName = if (name == "original") "renamed" else "finalName"
@@ -77,7 +120,7 @@ class MbtRenameLspSuite extends BaseRenameLspSuite("mbt-rename") {
             val result =
               TestRanges.renderEditAsString(file, code, edits).getOrElse(code)
             val edited =
-              if (renameExpected.getOrElse(expected)(file))
+              if (expected(file))
                 code.replace(name, newName)
               else code
             assertEquals(result, edited)
@@ -104,34 +147,24 @@ class MbtRenameLspSuite extends BaseRenameLspSuite("mbt-rename") {
         _ <- Future.sequence(initial.keys.map(server.didOpen(_)))
         _ <- server.didChange(caller)(_ => double)
         _ <- server.didChange(added)(_ => single)
-        _ <- checkUsages("original", changed, existing)
+        _ <- checkUsages("original", changed, changed.keySet)
         _ <- server.didChange(added)(_ => empty)
         _ <- server.didChange(caller)(_ => call)
         _ <- checkUsages("original", initial, existing)
         _ <- server.didChange(added)(_ => single)
         _ <- server.didClose(added)
         renamed <- checkUsages("original", initial, existing)
-        _ <- server.didChange(owner)(_ => renamed(owner))
         _ <- server.didChange(caller)(_ => renamed(caller))
-        _ <- checkUsages("renamed", renamed, Set(owner))
-        _ <- checkUsages(
-          "renamed",
-          renamed,
-          Set(caller),
-          caller,
-          Some(Set.empty),
-        )
+        _ <- server.referencesSubquery(caller, "obj.@@renamed")
+        _ <- server.didChange(owner)(_ => renamed(owner))
+        _ <- checkUsages("renamed", renamed, existing)
+        _ <- checkUsages("renamed", renamed, existing, caller)
         _ <- server.didSave(if (firstSave == "owner") owner else caller)
-        _ <- checkUsages("renamed", renamed, Set(owner))
+        _ <- checkUsages("renamed", renamed, existing)
+        _ <- checkUsages("renamed", renamed, existing, caller)
         _ <- server.didSave(if (firstSave == "owner") caller else owner)
-        _ <- checkUsages("renamed", renamed, Set(owner))
-        _ <- checkUsages(
-          "renamed",
-          renamed,
-          Set(caller),
-          caller,
-          Some(Set(owner)),
-        )
+        _ <- checkUsages("renamed", renamed, existing)
+        _ <- checkUsages("renamed", renamed, existing, caller)
         removed = renamed.updated(
           caller,
           renamed(caller).replace("obj.renamed()", "0"),
