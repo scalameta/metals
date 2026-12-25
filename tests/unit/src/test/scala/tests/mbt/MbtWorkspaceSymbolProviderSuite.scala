@@ -7,10 +7,12 @@ import scala.concurrent.Await
 import scala.concurrent.ExecutionContext
 import scala.concurrent.duration.*
 
+import scala.meta.internal.metals.Buffers
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.debug.TestFrameworkSymbolRegistry
 import scala.meta.internal.metals.mbt.IndexingStats
+import scala.meta.internal.metals.mbt.MbtPossibleReferencesParams
 import scala.meta.internal.metals.mbt.MbtWorkspaceSymbolProvider
 import scala.meta.io.AbsolutePath
 
@@ -37,15 +39,49 @@ class MbtWorkspaceSymbolSearchSuite extends munit.FunSuite {
       .map(s => s"${s.getKind()} ${s.getName()} ${s.getContainerName()}")
       .mkString("\n")
   }
-  def newProvider(): MbtWorkspaceSymbolProvider =
+  def newProvider(buffers: Buffers = Buffers()): MbtWorkspaceSymbolProvider =
     new MbtWorkspaceSymbolProvider(
       workspace(),
+      buffers = buffers,
       userConfig = () =>
         UserConfiguration.default.copy(
           workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT,
           protobufLspEnabled = false,
         ),
     )(using munitExecutionContext)
+
+  test("buffered-reference-candidates") {
+    val buffers = Buffers()
+    val provider = newProvider(buffers)
+    val caller = workspace().resolve("Caller.java")
+    val other = workspace().resolve("Other.java")
+    val source =
+      "class Caller { int run(Owner obj) { return obj.original(); } }"
+    FileLayout.fromString(
+      s"""|/Caller.java
+          |$source
+          |/Other.java
+          |class Other {}
+          |""".stripMargin,
+      root = workspace(),
+    )
+    Await.result(provider.onDidChange(caller), 10.seconds)
+    Await.result(provider.onDidChange(other), 10.seconds)
+    def candidates(name: String) = provider.possibleReferences(
+      MbtPossibleReferencesParams(references = Seq(s"a/Owner#$name()."))
+    )
+    buffers.put(other, "class Other { int value; }")
+    buffers.put(caller, source.replace("original", "renamed"))
+    assertEquals(candidates("renamed"), Set.empty[AbsolutePath])
+    assertEquals(candidates("original"), Set(caller))
+    buffers.put(caller, source)
+    assertEquals(candidates("original"), Set(caller))
+    buffers.put(caller, source.replace("original", "another"))
+    assertEquals(candidates("another"), Set.empty[AbsolutePath])
+    buffers.remove(caller)
+    assertEquals(candidates("another"), Set.empty[AbsolutePath])
+    assertEquals(candidates("original"), Set(caller))
+  }
 
   test("multi-language") {
     FileLayout.fromString(
