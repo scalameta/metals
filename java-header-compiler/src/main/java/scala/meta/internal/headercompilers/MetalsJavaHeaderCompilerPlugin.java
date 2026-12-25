@@ -1,11 +1,18 @@
 package scala.meta.internal.headercompilers;
 
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.ErroneousTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.PrimitiveTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.Plugin;
 import com.sun.source.util.TaskEvent;
 import com.sun.source.util.TaskListener;
+import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import com.sun.tools.javac.api.BasicJavacTask;
 import com.sun.tools.javac.code.Flags;
@@ -51,6 +58,9 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       if (arg.startsWith("-keep-bodies:")) {
         options.ignoreFiles.add(arg.substring("-keep-bodies:".length()));
       }
+      if (arg.startsWith("-reference-method:")) {
+        options.referenceMethod = arg.substring("-reference-method:".length());
+      }
       if (arg.startsWith("-verbose")) {
         options.verbose = true;
       }
@@ -59,6 +69,7 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
   }
 
   private static class Options {
+    private String referenceMethod;
     private Set<String> ignoreFiles = new HashSet<>();
     private boolean verbose = false;
 
@@ -96,6 +107,12 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       }
       var fileName = event.getCompilationUnit().getSourceFile().getName();
       if (options.isIgnored(fileName)) {
+        if (options.referenceMethod != null) {
+          var context = ((BasicJavacTask) task).getContext();
+          new ReferenceBodyPruner(TreeMaker.instance(context), options.referenceMethod)
+              .scan(event.getCompilationUnit(), null);
+          return;
+        }
         if (options.verbose) {
           System.out.println(
               String.format(
@@ -113,6 +130,67 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       var context = ((BasicJavacTask) task).getContext();
       var translator = new BodyRemoverTranslator(context, trees);
       translator.translate((JCTree) compilationUnit);
+    }
+  }
+
+  private static class ReferenceBodyPruner extends TreeScanner<Void, Void> {
+    private final TreeMaker maker;
+    private final String target;
+
+    ReferenceBodyPruner(TreeMaker maker, String target) {
+      this.maker = maker;
+      this.target = target;
+    }
+
+    @Override
+    public Void visitMethod(MethodTree method, Void unused) {
+      if (method.getBody() == null || method.getReturnType() == null) return null;
+      var references = new PossibleReference(target);
+      references.scan(method.getBody(), null);
+      if (!references.keep) {
+        JCBlock body = (JCBlock) method.getBody();
+        body.stats = List.of(maker.at(body.pos).Throw(maker.Literal(TypeTag.BOT, null)));
+      }
+      return null;
+    }
+  }
+
+  private static class PossibleReference extends TreeScanner<Void, Void> {
+    private final String target;
+    private boolean keep;
+
+    PossibleReference(String target) {
+      this.target = target;
+    }
+
+    @Override
+    public Void visitClass(ClassTree tree, Void unused) {
+      keep = true;
+      return null;
+    }
+
+    @Override
+    public Void visitIdentifier(IdentifierTree tree, Void unused) {
+      if (tree.getName().contentEquals(target)) keep = true;
+      return null;
+    }
+
+    @Override
+    public Void visitMemberSelect(MemberSelectTree tree, Void unused) {
+      if (tree.getIdentifier().contentEquals(target)) keep = true;
+      return super.visitMemberSelect(tree, unused);
+    }
+
+    @Override
+    public Void visitMemberReference(MemberReferenceTree tree, Void unused) {
+      if (tree.getName().contentEquals(target)) keep = true;
+      return super.visitMemberReference(tree, unused);
+    }
+
+    @Override
+    public Void visitErroneous(ErroneousTree tree, Void unused) {
+      keep = true;
+      return null;
     }
   }
 

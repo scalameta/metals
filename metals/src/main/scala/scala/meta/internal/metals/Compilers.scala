@@ -2384,6 +2384,7 @@ class Compilers(
       timeout: Duration,
       useFallbackCompiler: Boolean,
       shouldPruneSemanticdb: Boolean = false,
+      javaReferenceMethod: Option[String] = None,
   ): Future[s.TextDocuments] = {
     def getCompiler(path: AbsolutePath): Option[PresentationCompiler] =
       if (useFallbackCompiler && path.isScalaOrJava)
@@ -2406,6 +2407,8 @@ class Compilers(
             token = cancelToken,
             shouldReturnDiagnostics = true,
             shouldPruneSemanticdb = shouldPruneSemanticdb,
+            javaReferenceMethod =
+              ju.Optional.ofNullable(javaReferenceMethod.orNull),
           )
           (params: VirtualFileParams, adjust, path)
         }

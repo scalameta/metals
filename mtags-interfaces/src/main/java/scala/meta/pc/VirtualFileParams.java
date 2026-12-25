@@ -28,6 +28,10 @@ public interface VirtualFileParams {
     return false;
   }
 
+  default Optional<String> javaReferenceMethod() {
+    return Optional.empty();
+  }
+
   /** This can be used to pass some additional data to the compiler. */
   default Object data() {
     return null;

@@ -622,10 +622,18 @@ class MbtReferenceProvider(
 
     // Process external candidates with progress reporting
     val remaining = groupPathsForIndexing(candidatesList)
+    val methods = javaMatchingOccurrence.keys.map(Symbol(_))
+    val method = methods.headOption.map(_.displayName).filter { name =>
+      requestDoc.language.isJava && isMbtMode &&
+      javax.lang.model.SourceVersion.isIdentifier(name) &&
+      methods.forall(sym =>
+        sym.isMethod && !sym.isConstructor && sym.displayName == name
+      )
+    }
     while (remaining.hasNext && !timer.hasElapsed(timeout)) {
       val candidates = remaining.next()
       val docTimer = new Timer(time)
-      val docs = cache.index(candidates).documents
+      val docs = cache.referenceCandidates(candidates, method).documents
       scribe.info(
         s"references: indexed ${candidates.length} candidates in $docTimer"
       )
@@ -730,15 +738,16 @@ class MbtReferenceProvider(
       isPersistenceEnabled: () => Boolean,
       maxCacheSize: () => Int,
   ) {
-    private val cache: java.util.Map[AbsolutePath, s.TextDocument] =
+    private case class Entry(doc: s.TextDocument, method: Option[String] = None)
+    private val cache: java.util.Map[AbsolutePath, Entry] =
       Collections.synchronizedMap(
-        new JLinkedHashMap[AbsolutePath, s.TextDocument](
+        new JLinkedHashMap[AbsolutePath, Entry](
           16, // initial capacity
           0.75f, // load factor
           true, // accessOrder - enables LRU ordering
         ) {
           override def removeEldestEntry(
-              eldest: java.util.Map.Entry[AbsolutePath, s.TextDocument]
+              eldest: java.util.Map.Entry[AbsolutePath, Entry]
           ): Boolean = size() > maxCacheSize()
         }
       )
@@ -793,7 +802,24 @@ class MbtReferenceProvider(
         s.TextDocument()
       }
     }
-    def index(paths: Seq[AbsolutePath]): s.TextDocuments = {
+    def index(paths: Seq[AbsolutePath]): s.TextDocuments =
+      load(paths, None)
+
+    def referenceCandidates(
+        paths: Seq[AbsolutePath],
+        method: Option[String],
+    ): s.TextDocuments =
+      load(
+        paths,
+        method.filter(_ =>
+          !isPersistenceEnabled() && paths.forall(_.isJavaFilename)
+        ),
+      )
+
+    private def load(
+        paths: Seq[AbsolutePath],
+        method: Option[String],
+    ): s.TextDocuments = {
       val docs = Buffer.empty[s.TextDocument]
       val pathsWithMd5 = paths.collect {
         case path if path.exists || buffers.contains(path) =>
@@ -804,14 +830,15 @@ class MbtReferenceProvider(
 
       val toIndex = pathsWithMd5.filter { (path, md5) =>
         Option(cache.get(path)) match {
-          case Some(doc) if doc.md5 == md5 =>
-            docs += doc
+          case Some(entry)
+              if entry.doc.md5 == md5 && entry.method.forall(method.contains) =>
+            docs += entry.doc
             false
           case _ =>
             loadFromDisk(path, md5) match {
               case Some(doc) =>
                 docs += doc
-                cache.put(path, doc)
+                cache.put(path, Entry(doc))
                 false
               case None =>
                 true
@@ -828,7 +855,7 @@ class MbtReferenceProvider(
               // basic semanticdb uses relative uris
               val docAdjusted = doc.withUri(path.toURI.toString)
               docs += docAdjusted
-              cache.put(path, docAdjusted)
+              cache.put(path, Entry(docAdjusted))
               saveToDisk(path, docAdjusted)
             case _ =>
               needCompiler += path
@@ -847,6 +874,7 @@ class MbtReferenceProvider(
                     // intentionally smaller than the default PC timeout of 20s
                     Duration.ofSeconds(15),
                     useFallbackCompiler = isMbtMode,
+                    javaReferenceMethod = method,
                   ),
                   timeout,
                 )
@@ -868,8 +896,8 @@ class MbtReferenceProvider(
             doc <- result
             path <- doc.uri.toAbsolutePathSafe
           } {
-            cache.put(path, doc)
-            saveToDisk(path, doc)
+            cache.put(path, Entry(doc, method))
+            if (method.isEmpty) saveToDisk(path, doc)
           }
           docs ++= result
           s.TextDocuments(documents = docs.toSeq)
