@@ -1082,10 +1082,6 @@ lazy val mtest = project
         "com.outr" %% "scribe-slf4j2" % V.scribe(scalaVersion.value),
         "io.get-coursier" % "interface" % V.coursierInterfaces,
       ),
-    dependencyOverrides += "org.scala-lang" % "scala-library" % {
-      if (isScala3(CrossVersion.partialVersion(scalaVersion.value))) V.scala213
-      else scalaVersion.value
-    },
     buildInfoPackage := "tests",
     buildInfoObject := "BuildInfoVersions",
     buildInfoKeys := Seq[BuildInfoKey](

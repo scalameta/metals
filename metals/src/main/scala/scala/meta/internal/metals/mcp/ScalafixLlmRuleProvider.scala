@@ -296,7 +296,7 @@ class ScalafixLlmRuleProvider(
         val binaryVersion =
           ScalaVersions.scalaBinaryVersionFromFullVersion(scalaVersion)
         val dependency = ruleDependencyIfNeeded(ruleName, binaryVersion)
-        runScalafixRule(ruleName, List(source), dependency).map(Right(_))
+        runScalafixRule(ruleName, List(source), dependency).map(_ => ())
       case None =>
         Future.failed(new RuntimeException(s"Rule $ruleName not found"))
     }
