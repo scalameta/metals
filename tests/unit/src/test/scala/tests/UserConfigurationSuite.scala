@@ -698,7 +698,7 @@ class UserConfigurationSuite extends BaseSuite {
           |mcp-client                                   string                         ""              MCP Client Name
           |mbt.import-generated-sources                 boolean                        false           Import build tool generated sources.
           |mbt.semanticdb-cache-enabled                 boolean                        false           Enable filesystem-based MBT Semanticdb cache
-          |mbt.semanticdb-cache-max-size                number                         2147483647      Semanticdb cache maximum size
+          |mbt.semanticdb-cache-max-size                number                         6000            Semanticdb cache maximum size
           |mbt.referencesTimeoutSeconds                 number                         20              Number of seconds to wait for references operations in MBT mode
           |fallback-classpath                           [all3rdparty,guessed,mbt,default,none] default         Fallback classpath
           |fallback-sourcepath                          [allSources,none]              allSources      Fallback sourcepath""".stripMargin
@@ -808,7 +808,7 @@ class UserConfigurationSuite extends BaseSuite {
   ) { obtained =>
     assert(obtained.mbt.importGeneratedSources == true)
     assert(obtained.mbt.semanticdbCacheEnabled == false)
-    assert(obtained.mbt.semanticdbCacheMaxSize == Int.MaxValue)
+    assert(obtained.mbt.semanticdbCacheMaxSize == 6000)
   }
 
   checkOK(

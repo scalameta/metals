@@ -99,6 +99,47 @@ class MbtImplementationSuite
     } yield ()
   }
 
+  testLSP("anonymous-class-after-references") {
+    cleanWorkspace()
+    val a = "a/src/main/scala/a/Animal.java"
+    val b = "a/src/main/scala/a/Main.java"
+    for {
+      _ <- initialize(
+        s"""
+           |/metals.json
+           |{
+           |  "a": {}
+           |}
+           |/$a
+           |package a;
+           |public interface Animal {
+           |  String makeSound();
+           |}
+           |/$b
+           |package a;
+           |public class Main {
+           |  public static Animal create() {
+           |    return new Animal() {
+           |      @Override public String makeSound() { return "Woof"; }
+           |    };
+           |  }
+           |}
+           |""".stripMargin
+      )
+      _ <- server.didOpenAndFocus(a)
+      // caches Main.java without most of the local symbols
+      _ <- server.referencesSubquery(a, "interface Anim@@al")
+      _ <- server.assertImplementationsSubquery(
+        a,
+        "String make@@Sound()",
+        """|a/src/main/scala/a/Main.java:5:31: implementation
+           |      @Override public String makeSound() { return "Woof"; }
+           |                              ^^^^^^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
   testLSP("type-variables") {
     cleanWorkspace()
     val a = "a/src/main/scala/a/Foo.java"
