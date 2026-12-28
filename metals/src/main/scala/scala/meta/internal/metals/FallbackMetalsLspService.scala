@@ -38,7 +38,7 @@ class FallbackMetalsLspService(
     initializeParams: InitializeParams,
     override val clientConfig: ClientConfiguration,
     override val statusBar: StatusBar,
-    focusedDocument: () => Option[AbsolutePath],
+    getFocusedDocument: () => Option[AbsolutePath],
     override val shellRunner: ShellRunner,
     override val timerProvider: TimerProvider,
     override val folder: AbsolutePath,
@@ -47,7 +47,7 @@ class FallbackMetalsLspService(
     override val workDoneProgress: WorkDoneProgress,
     bspStatus: BspStatus,
     featureFlags: FeatureFlagProvider,
-    metrics: MonitoringClient,
+    monitoringClient: MonitoringClient,
     moduleStatus: ModuleStatus,
     workspaceFolders: () => Seq[AbsolutePath],
 ) extends MetalsLspService(
@@ -58,7 +58,7 @@ class FallbackMetalsLspService(
       initializeParams,
       clientConfig,
       statusBar,
-      focusedDocument,
+      getFocusedDocument,
       timerProvider,
       folder,
       folderVisibleName,
@@ -67,7 +67,7 @@ class FallbackMetalsLspService(
       workDoneProgress,
       maxScalaCliServers = 10,
       featureFlags,
-      metrics,
+      monitoringClient,
       moduleStatus,
     ) {
 
