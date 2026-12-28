@@ -192,7 +192,11 @@ trait MtagsEnrichments extends ScalametaCommonEnrichments {
         withTryDecode(value)(
           URLDecoder.decode(_, "UTF-8").toAbsolutePath(followSymlink)
         )
-      else if (value.toUpperCase.startsWith("JAR")) {
+      else if (value.toUpperCase.startsWith("JAR:/")) {
+        // some clients leave out "file:" and encode the "!" separator, e.g. "jar:/path/src.zip%21/A.java"
+        val jarPath = value.substring("jar:".length).replace("%21/", "!/")
+        s"jar:file:$jarPath".toAbsolutePath(followSymlink)
+      } else if (value.toUpperCase.startsWith("JAR")) {
         try
           URI
             .create(URIEncoderDecoder.encode(value))
