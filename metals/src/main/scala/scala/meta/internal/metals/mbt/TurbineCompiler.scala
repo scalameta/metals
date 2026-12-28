@@ -334,6 +334,7 @@ class TurbineCompiler[T](
   def createFileManager(
       underlying: StandardJavaFileManager,
       projectClasspathJars: ju.List[Path],
+      bufferedSources: String => Iterable[JavaFileObject] = _ => Nil,
   ): JavaFileManager = {
     // Global inputs need not be present in the latest Turbine result yet.
     // Keep target jars here so they remain available and take precedence over
@@ -346,8 +347,12 @@ class TurbineCompiler[T](
     new TurbineClasspathFileManager(
       underlying,
       () => result,
-      listSourcepath = packageName =>
-        listCombinedSourcepath(packageName, projectClasspath),
+      listSourcepath = packageName => {
+        val buffered = bufferedSources(packageName)
+        val sources = listCombinedSourcepath(packageName, projectClasspath)
+        if (buffered.isEmpty) sources
+        else (buffered ++ sources.asScala).asJava
+      },
       isDeleted,
       projectClasspath,
     )

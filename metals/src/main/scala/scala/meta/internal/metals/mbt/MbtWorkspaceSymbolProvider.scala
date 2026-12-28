@@ -65,6 +65,8 @@ import scala.meta.pc.SymbolSearchVisitor
 
 import com.google.turbine.diag.SourceFile
 import org.eclipse.lsp4j as l
+import scala.meta.inputs.Input.VirtualFile
+import scala.meta.pc.SemanticdbCompilationUnit
 
 case class MbtWorkspaceSymbolSearchParams(
     query: String,
@@ -242,7 +244,60 @@ class MbtWorkspaceSymbolProvider(
     turbineCompiler.scheduleCompile().ignoreValue
   }
 
-  def close(): Unit = {}
+  private class BufferedFile(val file: AbsolutePath, val text: String) {
+    val input: VirtualFile = Input.VirtualFile(file.toURI.toString(), text)
+    val oid: String = OID.fromText(text)
+    lazy val index: Option[IndexedDocument] = try {
+      Some(IndexedDocument.fromInput(file, input, mtags(), dialects.Scala3))
+    } catch {
+      case NonFatal(error) =>
+        scribe.debug(s"Unable to index buffer for $file", error)
+        None
+    }
+    lazy val javaSource: Option[(String, SemanticdbCompilationUnit)] = for {
+      doc <- index.orElse(documents.get(file))
+      pkg <- doc.semanticdbPackages.headOption
+    } yield normalizePackageName(pkg) -> doc.toSemanticdbCompilationUnit(input)
+  }
+
+  private val bufferedFiles = TrieMap.empty[AbsolutePath, BufferedFile]
+
+  private def changedBuffer(file: AbsolutePath): Option[BufferedFile] = {
+    val doc = documents.get(file)
+    def indexable = file.isWorkspaceSource(workspace) &&
+      !metalsOutDir.exists(dir => file.toNIO.startsWith(dir)) &&
+      MbtIndexFilter.included(indexFilters, MbtFileCandidate(file))
+    if (doc.isEmpty && !indexable) None
+    else
+      buffers.get(file).flatMap { text =>
+        val current = bufferedFiles.get(file).filter(_.text == text).getOrElse {
+          val updated = new BufferedFile(file, text)
+          bufferedFiles.put(file, updated)
+          updated
+        }
+        Option.when(doc.forall(_.oid != current.oid))(current)
+      }
+  }
+
+  private def changedJavaBuffers: Iterable[BufferedFile] =
+    for {
+      file <- buffers.open
+      if file.isJava
+      buffer <- changedBuffer(file)
+    } yield buffer
+
+  override def javaSourceVersion(): String = {
+    val changes =
+      changedJavaBuffers.map(buffer => buffer.file.toString + buffer.oid)
+    if (changes.isEmpty) ""
+    else OID.fromText(changes.toSeq.sorted.mkString("\u0000"))
+  }
+
+  def didClose(path: AbsolutePath): Unit = {
+    bufferedFiles.remove(path)
+  }
+
+  def close(): Unit = bufferedFiles.clear()
 
   /**
    * Clears cached Java outlines for a specific proto file.
@@ -623,12 +678,26 @@ class MbtWorkspaceSymbolProvider(
         },
       )
     } else if (userConfig().javaSymbolLoader.isTurbineClasspath) {
-      turbineCompiler.createFileManager(standardFileManager, classpath)
+      turbineCompiler.createFileManager(
+        standardFileManager,
+        classpath,
+        bufferedJavaSources,
+      )
     } else {
       throw new IllegalArgumentException(
         s"unexpected javaSymbolLoader config: ${userConfig().javaSymbolLoader}"
       )
     }
+  }
+
+  private def bufferedJavaSources(
+      packageName: String
+  ): Iterable[JavaFileObject] = {
+    for {
+      buffer <- changedJavaBuffers
+      (pkg, source) <- buffer.javaSource
+      if pkg == packageName
+    } yield source
   }
 
   override def listAllPackages(): ju.Map[String, ju.Set[Path]] = {
@@ -1014,6 +1083,18 @@ class MbtWorkspaceSymbolProvider(
         if hashes.exists(doc.bloomFilter.mightContain)
       } {
         result(path) = ()
+      }
+      for {
+        file <- buffers.open
+        if file.isScalaOrJava
+        buffer <- changedBuffer(file)
+      } {
+        if (
+          buffer.index
+            .forall(index => hashes.exists(index.bloomFilter.mightContain))
+        )
+          result(file) = ()
+        else result.remove(file)
       }
       result.keysIterator.toSet
     }

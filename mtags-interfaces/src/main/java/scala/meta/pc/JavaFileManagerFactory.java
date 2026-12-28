@@ -10,6 +10,10 @@ public interface JavaFileManagerFactory {
   JavaFileManager createFileManager(
       StandardJavaFileManager standardFileManager, List<Path> classpath);
 
+  default String javaSourceVersion() {
+    return "";
+  }
+
   public static final JavaFileManagerFactory EMPTY =
       (standardFileManager, cp) -> standardFileManager;
 }

@@ -143,6 +143,7 @@ class JavaPruneCompiler(
         sources: List[JavaFileObject]
     ): String = {
       val hasher = factory.newStreamingHash64(1234)
+      updateHash(hasher, javaFileManagerFactory.javaSourceVersion())
       options.foreach(option => updateHash(hasher, option))
       sources.foreach(source => {
         updateHash(hasher, source.toUri().toString())
