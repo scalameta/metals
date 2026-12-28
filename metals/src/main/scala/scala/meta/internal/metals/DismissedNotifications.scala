@@ -79,7 +79,7 @@ final class DismissedNotifications(conn: () => Connection, time: Time) {
     }
     def dismiss(whenExpire: Timestamp): Unit = {
       val now = new Timestamp(time.currentMillis())
-      conn().update {
+      val _ = conn().update {
         "insert into dismissed_notification values (?, ?, ?);"
       } { stmt =>
         stmt.setInt(1, id)

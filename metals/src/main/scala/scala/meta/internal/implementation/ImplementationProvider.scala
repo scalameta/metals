@@ -187,7 +187,8 @@ final class ImplementationProvider(
               .toSet
 
         if (sourceFiles.isEmpty) {
-          rc.unsanitized()
+          val _ = rc
+            .unsanitized()
             .create(() =>
               Report(
                 "missing-definition",

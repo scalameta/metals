@@ -45,9 +45,7 @@ class NewProjectProvider(
   private var allTemplates = Seq.empty[MetalsQuickPickItem]
   def allTemplatesFromWeb: Seq[MetalsQuickPickItem] =
     synchronized {
-      if (allTemplates.nonEmpty) {
-        allTemplates
-      } else {
+      if (allTemplates.isEmpty) {
         workDoneProgress.trackBlocking(
           "Fetching template information from Github"
         ) {

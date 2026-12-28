@@ -29,7 +29,7 @@ class ChosenBuildServers(conn: () => Connection, time: Time) {
   def reset(): Unit =
     conn().update("delete from chosen_build_server where md5 = ?;")(
       _.setString(1, explicit)
-    )
+    ): Unit
 
   def chooseServer(server: String): Int = {
     conn().update(

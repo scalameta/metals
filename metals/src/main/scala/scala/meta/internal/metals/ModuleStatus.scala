@@ -86,7 +86,7 @@ class ModuleStatus(
   }
 
   override def reportCreated(report: Report): Unit = {
-    for {
+    val _ = for {
       path <- report.path.asScala
       absPath = path.toAbsolutePath
       buildTarget <- serviceForPath(absPath).buildTargets.inverseSources(

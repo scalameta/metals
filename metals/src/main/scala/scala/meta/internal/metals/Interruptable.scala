@@ -60,7 +60,7 @@ class Interruptable[+T] private (
   def toCancellable(using cancelPromise: CancelSwitch): CancelableFuture[T] =
     CancelableFuture(
       futureIn,
-      () => { cancelPromise.promise.trySuccess(()); cancelable.cancel() },
+      () => { cancelPromise.promise.trySuccess(()): Unit; cancelable.cancel() },
     )
 }
 

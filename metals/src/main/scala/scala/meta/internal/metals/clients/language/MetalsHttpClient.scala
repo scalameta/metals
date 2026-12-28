@@ -75,7 +75,7 @@ final class MetalsHttpClient(
   private case class ShowMessage(id: String, value: MessageParams)
   private val showMessages = new ConcurrentLinkedDeque[ShowMessage]()
   def showMessagesFormatted(html: HtmlBuilder): Unit = {
-    html.unorderedList(showMessages.asScala) { params =>
+    val _ = html.unorderedList(showMessages.asScala) { params =>
       html
         .append(params.value)
         .submitButton(s"id=${params.id}", "Dismiss")
@@ -124,7 +124,7 @@ final class MetalsHttpClient(
   private val logs = new ConcurrentLinkedDeque[MessageParams]()
   private def logsFormatted(html: HtmlBuilder): Unit = {
     while (logs.size() > 20) logs.pollLast(): Unit
-    logs.forEach { params => html.append(params) }
+    logs.forEach { params => html.append(params): Unit }
   }
   override def logMessage(message: MessageParams): Unit = {
     logs.addFirst(message)
@@ -164,7 +164,7 @@ final class MetalsHttpClient(
           )(
             _.text("Execute")
           )
-      )
+      ): Unit
     }
     html
   }

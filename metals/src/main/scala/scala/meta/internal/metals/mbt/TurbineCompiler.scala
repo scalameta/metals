@@ -370,7 +370,7 @@ class TurbineCompiler[T](
       turbineFiles
     } else {
       val combined = new ju.ArrayList[JavaFileObject]()
-      turbineFiles.forEach(combined.add(_))
+      turbineFiles.forEach(file => combined.add(file): Unit)
       protoFiles.foreach(combined.add(_))
       combined
     }

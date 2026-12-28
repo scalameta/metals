@@ -170,7 +170,7 @@ abstract class BuildServerConnectionFactory(
         .wrapMessages(wrapper(_))
         .create()
     val listening = launcher.startListening()
-    val stopListening = Cancelable(() => listening.cancel(false))
+    val stopListening = Cancelable(() => listening.cancel(false): Unit)
     (launcher.getRemoteProxy, stopListening, requestMonitorOpt)
   }
 

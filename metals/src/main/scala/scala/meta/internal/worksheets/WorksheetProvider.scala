@@ -317,7 +317,7 @@ class WorksheetProvider(
           s"time: evaluated worksheet '${path.filename}' in $timer"
         )
       }
-      cancelables.add(Cancelable(() => completeEmptyResult()))
+      cancelables.add(Cancelable(() => completeEmptyResult(): Unit))
       val _ = workDoneProgress.trackFuture(
         s"Evaluating ${path.filename}",
         result.asScala,

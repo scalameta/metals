@@ -1312,14 +1312,14 @@ object BuildTargetClasses {
         sourceFile: AbsolutePath,
         candidates: Seq[MainClassCandidate],
     ): Unit = {
-      appendValues(_candidateMainClasses)(sourceFile, candidates)
+      appendValues(_candidateMainClasses)(sourceFile, candidates): Unit
     }
 
     def appendCandidateTestClasses(
         sourceFile: AbsolutePath,
         candidates: Seq[TestClassCandidate],
     ): Unit = {
-      appendValues(_candidateTestClasses)(sourceFile, candidates)
+      appendValues(_candidateTestClasses)(sourceFile, candidates): Unit
     }
 
     def clearCandidateMainClasses(

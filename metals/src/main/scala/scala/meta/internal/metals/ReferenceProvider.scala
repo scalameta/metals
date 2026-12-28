@@ -53,7 +53,7 @@ final class ReferenceProvider(
   def addIdentifiers(file: AbsolutePath, set: Iterable[String]): Unit =
     buildTargets
       .inverseSources(file)
-      .map(id => identifierIndex.addIdentifiers(file, id, set))
+      .foreach(id => identifierIndex.addIdentifiers(file, id, set))
 
   def didChange(
       path: AbsolutePath,
@@ -222,7 +222,7 @@ final class ReferenceProvider(
                 scribe.debug(
                   s"No references found, index size ${index.size}\n" + fileInIndex
                 )
-                report
+                val _ = report
                   .unsanitized()
                   .create(() =>
                     Report(

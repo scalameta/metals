@@ -156,7 +156,7 @@ final class MbtBuildServer(
                 ) {
                   matchedFiles
                     .getOrElseUpdate(target.id, mutable.LinkedHashSet.empty)
-                    .add(file)
+                    .add(file): Unit
                 }
               }
             }

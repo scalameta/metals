@@ -286,7 +286,7 @@ final class ForwardingMetalsBuildClient(
 
     params.getDataKind match {
       case "bloop-progress" =>
-        for {
+        val _ = for {
           buildTarget <- buildTargetFromParams
           report <- compilations.get(buildTarget)
         } yield {
@@ -295,7 +295,7 @@ final class ForwardingMetalsBuildClient(
       case "compile-progress" =>
         // "compile-progress" is from sbt, however its progress field is actually a percentage,
         // so we should fix the total to 100.
-        for {
+        val _ = for {
           buildTarget <- buildTargetFromParams
           report <- compilations.get(buildTarget)
         } yield {

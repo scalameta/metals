@@ -79,7 +79,7 @@ final class InProcessEndpoint(
         result.whenComplete { (_, _) =>
           if (result.isCancelled()) response.cancel(true): Unit
         }
-        response.whenComplete { (value, error) =>
+        val _ = response.whenComplete { (value, error) =>
           responseExecutor.execute { () =>
             if (error == null) result.complete(value): Unit
             else result.completeExceptionally(unwrap(error)): Unit

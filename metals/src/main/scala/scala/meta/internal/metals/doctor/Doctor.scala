@@ -465,7 +465,7 @@ final class Doctor(
       val _ = DoctorExplanation.CompilationStatus.toHtml(html, allTargetsInfo)
       val _ = DoctorExplanation.Diagnostics.toHtml(html, allTargetsInfo)
       val _ = DoctorExplanation.Interactive.toHtml(html, allTargetsInfo)
-      DoctorExplanation
+      val _ = DoctorExplanation
         .SemanticDB(problemResolver.isBazelBsp)
         .toHtml(html, allTargetsInfo)
       val _ = DoctorExplanation.Debugging.toHtml(html, allTargetsInfo)

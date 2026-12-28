@@ -413,7 +413,7 @@ abstract class MetalsLspService(
     metrics = metrics,
     mtags = () => mtags,
     progress = workDoneProgress,
-    onIndexingDone = restartFallbackCompilers,
+    onIndexingDone = () => restartFallbackCompilers(): Unit,
     fallbackClasspaths = () => compilers.fallbackClasspaths,
     sleeper = sleeper,
     indexFilters = MbtIndexFilter.allFilters,
@@ -870,7 +870,7 @@ abstract class MetalsLspService(
   ): Future[Unit] = codeActionProvider.executeCommands(params, token)
 
   protected def registerNiceToHaveFilePatterns(): Unit = {
-    for {
+    val _ = for {
       params <- Option(initializeParams)
       capabilities <- Option(params.getCapabilities)
       workspace <- Option(capabilities.getWorkspace)

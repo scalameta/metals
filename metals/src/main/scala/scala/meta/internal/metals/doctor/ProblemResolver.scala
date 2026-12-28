@@ -59,7 +59,7 @@ class ProblemResolver(
     var deprecatedRemovedSbt = false
     var futureSbt = false
 
-    for {
+    val _ = for {
       target <- scalaTargets
       issue <- findProblem(target)
     } yield {

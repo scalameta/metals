@@ -296,7 +296,7 @@ final class Compilations(
         )
       }
 
-    CancelableFuture(result, Cancelable(() => compilation.cancel(false)))
+    CancelableFuture(result, Cancelable(() => compilation.cancel(false): Unit))
   }
 
   private def updateCompiledTargetState(result: Try[b.CompileResult]): Unit =

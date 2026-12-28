@@ -143,7 +143,7 @@ final class TestServer(
       @volatile var alreadyClosed: Boolean = false
       def cleanSocketResources() = Future {
         if (!alreadyClosed) {
-          for {
+          val _ = for {
             _ <- Try(is.close())
             _ <- Try(os.close())
             _ <- Try(socket.close())

@@ -338,7 +338,7 @@ final class Diagnostics(
     if (diags.nonEmpty)
       scalafixDiagnostics(path) = diags
     else
-      scalafixDiagnostics.remove(path)
+      scalafixDiagnostics.remove(path): Unit
     publishDiagnostics(path)
   }
 
@@ -413,7 +413,7 @@ final class Diagnostics(
       if (!buffers.contains(path)) {
         if (pcDiagnostics.remove(path).isDefined) publishDiagnostics(path)
       } else {
-        if (ds.isEmpty) pcDiagnostics.remove(path)
+        if (ds.isEmpty) pcDiagnostics.remove(path): Unit
         else pcDiagnostics(path) = ds
         publishDiagnostics(path)
       }
@@ -471,7 +471,7 @@ final class Diagnostics(
             ld.setRelatedInformation(d.getRelatedInformation)
             ld.setCodeDescription(d.getCodeDescription())
             adjustedDiagnosticData(d, edit)
-              .map(newData => ld.setData(newData))
+              .foreach(newData => ld.setData(newData))
             ld
           }
         if (result.isEmpty) {

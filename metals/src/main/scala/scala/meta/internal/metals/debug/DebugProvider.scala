@@ -256,7 +256,7 @@ class DebugProvider(
               buildServer,
               cancelPromise,
             ),
-            Some(() => cancelPromise.trySuccess(())),
+            Some(() => cancelPromise.trySuccess(()): Unit),
           )
         else
           runLocally(
