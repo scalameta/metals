@@ -5,6 +5,7 @@ import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.util.Collections
 
+import scala.annotation.nowarn
 import scala.jdk.CollectionConverters._
 
 import com.google.gson.Gson
@@ -241,13 +242,7 @@ class MbtMojoImplSuite extends munit.FunSuite {
     )
     app.setArtifacts(Set[Artifact](extArtifact).asJava)
 
-    val session = new MavenSession(
-      null,
-      null.asInstanceOf[RepositorySystemSession],
-      new DefaultMavenExecutionRequest(),
-      null,
-    )
-    session.setCurrentProject(app)
+    val session = mavenSession(app)
     MbtMojoImpl.run(
       new TestMojo(
         List(app),
@@ -338,13 +333,7 @@ class MbtMojoImplSuite extends munit.FunSuite {
     missingArtifact.setFile(workspace.resolve("nonexistent.jar").toFile)
     app.setArtifacts(Set[Artifact](missingArtifact).asJava)
 
-    val session = new MavenSession(
-      null,
-      null.asInstanceOf[RepositorySystemSession],
-      new DefaultMavenExecutionRequest(),
-      null,
-    )
-    session.setCurrentProject(app)
+    val session = mavenSession(app)
     MbtMojoImpl.run(
       new TestMojo(
         List(app),
@@ -395,13 +384,7 @@ class MbtMojoImplSuite extends munit.FunSuite {
     pomArtifact.setFile(pomFile)
     app.setArtifacts(Set[Artifact](pomArtifact).asJava)
 
-    val session = new MavenSession(
-      null,
-      null.asInstanceOf[RepositorySystemSession],
-      new DefaultMavenExecutionRequest(),
-      null,
-    )
-    session.setCurrentProject(app)
+    val session = mavenSession(app)
     MbtMojoImpl.run(
       new TestMojo(
         List(app),
@@ -807,6 +790,8 @@ class MbtMojoImplSuite extends munit.FunSuite {
       )
       .asInstanceOf[ProjectBuildingResult]
 
+  // all the constructors of `MavenSession` in Maven 3.9 are deprecated
+  @nowarn("cat=deprecation")
   private def mavenSession(currentProject: MavenProject): MavenSession = {
     val session = new MavenSession(
       null,
