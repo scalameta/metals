@@ -27,18 +27,13 @@ class SelectionRangeProvider(
    */
   def selectionRange(): List[l.SelectionRange] =
     params.asScala.toList.map { param =>
-      val unit = addCompilationUnit(
-        code = param.text(),
-        filename = param.uri().toString(),
-        cursor = None
-      )
-
-      val pos = unit.position(param.offset)
+      val source = sourceFileFor(param.text(), param.uri().toString())
+      val pos = source.position(param.offset)
 
       // NOTE that we locate the pos in the tree _only_ so that we have a fresh
       // lastVisitedParentTrees that will contain the exact tree structure we
       // need to create the selection range, starting from the position
-      val _ = locateUntyped(pos)
+      val _ = new MetalsLocator(pos).locateIn(parseTree(source))
 
       val bareRanges = lastVisitedParentTrees.flatMap(getTreeRanges(pos, _))
 

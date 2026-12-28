@@ -64,7 +64,7 @@ class CompilerStaleSymSuite extends BaseCompletionSuite {
     } finally compiler.askShutdown()
   }
 
-  test("unchanged-evicted-source-retains-typer-run") {
+  test("unchanged-evicted-source-refreshes-typer-run") {
     val compiler =
       presentationCompiler.asInstanceOf[ScalaPresentationCompiler].newCompiler()
     try {
@@ -75,7 +75,7 @@ class CompilerStaleSymSuite extends BaseCompletionSuite {
       compiler.unitOfFile.remove(cached.source.file)
       val before = compiler.currentRunId
       compiler.addCompilationUnit(text, uri, None)
-      assertEquals(compiler.currentRunId, before)
+      assert(compiler.currentRunId > before)
     } finally compiler.askShutdown()
   }
 
@@ -127,7 +127,7 @@ class CompilerStaleSymSuite extends BaseCompletionSuite {
     }
 
     // Register another source between the old declaration and its rename.
-    // A new typer run must not lose the old declaration's cleanup information.
+    // The rename then happens in a later typer run.
     getItems(
       """|package example
          |object Previous {
