@@ -214,12 +214,11 @@ final class BuildTargetClasses(
             .mainClasses(new b.ScalaMainClassesParams(targetsList))
             .map(cacheMainClasses(classes, _))
 
+          val isBazel = hasBazelBuildServer
+
           val updateTestClasses =
-            if (hasBazelBuildServer) {
-              Future.successful(
-                populateBazelTestClasses(classes, targets0)
-              )
-            } else {
+            if (isBazel) Future.unit
+            else {
               connection
                 .testClasses(new b.ScalaTestClassesParams(targetsList))
                 .map(cacheTestClasses(classes, _))
@@ -249,6 +248,11 @@ final class BuildTargetClasses(
             classes.foreach { (id, classes) =>
               index.put(id, classes)
             }
+            // Read the cache only after the new entries are published, so that
+            // classes found in SemanticDB while we waited for the build server
+            // are not overwritten: `cacheBazelTestClasses` either has already
+            // filled the cache or writes to the published entries.
+            if (isBazel) populateBazelTestClasses(classes, targets0)
           }
       }
       .ignoreValue
