@@ -6,6 +6,7 @@ import java.util as ju
 import java.util.concurrent.ConcurrentLinkedQueue
 
 import scala.collection.concurrent.TrieMap
+import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 import scala.collection.mutable.Map as MMap
@@ -52,8 +53,8 @@ final class TargetData() {
   val buildTargetClasspath: MMap[BuildTargetIdentifier, List[String]] =
     TrieMap.empty[BuildTargetIdentifier, List[String]]
   val buildTargetDependencyModules
-      : MMap[BuildTargetIdentifier, List[MavenDependencyModule]] =
-    TrieMap.empty[BuildTargetIdentifier, List[MavenDependencyModule]]
+      : MMap[BuildTargetIdentifier, Seq[MavenDependencyModule]] =
+    TrieMap.empty[BuildTargetIdentifier, Seq[MavenDependencyModule]]
   val inverseDependencySources: MMap[AbsolutePath, Set[BuildTargetIdentifier]] =
     TrieMap.empty[AbsolutePath, Set[BuildTargetIdentifier]]
   val buildTargetGeneratedDirs: MMap[AbsolutePath, Unit] =
@@ -220,7 +221,7 @@ final class TargetData() {
   ): Option[List[AbsolutePath]] = {
     val fromDepModules =
       for {
-        module <- buildTargetDependencyModules.getOrElse(id, Nil)
+        module <- buildTargetDependencyModules.getOrElse(id, Nil).toList
         artifact <- module.getArtifacts().asScala
         path <- artifact match {
           case artifact: MavenDependencyModuleArtifact
@@ -505,7 +506,7 @@ final class TargetData() {
         val modules = items
           .flatMap(_.getModules().asScala)
           .flatMap(_.asMavenDependencyModule)
-        buildTargetDependencyModules.put(id, modules.toList)
+        buildTargetDependencyModules.put(id, ArraySeq.from(modules))
     }
   }
 

@@ -125,6 +125,57 @@ class MbtBuildSuite extends tests.BaseSuite {
     )
   }
 
+  test("namespaces-share-dependency-module-data") {
+    val dir = Files.createTempDirectory("mbt-shared-modules")
+    val f = dir.resolve("mbt.json")
+    val jarUri = Paths.get("/tmp/example.jar").toUri.toString
+    val sourcesUri = Paths.get("/tmp/example-sources.jar").toUri.toString
+    val id = "com.example:example:1.0.0"
+    Files.writeString(
+      f,
+      s"""|{
+          |  "dependencyModules": [
+          |    { "id": "$id", "jar": "$jarUri", "sources": "$sourcesUri" }
+          |  ],
+          |  "namespaces": {
+          |    "a": { "sources": ["a"], "dependencyModules": ["$id"] },
+          |    "b": { "sources": ["b"], "dependencyModules": ["$id", "unknown"] },
+          |    "c": { "sources": ["c"] }
+          |  }
+          |}
+          |""".stripMargin,
+    )
+    val workspace = AbsolutePath(dir)
+    val build = MbtBuild.fromFile(f)
+
+    val module = build.getDependencyModules().get(0)
+    val idsA = build.getNamespaces.get("a").getDependencyModuleIds
+    val idsB = build.getNamespaces.get("b").getDependencyModuleIds
+    assertEquals(idsB.asScala.toList, List(id, "unknown"))
+    assert(idsA.get(0) eq module.id)
+    assert(idsB.get(0) eq module.id)
+
+    val targets = build.mbtTargets
+    val a = targets.find(_.name == "a").getOrElse(fail("missing a"))
+    val b = targets.find(_.name == "b").getOrElse(fail("missing b"))
+
+    val classpathA = a.scalacOptionsItem(workspace).getClasspath
+    val classpathB = b.javacOptionsItem(workspace).getClasspath
+    assertEquals(classpathA.asScala.toList, List(jarUri))
+    assert(classpathA eq a.javacOptionsItem(workspace).getClasspath)
+    assert(classpathA.get(0) eq classpathB.get(0))
+
+    val sourcesA = a.dependencySourcesItem.getSources
+    assertEquals(sourcesA.asScala.toList, List(sourcesUri))
+    assert(sourcesA eq a.dependencySourcesItem.getSources)
+    assert(sourcesA.get(0) eq b.dependencySourcesItem.getSources.get(0))
+
+    val modulesA = a.dependencyModulesItem.getModules
+    assertEquals(modulesA.asScala.map(_.getName).toList, List(id))
+    assert(modulesA eq a.dependencyModulesItem.getModules)
+    assert(modulesA.get(0) eq b.dependencyModulesItem.getModules.get(0))
+  }
+
   test("namespaces-preserve-compiler-options-and-java-home") {
     val dir = Files.createTempDirectory("mbt-options")
     val f = dir.resolve("mbt.json")
