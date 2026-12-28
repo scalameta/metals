@@ -32,7 +32,7 @@ object CancelTokens {
     val token = Promise[Unit]()
     val result = new CompletableFuture[T]() {
       override def cancel(mayInterruptIfRunning: Boolean): Boolean = {
-        token.trySuccess(())
+        val _ = token.trySuccess(())
         super.cancel(mayInterruptIfRunning)
       }
     }

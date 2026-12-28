@@ -61,7 +61,7 @@ final class InteractiveSemanticdbs(
     textDocument(source, unsavedContents = None, requestInteractive)
 
   def onClose(path: AbsolutePath): Unit = {
-    textDocumentCache.remove(path)
+    val _ = textDocumentCache.remove(path)
   }
 
   def textDocument(

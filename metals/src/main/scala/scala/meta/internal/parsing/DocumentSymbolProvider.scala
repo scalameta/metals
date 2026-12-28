@@ -99,7 +99,7 @@ final class DocumentSymbolProvider(
       (sym, child) <- symbols.iterator
       owner <- symbols.get(Symbol(sym).owner.value).iterator
     } {
-      isChild.add(sym)
+      val _ = isChild.add(sym)
       owner.getChildren().add(child)
     }
 
@@ -175,7 +175,7 @@ final class DocumentSymbolProvider(
         selection: Position,
         detail: String,
     ): Unit = {
-      owner.getChildren.add(
+      val _ = owner.getChildren.add(
         new DocumentSymbol(
           if (name.isEmpty) " " else name,
           kind,

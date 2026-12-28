@@ -62,7 +62,7 @@ class ForkedTestDebugAdapter(
       if (cancelled.get()) process.cancel
 
       // Poll for the port to become available
-      Future {
+      val _ = Future {
         val address = new InetSocketAddress("127.0.0.1", port)
         if (
           ForkedTestDebugAdapter.waitForJdwp(

@@ -149,7 +149,7 @@ class ExtractRenameMember(
           nodes.lastOption match {
             case Some(last)
                 if last.maybeEndMarker.isEmpty && endMarker.name.value == last.member.name.value =>
-              nodes.remove(nodes.size - 1)
+              val _ = nodes.remove(nodes.size - 1)
               nodes += EndableMember(last.member, Some(endMarker))
             case _ =>
           }
@@ -177,7 +177,7 @@ class ExtractRenameMember(
         case endMarker: Term.EndMarker if endMarker.name.value == "extension" =>
           nodes.lastOption match {
             case Some(last) if last.maybeEndMarker.isEmpty =>
-              nodes.remove(nodes.size - 1)
+              val _ = nodes.remove(nodes.size - 1)
               nodes += EndableDefn[Defn.ExtensionGroup](
                 last.member,
                 Some(endMarker),

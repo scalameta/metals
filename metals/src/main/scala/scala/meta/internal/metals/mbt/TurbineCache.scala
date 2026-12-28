@@ -71,7 +71,7 @@ class TurbineCache(
         } else {
           GitVCS.getHeadHash(workspace) match {
             case Some(gitHash) =>
-              cachePath.parent.createDirectories()
+              val _ = cachePath.parent.createDirectories()
               Using.resource(
                 new JarOutputStream(
                   new BufferedOutputStream(
@@ -143,7 +143,7 @@ class TurbineCache(
               val binaryName = name.stripSuffix(".class")
               val sym = new ClassSymbol(binaryName)
               symbolsBuilder.add(sym)
-              bytesBuilder.put(binaryName, entry.data())
+              val _ = bytesBuilder.put(binaryName, entry.data())
             }
           }
         }

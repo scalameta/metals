@@ -233,7 +233,7 @@ class MbtDebugSessionStarter(
       processErr = Some(err),
     )
     val stop = () => {
-      cancel.trySuccess(())
+      val _ = cancel.trySuccess(())
       ()
     }
     cancel.future.foreach(_ => process.cancel)
@@ -276,7 +276,7 @@ class MbtDebugSessionStarter(
           Some("starting the debug sessions"),
         )
         .recoverWith { case exception =>
-          cancel.trySuccess(())
+          val _ = cancel.trySuccess(())
           Future.failed(exception)
         }
     }

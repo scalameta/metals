@@ -289,7 +289,7 @@ class MbtWorkspaceSymbolProvider(
         ProtoOutlineTypes.declaredBy(doc.cachedJavaOutlines, mtags())
       if (binaryNames.nonEmpty) {
         turbineCompiler.onDidDelete(binaryNames, file.toURI.toString())
-        turbineCompiler.scheduleCompile().ignoreValue
+        val _ = turbineCompiler.scheduleCompile().ignoreValue
       }
     }
   }
@@ -403,7 +403,7 @@ class MbtWorkspaceSymbolProvider(
       // didChange events for each individual file.
       toIndex.foreach { file =>
         try {
-          onDidChangeInternal(file, updateDocumentKeys = false)
+          val _ = onDidChangeInternal(file, updateDocumentKeys = false)
           val count = indexedFilesCount.incrementAndGet()
           if (count % 50 == 0) {
             task.maybeProgress.foreach(_.update(count, toIndex.length))
@@ -420,7 +420,7 @@ class MbtWorkspaceSymbolProvider(
 
       val end = new l.WorkDoneProgressEnd()
       end.setMessage(s"done in $timer")
-      progress.endProgress(token)
+      val _ = progress.endProgress(token)
       onIndexingDone()
     }
 
@@ -491,14 +491,14 @@ class MbtWorkspaceSymbolProvider(
    *  array for workspace symbol search.
    */
   def updateDocumentKeys(): Unit = {
-    updateDocumentsKeys(documents)
+    val _ = updateDocumentsKeys(documents)
   }
 
   def onDidDelete(file: AbsolutePath): Future[Unit] = {
     documents.remove(file) match {
       case None => Future.unit
       case Some(doc) =>
-        updateDocumentsKeys(documents)
+        val _ = updateDocumentsKeys(documents)
         // Remove from package index
         for {
           pkg <- doc.semanticdbPackages
@@ -567,7 +567,7 @@ class MbtWorkspaceSymbolProvider(
     } else Future.unit
   } catch {
     case _: NoSuchFileException =>
-      onDidDelete(file)
+      val _ = onDidDelete(file)
       Future.unit
     case _: UnexpectedInputEndException =>
       scribe.debug(s"${file}: syntax error")
@@ -583,7 +583,7 @@ class MbtWorkspaceSymbolProvider(
     Some(file.toInputFromBuffers(buffers))
   } catch {
     case _: java.nio.file.NoSuchFileException =>
-      onDidDelete(file)
+      val _ = onDidDelete(file)
       None
   }
 
@@ -1026,7 +1026,7 @@ class MbtWorkspaceSymbolProvider(
       query: String
   ): List[l.SymbolInformation] = {
     val visitor = new SimpleCollectingSymbolSearchVisitor()
-    workspaceSymbolSearch(
+    val _ = workspaceSymbolSearch(
       new MbtWorkspaceSymbolSearchParams(query, ""),
       visitor,
     )
@@ -1118,7 +1118,7 @@ class MbtWorkspaceSymbolProvider(
     } else if (MbtIndexFilter.included(indexFilters, MbtFileCandidate(file))) {
       val old = documents.put(file, doc)
       if (old == None && updateDocumentKeys) {
-        updateDocumentsKeys(documents)
+        val _ = updateDocumentsKeys(documents)
       }
       addDocumentToPackages(doc.semanticdbPackages, file)
 
@@ -1174,7 +1174,7 @@ class MbtWorkspaceSymbolProvider(
   // time you checkout between two git commits. We just want to avoid 1) re-indexing
   // 100k files on startup and 2) having an index that grows unbounded.
   private def writeIndex(): Unit = try {
-    indexFile.parent.createDirectories()
+    val _ = indexFile.parent.createDirectories()
     val tmp = workspace
       // We create the tmp file under .metals/ because atomic moves can fail on
       // Linux if /tmp is on a different mount than the workspace.
@@ -1183,7 +1183,7 @@ class MbtWorkspaceSymbolProvider(
       // workspace at the same time, which should be rare, but can happen.
       .resolve(s"index.mbt.${new Random().nextInt()}.tmp")
     tmp.deleteIfExists()
-    tmp.parent.createDirectories()
+    val _ = tmp.parent.createDirectories()
     val bufferedOutputStream = new BufferedOutputStream(
       Files.newOutputStream(
         tmp.toNIO,
@@ -1193,7 +1193,7 @@ class MbtWorkspaceSymbolProvider(
       )
     )
     tmp.toFile.deleteOnExit()
-    Using(bufferedOutputStream) { out =>
+    val _ = Using(bufferedOutputStream) { out =>
       documents.foreach { (path, doc) =>
         if (!path.exists) {
           this.documents.remove(path)
@@ -1207,7 +1207,8 @@ class MbtWorkspaceSymbolProvider(
       }
     }
     try {
-      Files.move(tmp.toNIO, indexFile.toNIO, StandardCopyOption.ATOMIC_MOVE)
+      val _ =
+        Files.move(tmp.toNIO, indexFile.toNIO, StandardCopyOption.ATOMIC_MOVE)
     } catch {
       case NonFatal(e) =>
         scribe.warn(
@@ -1215,7 +1216,7 @@ class MbtWorkspaceSymbolProvider(
           e,
         )
         // Fallback to non-atomic move.
-        Files.move(tmp.toNIO, indexFile.toNIO)
+        val _ = Files.move(tmp.toNIO, indexFile.toNIO)
     }
   } catch {
     case NonFatal(e) =>
@@ -1266,7 +1267,7 @@ class MbtWorkspaceSymbolProvider(
         s"mbt-v2: read index for ${result.size} files in ${timer}"
       )
     }
-    updateDocumentsKeys(result)
+    val _ = updateDocumentsKeys(result)
     val indexDocumentsCount = documentsKeys.length.toString()
     metrics.recordEvent(
       Event

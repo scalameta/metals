@@ -138,7 +138,7 @@ abstract class MetalsLspService(
   def focusedDocument: Option[AbsolutePath] = getFocusedDocument()
   def shellRunner: ShellRunner
 
-  def refreshTestSuites(): Unit = testProvider.refreshTestSuites.apply(())
+  def refreshTestSuites(): Unit = testProvider.refreshTestSuites.apply(()): Unit
   @volatile
   var userConfig: UserConfiguration = initialUserConfig
   private val mbtJsonPath = folder.resolve(".metals/mbt.json")
@@ -627,7 +627,7 @@ abstract class MetalsLspService(
   )
 
   if (initialServerConfig.telemetry.isMetricsEnabled)
-    register(
+    val _ = register(
       new MemoryMonitoring(
         initialServerConfig,
         metrics,
@@ -937,7 +937,7 @@ abstract class MetalsLspService(
     excludedPackageHandler = ExcludedPackagesHandler.fromUserConfiguration(
       userConfig.excludedPackages.getOrElse(Nil)
     )
-    userConfigPromise.trySuccess(())
+    val _ = userConfigPromise.trySuccess(())
     old
   }
 
@@ -945,14 +945,14 @@ abstract class MetalsLspService(
     val old = setUserConfig(newConfig)
 
     if (old.workspaceSymbolProvider != newConfig.workspaceSymbolProvider) {
-      Future(mbtSymbolSearch.onReindex())
+      val _ = Future(mbtSymbolSearch.onReindex())
     }
 
     if (
       newConfig.javaSymbolLoader.isTurbineClasspath &&
       old.javaSymbolLoader != newConfig.javaSymbolLoader
     ) {
-      Future {
+      val _ = Future {
         mbt2.recompileTurbineClasspath()
       }
     }
@@ -996,7 +996,7 @@ abstract class MetalsLspService(
       .getOrElse(Future.unit)
 
     // Update md5 fingerprint from file contents on disk
-    fingerprints.add(path, FileIO.slurp(path, charset))
+    val _ = fingerprints.add(path, FileIO.slurp(path, charset))
     // Update in-memory buffer contents from LSP client
     buffers.put(
       path,
@@ -2172,7 +2172,7 @@ abstract class MetalsLspService(
       testProvider,
     )
   )
-  buildClient.registerLogForwarder(debugProvider)
+  val _ = buildClient.registerLogForwarder(debugProvider)
 
   private def afterCompilationFinished[T](
       params: DebugDiscoveryParams

@@ -737,7 +737,7 @@ class Compilers(
         )
       ) {
         pc.restart()
-        loadCompiler(report.getTarget)
+        val _ = loadCompiler(report.getTarget)
       }
     }
 
@@ -1158,7 +1158,7 @@ class Compilers(
         findExtensionMethods,
       ).asScala
         .map { list =>
-          list.map(adjust.adjustImportResult)
+          val _ = list.map(adjust.adjustImportResult)
           list
         }
     }
@@ -1683,7 +1683,7 @@ class Compilers(
             val adjustable = locations.asScala.filter(loc =>
               originalUri.toString == loc.getUri()
             )
-            adjust.adjustLocations(adjustable.asJava).asScala.toSeq
+            val _ = adjust.adjustLocations(adjustable.asJava).asScala.toSeq
             Future.successful(locations.asScala)
           } else
             locateInsideDecompiledJar(c.symbol(), c.locations().asScala.toSeq)
@@ -1924,7 +1924,7 @@ class Compilers(
   ): Unit = {
     val previousDigest = worksheetsDigests.getOrElse(path, "")
     if (data.digest != previousDigest) {
-      worksheetsDigests.put(path, data.digest)
+      val _ = worksheetsDigests.put(path, data.digest)
       restartWorksheetPresentationCompiler(
         path,
         data.classpath,
@@ -1950,7 +1950,7 @@ class Compilers(
         result
       }
     } yield {
-      jworksheetsCache.put(
+      val _ = jworksheetsCache.put(
         path,
         workDoneProgress.trackBlocking(
           s"${config.icons().sync}Loading worksheet presentation compiler"
@@ -1968,7 +1968,7 @@ class Compilers(
       )
     }
 
-    created.getOrElse {
+    val _ = created.getOrElse {
       jworksheetsCache.put(
         path, {
           val scalaVersion =

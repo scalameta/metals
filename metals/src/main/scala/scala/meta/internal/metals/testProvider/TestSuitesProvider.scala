@@ -502,7 +502,7 @@ final class TestSuitesProvider(
       entries.foreach(index.put(_))
     }
 
-    if (isCodeLensEnabled) client.refreshModel()
+    if (isCodeLensEnabled) client.refreshModel(): Unit
     if (isExplorerEnabled) {
       val addedTestCases = addedEntries.view.mapValues {
         _.flatMap { entry =>
@@ -597,7 +597,8 @@ final class TestSuitesProvider(
               )
               entryOpt match {
                 case Some(entry) =>
-                  cachedSuites.add(entry.suiteDetails.fullyQualifiedName)
+                  val _ =
+                    cachedSuites.add(entry.suiteDetails.fullyQualifiedName)
                   entry :: entries
                 case None => entries
               }

@@ -98,12 +98,12 @@ final class MetalsHttpClient(
   private val showMessageRequests = new ConcurrentLinkedDeque[MessageRequest]()
   private def showMessageRequestsFormatted(html: HtmlBuilder): Unit = {
     showMessageRequests.removeIf(_.promise.isDone)
-    html.unorderedList(showMessageRequests.asScala) { params =>
-      html.append(params.value)
+    val _ = html.unorderedList(showMessageRequests.asScala) { params =>
+      val _ = html.append(params.value)
       params.value.getActions.asScala.zipWithIndex.foreach { (action, index) =>
         html.submitButton(s"id=${params.id}&item=$index", action.getTitle)
       }
-      html.submitButton(s"id=${params.id}&dismiss='true'", "Dismiss")
+      val _ = html.submitButton(s"id=${params.id}&dismiss='true'", "Dismiss")
     }
   }
   override def showMessageRequest(
@@ -123,7 +123,7 @@ final class MetalsHttpClient(
   // =================
   private val logs = new ConcurrentLinkedDeque[MessageParams]()
   private def logsFormatted(html: HtmlBuilder): Unit = {
-    while (logs.size() > 20) logs.pollLast()
+    while (logs.size() > 20) logs.pollLast(): Unit
     logs.forEach { params => html.append(params) }
   }
   override def logMessage(message: MessageParams): Unit = {
@@ -193,7 +193,7 @@ final class MetalsHttpClient(
             builder
               .text("Paths: ")
               .unorderedList(folders)(folder =>
-                builder.path(folder.resolve(Directories.log).toNIO)
+                val _ = builder.path(folder.resolve(Directories.log).toNIO)
               )
               .element("section", "class='container is-dark'")(
                 _.element(

@@ -165,7 +165,7 @@ class InlineValueCodeAction(
       .inlineEdits(params, token)
       .map { edits =>
         if (!edits.isEmpty()) {
-          languageClient.applyEdit(
+          val _ = languageClient.applyEdit(
             new l.ApplyWorkspaceEditParams(
               new l.WorkspaceEdit(
                 Map(params.getTextDocument().getUri -> edits).asJava

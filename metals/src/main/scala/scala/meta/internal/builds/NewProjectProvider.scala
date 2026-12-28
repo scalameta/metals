@@ -113,7 +113,7 @@ class NewProjectProvider(
     val normalizedName = normalize(projectName.toLowerCase())
     val projectPath = inputPath.resolve(normalizedName)
     val parent = projectPath.parent
-    parent.createDirectories()
+    val _ = parent.createDirectories()
     val command = List(
       template,
       s"--name=${projectPath.filename}",

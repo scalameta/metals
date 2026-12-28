@@ -76,7 +76,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
       ) {
         try indexWorkspace(check, progress)
         finally {
-          indexingPromise.trySuccess(())
+          val _ = indexingPromise.trySuccess(())
         }
       }
     }
@@ -138,7 +138,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
         data.reset()
         buildTargetClasses.clear()
         data.addWorkspaceBuildTargets(importedBuild.workspaceBuildTargets)
-        fileChanges.addAllDirty(
+        val _ = fileChanges.addAllDirty(
           importedBuild.workspaceBuildTargets
             .getTargets()
             .map(_.getId())
@@ -211,7 +211,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
           resetCompilers = false,
         )
       }
-    indexProviders.restartFallbackCompilers()
+    val _ = indexProviders.restartFallbackCompilers()
     val buildTargetCompilersReady =
       if (
         bspSession.exists(session =>
@@ -277,7 +277,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
         usedJars ++= indexedDependencyModules
         if (shouldFallbackToFileMbt) {
           val build = MbtBuild.fromWorkspace(indexProviders.folder)
-          indexDependencyModules(build.asBspModules, progress)
+          val _ = indexDependencyModules(build.asBspModules, progress)
         }
         usedJars ++= indexDependencySources(
           buildTool.data,
@@ -296,11 +296,11 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
 
     // Schedule removal of unused toplevel symbols from cache
     if (usedJars.nonEmpty)
-      sh.schedule(
+      val _ = sh.schedule(
         new Runnable {
           override def run(): Unit = {
             if (tables.databaseExists())
-              tables.jarSymbols.deleteNotUsedTopLevels(usedJars.toArray)
+              val _ = tables.jarSymbols.deleteNotUsedTopLevels(usedJars.toArray)
           }
         },
         2,
@@ -470,7 +470,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
   ): Unit = {
     for (data0 <- data.iterator)
       indexWorkspaceSources(data0, progress, resetCompilers = false)
-    if (resetCompilers) resetPresentationCompilers()
+    if (resetCompilers) resetPresentationCompilers(): Unit
   }
   def indexWorkspaceSources(
       data: TargetData,
@@ -497,7 +497,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
     // at this point we have all sources for each build target, so presentation compilers should
     // restart to pick up the correct sourcepath. We don't need to wait for the actual
     // indexing to finish since they don't impact how the presentation compiler works
-    if (resetCompilers) resetPresentationCompilers()
+    if (resetCompilers) resetPresentationCompilers(): Unit
 
     val threadPool = new ForkJoinPool(
       Runtime.getRuntime().availableProcessors() match {
@@ -706,7 +706,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
     // that are not used
     val usedJars = mutable.HashSet.empty[AbsolutePath]
     val jdkSources = JdkSources(userConfig.javaHome)
-    jdkSources match {
+    val _ = jdkSources match {
       case Right(zip) =>
         scribe.debug(s"Indexing JDK sources from $zip")
         usedJars += zip
@@ -891,7 +891,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
                 val (_, _, toplevelMembers) =
                   indexJar(path, dialect, reindex = true)
                 if (toplevelMembers.nonEmpty) {
-                  tables.jarSymbols.addToplevelMembersInfo(
+                  val _ = tables.jarSymbols.addToplevelMembersInfo(
                     path,
                     toplevelMembers,
                   )
@@ -902,16 +902,17 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
             val (_, overrides, toplevelMembers) =
               indexJar(path, dialect, reindex = true)
 
-            tables.jarSymbols.addTypeHierarchyInfo(path, overrides)
+            val _ = tables.jarSymbols.addTypeHierarchyInfo(path, overrides)
             if (toplevelMembers.nonEmpty) {
-              tables.jarSymbols.addToplevelMembersInfo(path, toplevelMembers)
+              val _ =
+                tables.jarSymbols.addToplevelMembersInfo(path, toplevelMembers)
             }
         }
         true
       case None =>
         scribe.debug(s"Indexing source jar $path")
         val (toplevels, overrides, toplevelMembers) = indexJar(path, dialect)
-        tables.jarSymbols.putJarIndexingInfo(
+        val _ = tables.jarSymbols.putJarIndexingInfo(
           path,
           toplevels,
           overrides,

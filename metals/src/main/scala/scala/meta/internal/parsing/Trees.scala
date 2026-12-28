@@ -48,7 +48,7 @@ final class Trees(
     }
 
   def didClose(fileUri: AbsolutePath): Unit = {
-    trees.remove(fileUri)
+    val _ = trees.remove(fileUri)
   }
 
   private def enclosedChildren(
@@ -239,14 +239,14 @@ final class Trees(
               () => tokens,
             ) match {
               case Parsed.Success(tree) =>
-                tokenized.remove(path)
+                val _ = tokenized.remove(path)
                 Parsed.Success(tree)
               case _ =>
                 tokens.foreach(tokens => tokenized(path) = tokens)
                 err
             }
           case succes: Parsed.Success[?] =>
-            tokenized.remove(path)
+            val _ = tokenized.remove(path)
             succes
         }
       } catch {

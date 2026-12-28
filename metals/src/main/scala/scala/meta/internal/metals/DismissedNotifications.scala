@@ -89,8 +89,9 @@ final class DismissedNotifications(conn: () => Connection, time: Time) {
     }
 
     def reset(): Unit = {
-      conn().update("delete from dismissed_notification where id = ?") { stmt =>
-        stmt.setInt(1, id)
+      val _ = conn().update("delete from dismissed_notification where id = ?") {
+        stmt =>
+          stmt.setInt(1, id)
       }
     }
 

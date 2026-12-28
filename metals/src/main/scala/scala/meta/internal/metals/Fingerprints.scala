@@ -20,7 +20,7 @@ final class Fingerprints(conn: () => Connection) {
 
   def clearAll(): Unit = {
     val statement = conn().prepareStatement("truncate table fingerprints")
-    statement.execute()
+    val _ = statement.execute()
   }
 
   def save(all: Map[AbsolutePath, List[Fingerprint]]): AnyVal = if (
@@ -41,7 +41,7 @@ final class Fingerprints(conn: () => Connection) {
         }
       }
       // Return number of rows inserted
-      symbolStmt.executeBatch().sum
+      val _ = symbolStmt.executeBatch().sum
     } finally {
       if (symbolStmt != null) symbolStmt.close()
     }

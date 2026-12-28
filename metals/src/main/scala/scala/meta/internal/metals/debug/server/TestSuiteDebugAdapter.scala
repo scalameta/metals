@@ -131,7 +131,7 @@ class TestSuiteDebugAdapter(
       TestInternals.testAgentFiles.filter(_.toString.endsWith(".jar"))
     scribe.debug("Test agent JARs: " + testAgentJars.mkString(", "))
 
-    server.listenToTests
+    val _ = server.listenToTests
 
     scribe.debug(s"""|Running test with debugger with compile classpath:
                      |\t${classPath.mkString("\n\t")}

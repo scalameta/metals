@@ -46,7 +46,7 @@ object MetalsLogger {
   }
 
   def updateDefaultFormat(): Unit = {
-    Logger.root
+    val _ = Logger.root
       .clearHandlers()
       .withHandler(
         formatter = defaultFormat,
@@ -84,7 +84,7 @@ object MetalsLogger {
     logfiles.foreach(logfile =>
       Files.createDirectories(logfile.toNIO.getParent)
     )
-    configureWithFileHandlers(logfiles).replace()
+    val _ = configureWithFileHandlers(logfiles).replace()
   }
 
   private def configureWithFileHandlers(
@@ -103,7 +103,7 @@ object MetalsLogger {
   }
 
   private def configureRootLogger(logfiles: List[AbsolutePath]): Unit = {
-    configureWithFileHandlers(logfiles)
+    val _ = configureWithFileHandlers(logfiles)
       .withHandler(
         writer = LanguageClientLogger,
         formatter = MetalsLogger.defaultFormat,
@@ -123,7 +123,7 @@ object MetalsLogger {
     if (redirectSystemStreams) {
       redirectSystemOut(newLogFiles)
     } else {
-      Logger.root
+      val _ = Logger.root
         .clearModifiers()
         .clearHandlers()
         .withHandler(
@@ -150,14 +150,14 @@ object MetalsLogger {
         ) > config.maxLogFileSize
       ) {
         val backedUpLogFile = backupLogPath(workspaceFolder)
-        backedUpLogFile.parent.createDirectories()
+        val _ = backedUpLogFile.parent.createDirectories()
         Files.move(
           logFilePath.toNIO,
           backedUpLogFile.toNIO,
           StandardCopyOption.REPLACE_EXISTING,
           StandardCopyOption.ATOMIC_MOVE,
         )
-        limitKeptBackupLogs(workspaceFolder, config.maxLogBackups)
+        val _ = limitKeptBackupLogs(workspaceFolder, config.maxLogBackups)
       }
     } catch {
       case NonFatal(t) =>

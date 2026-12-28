@@ -168,8 +168,9 @@ class DebugProvider(
       .map { buildServer =>
         val buffer = new StringBuffer()
         val originId = ju.UUID.randomUUID().toString()
-        val onInfo: String => Unit = msg => if (verbose) buffer.append(msg)
-        val onError: String => Unit = msg => buffer.append(msg)
+        val onInfo: String => Unit =
+          msg => if (verbose) buffer.append(msg): Unit
+        val onError: String => Unit = msg => buffer.append(msg): Unit
         originListeners.put(originId, OriginCallbacks(onInfo, onError))
         val testParams = scalaTestParams(id, testSuites, originId)
         buildServer
@@ -282,7 +283,7 @@ class DebugProvider(
 
       val awaitClient = () => Future(proxyServer.accept())
 
-      DebugRunner
+      val _ = DebugRunner
         .open(
           sessionName,
           awaitClient,
@@ -417,7 +418,7 @@ class DebugProvider(
             startDebugSession(buildServer, parameters, cancelPromise)
               .map { uri =>
                 val socket = connect(uri)
-                connectedToServer.trySuccess(())
+                val _ = connectedToServer.trySuccess(())
                 socket
               }
 
@@ -433,8 +434,8 @@ class DebugProvider(
                 Some("starting the debug sessions"),
               )
           started.recover { case exception =>
-            connectedToServer.tryFailure(exception)
-            cancelPromise.trySuccess(())
+            val _ = connectedToServer.tryFailure(exception)
+            val _ = cancelPromise.trySuccess(())
             throw exception
           }
         }
@@ -475,7 +476,7 @@ class DebugProvider(
     val server = new DebugServer(sessionName, uri, proxyFactory)
 
     debugSessions.add(server)
-    server.listen.andThen { case _ =>
+    val _ = server.listen.andThen { case _ =>
       proxyServer.close()
       debugSessions.remove(server)
     }

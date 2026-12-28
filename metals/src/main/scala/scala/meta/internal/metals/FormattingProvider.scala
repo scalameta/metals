@@ -91,7 +91,7 @@ final class FormattingProvider(
     scalafmtConf(workspace) match {
       case Some(conf) if !Testing.isEnabled =>
         try {
-          scalafmt.format(
+          val _ = scalafmt.format(
             conf.toNIO,
             Paths.get("Main.scala"),
             "object Main  {}",
@@ -458,7 +458,7 @@ final class FormattingProvider(
               if (item == UpdateScalafmtConf.letUpdate) {
                 val text = configPath.toInputFromBuffers(buffers).text
                 val updatedText = rewrite.rewrite(text)
-                Files.write(
+                val _ = Files.write(
                   configPath.toNIO,
                   updatedText.getBytes(StandardCharsets.UTF_8),
                 )
@@ -517,7 +517,7 @@ final class FormattingProvider(
         scribe.error(s"scalafmt: $file: $message")
         scalafmtConf(projectRoot) match {
           case Some(conf) if file == conf.toNIO =>
-            downloadingScalafmt.trySuccess(())
+            val _ = downloadingScalafmt.trySuccess(())
             if (message.contains("failed to resolve Scalafmt version")) {
               client.showMessage(
                 MissingScalafmtVersion.failedToResolve(message)
@@ -546,7 +546,7 @@ final class FormattingProvider(
       }
 
       override def error(file: Path, e: Throwable): Unit = {
-        downloadingScalafmt.trySuccess(())
+        val _ = downloadingScalafmt.trySuccess(())
         e match {
           case p: PositionException =>
             statusBar.addMessage(
@@ -564,7 +564,7 @@ final class FormattingProvider(
       }
 
       override def parsedConfig(config: Path, scalafmtVersion: String): Unit = {
-        downloadingScalafmt.trySuccess(())
+        val _ = downloadingScalafmt.trySuccess(())
         clearDiagnostics(AbsolutePath(config))
       }
 
@@ -582,9 +582,9 @@ final class FormattingProvider(
         new OutputStreamWriter(downloadOutputStream())
 
       def downloadOutputStream(): OutputStream = {
-        downloadingScalafmt.trySuccess(())
+        val _ = downloadingScalafmt.trySuccess(())
         downloadingScalafmt = Promise()
-        workDoneProgress.trackFuture(
+        val _ = workDoneProgress.trackFuture(
           "Loading Scalafmt",
           downloadingScalafmt.future,
         )

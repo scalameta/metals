@@ -359,7 +359,7 @@ object BazelMbtBuildSupport {
         mainClasses
           .sortBy(mc => (mc.className, Option(mc.configuration).getOrElse("")))
           .asJava
-    namespaces.put(
+    val _ = namespaces.put(
       name,
       new MbtNamespace(
         sources = sources.toSeq.sorted.asJava,

@@ -364,7 +364,7 @@ object MetalsEnrichments
       val out = new util.ArrayList[B]()
       val iter = lst.iterator()
       while (iter.hasNext) {
-        out.add(fn(iter.next()))
+        val _ = out.add(fn(iter.next()))
       }
       out
     }
@@ -569,14 +569,14 @@ object MetalsEnrichments
         val out = to.toNIO
         Files.createDirectories(out.getParent)
         if (!Properties.isWin && Files.isRegularFile(out)) {
-          out.toFile.setWritable(true)
+          val _ = out.toFile.setWritable(true)
         }
         try {
           Files.copy(path.toNIO, out, StandardCopyOption.REPLACE_EXISTING)
           // Don't use readOnly files on Windows, makes it impossible to walk
           // the entire directory later on.
           if (!Properties.isWin) {
-            out.toFile.setReadOnly()
+            val _ = out.toFile.setReadOnly()
           }
         } catch {
           case _: FileAlreadyExistsException =>
@@ -605,7 +605,7 @@ object MetalsEnrichments
               if (updateMeta) {
                 FileLock.withDeleteLock(jarDir)(() => {
                   jarDir.deleteRecursively()
-                  if (!jarDir.exists) jarDir.createDirectories()
+                  if (!jarDir.exists) jarDir.createDirectories(): Unit
                   Files.write(jarMetaFile.toNIO, jarMeta.getBytes)
                   copyFile(path, out)
                 })(retry)
@@ -667,7 +667,7 @@ object MetalsEnrichments
 
     def touch(): AbsolutePath = {
       if (!path.exists) {
-        path.parent.createDirectories()
+        val _ = path.parent.createDirectories()
         AbsolutePath(Files.createFile(path.toNIO))
       } else {
         path
@@ -723,8 +723,8 @@ object MetalsEnrichments
     }
 
     def appendText(text: String): Unit = {
-      path.parent.createDirectories()
-      Files.write(
+      val _ = path.parent.createDirectories()
+      val _ = Files.write(
         path.toNIO,
         text.getBytes(StandardCharsets.UTF_8),
         StandardOpenOption.APPEND,
@@ -1357,7 +1357,7 @@ object MetalsEnrichments
 
   extension [T](promise: Promise[T]) {
     def cancel(): Unit =
-      promise.tryFailure(new CancellationException())
+      val _ = promise.tryFailure(new CancellationException())
   }
 
   extension [A](state: Future[Option[A]]) {
@@ -1421,7 +1421,7 @@ object MetalsEnrichments
       val promise = Promise[Unit]()
       sh.schedule(
         new Runnable {
-          def run(): Unit = promise.trySuccess(())
+          def run(): Unit = promise.trySuccess(()): Unit
         },
         duration.toMillis,
         TimeUnit.MILLISECONDS,

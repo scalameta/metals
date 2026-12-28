@@ -124,7 +124,7 @@ object GitVCS {
     val result = ParArray.newBuilder[GitBlob]
     dirs.foreach { dir =>
       if (Files.isDirectory(dir.toNIO)) {
-        Files.walkFileTree(
+        val _ = Files.walkFileTree(
           dir.toNIO,
           new SimpleFileVisitor[Path] {
             override def visitFile(
@@ -216,7 +216,7 @@ object GitVCS {
             )
         } else {
           extractDir.deleteRecursively()
-          if (!extractDir.exists) extractDir.createDirectories()
+          if (!extractDir.exists) extractDir.createDirectories(): Unit
           var allEntriesExtracted = true
           FileIO.withJarFileSystem(srcJar, create = false) { root =>
             root.listRecursive.foreach { path =>
@@ -249,7 +249,7 @@ object GitVCS {
             }
           }
           if (allEntriesExtracted) {
-            Files.write(
+            val _ = Files.write(
               jarMetaFile.toNIO,
               currentMeta.getBytes(StandardCharsets.UTF_8),
             )

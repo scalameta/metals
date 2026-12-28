@@ -32,7 +32,7 @@ final class BuildToolSelector(
       case _ =>
         buildTools match {
           case buildTool :: Nil =>
-            tables.buildTool.chooseBuildTool(buildTool.executableName)
+            val _ = tables.buildTool.chooseBuildTool(buildTool.executableName)
             Future.successful(Some(buildTool))
           case _ =>
             preferredBuildServer
@@ -52,7 +52,7 @@ final class BuildToolSelector(
                         _.executableName == preferredTool.toString
                       ) match {
                         case Some(buildTool) =>
-                          tables.buildTool.chooseBuildTool(
+                          val _ = tables.buildTool.chooseBuildTool(
                             buildTool.executableName
                           )
                           Future.successful(Some(buildTool))
@@ -120,7 +120,7 @@ final class BuildToolSelector(
       .map {
         case Messages.NewBuildToolDetected.switch =>
           tables.buildServers.reset()
-          tables.buildTool.chooseBuildTool(newBuildTool.executableName)
+          val _ = tables.buildTool.chooseBuildTool(newBuildTool.executableName)
           true
         case _ => false
       }

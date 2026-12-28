@@ -105,7 +105,7 @@ final class WorkspaceSymbolProvider(
         SymbolDefinitionOrdering.fromOptPath(fileInFocus),
       )
     val targetId = buildTargets.inverseSources(path)
-    search(query, visitor, targetId)
+    val _ = search(query, visitor, targetId)
     visitor.allResults().filter(_.getName() == queryString)
   }
 
@@ -118,7 +118,7 @@ final class WorkspaceSymbolProvider(
     // the mbt-based index still doesn't support buildtarget-based search
     // so we fallback to the non-mbt index for those queries.
     if (target.isEmpty && userConfig().workspaceSymbolProvider.isMBT) {
-      mbtWorkspaceSymbolProvider.workspaceSymbolSearch(
+      val _ = mbtWorkspaceSymbolProvider.workspaceSymbolSearch(
         MbtWorkspaceSymbolSearchParams(
           query.query,
           target.fold("")(_.getUri),
@@ -253,7 +253,7 @@ final class WorkspaceSymbolProvider(
               packages.get(head).foreach(_.count -= 1)
               packages.synchronized {
                 if (packages.get(head).exists(_.count <= 0)) {
-                  packages.remove(head)
+                  val _ = packages.remove(head)
                 }
               }
               packages.get(head) match {
@@ -332,7 +332,7 @@ final class WorkspaceSymbolProvider(
           } yield (source.toNIO, symbols)
       }
       isDeleted = !Files.isRegularFile(path)
-      _ = if (isDeleted) inWorkspaceMethods.remove(path)
+      _ = if (isDeleted) inWorkspaceMethods.remove(path): Unit
       if !isDeleted
       symbol <- symbols
       if Fuzzy.matches(query, symbol.symbol)
@@ -386,7 +386,7 @@ final class WorkspaceSymbolProvider(
       }
       if query.matches(index.bloom)
       isDeleted = !Files.isRegularFile(path)
-      _ = if (isDeleted) inWorkspace.remove(path)
+      _ = if (isDeleted) inWorkspace.remove(path): Unit
       if !isDeleted
       symbol <- index.symbols
       if query.matches(symbol.symbol)
@@ -403,7 +403,7 @@ final class WorkspaceSymbolProvider(
           } yield (source.toNIO, methods)
       }
       isDeleted = !Files.isRegularFile(path)
-      _ = if (isDeleted) inWorkspaceMethods.remove(path)
+      _ = if (isDeleted) inWorkspaceMethods.remove(path): Unit
       if !isDeleted
       symbol <- methods
       if query.matches(symbol.symbol)
@@ -446,7 +446,7 @@ final class WorkspaceSymbolProvider(
         mtags(),
         SymbolDefinitionOrdering.fromOptPath(fileInFocus),
       )
-    search(query, visitor, None)
+    val _ = search(query, visitor, None)
     val results = visitor.allMutableResults()
     rankResults(results)
     results.toSeq

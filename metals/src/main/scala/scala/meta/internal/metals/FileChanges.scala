@@ -137,7 +137,7 @@ class FileChanges(
       buildTargets
         .allInverseDependencies(buildTarget)
         .foreach { bt =>
-          if (bt != buildTarget) dirtyBuildTargets.add(bt)
+          if (bt != buildTarget) dirtyBuildTargets.add(bt): Unit
         }
     }
     didChange
@@ -153,7 +153,7 @@ class FileChanges(
           if (previousSignatures.getOrElse(path, "") == fingerprint.md5)
             false
           else {
-            previousSignatures.put(path, fingerprint.md5)
+            val _ = previousSignatures.put(path, fingerprint.md5)
             true
           }
         }

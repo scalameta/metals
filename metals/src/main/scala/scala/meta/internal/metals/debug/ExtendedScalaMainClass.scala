@@ -109,7 +109,8 @@ object ExtendedScalaMainClass {
         .resolve(s"classpath_${classpathDigest}.jar")
 
     if (!manifestJar.exists) {
-      ManifestJar.createManifestJar(manifestJar, classpath.map(Paths.get(_)))
+      val _ =
+        ManifestJar.createManifestJar(manifestJar, classpath.map(Paths.get(_)))
     }
 
     manifestJar.toString()

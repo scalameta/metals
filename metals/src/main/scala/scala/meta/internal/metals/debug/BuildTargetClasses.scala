@@ -79,7 +79,7 @@ final class BuildTargetClasses(
     )
 
   override def onChange(docs: TextDocuments, path: AbsolutePath): Unit = {
-    onChangeAsync(docs, path).ignoreValue
+    val _ = onChangeAsync(docs, path).ignoreValue
   }
 
   def onChangeAsync(docs: TextDocuments, path: AbsolutePath): Future[Unit] = {
@@ -94,7 +94,7 @@ final class BuildTargetClasses(
   }
 
   override def onDelete(path: AbsolutePath): Unit = {
-    bazelTestClassCache.remove(path)
+    val _ = bazelTestClassCache.remove(path)
   }
   override def reset(): Unit = {
     bazelTestClassCache.clear()
@@ -106,7 +106,7 @@ final class BuildTargetClasses(
   }
 
   def invalidate(target: b.BuildTargetIdentifier): Unit = {
-    index.put(target, new Classes)
+    val _ = index.put(target, new Classes)
   }
 
   def clear(): Unit = {
@@ -608,7 +608,7 @@ final class BuildTargetClasses(
       testClasses: List[(String, TestSymbolInfo)],
   ): Unit = {
     if (testClasses.nonEmpty) {
-      bazelTestClassCache.put(path, testClasses)
+      val _ = bazelTestClassCache.put(path, testClasses)
       val targetIds = buildTargets.inverseSourcesAll(path)
       for {
         targetId <- targetIds
@@ -1284,10 +1284,10 @@ object BuildTargetClasses {
       _candidateTestClasses.readOnlySnapshot()
 
     def putMainClass(s: Symbol, cl: b.ScalaMainClass): Unit =
-      _mainClasses.put(s, cl)
+      val _ = _mainClasses.put(s, cl)
 
     def putTestClass(s: Symbol, info: TestSymbolInfo): Unit =
-      _testClasses.put(s, info)
+      val _ = _testClasses.put(s, info)
 
     def putTestClass(
         s: Symbol,
@@ -1295,7 +1295,8 @@ object BuildTargetClasses {
         sourceFile: AbsolutePath,
     ): Unit = {
       putTestClass(s, info)
-      _confirmedMbtTestClassFile.put(info.fullyQualifiedName, sourceFile)
+      val _ =
+        _confirmedMbtTestClassFile.put(info.fullyQualifiedName, sourceFile)
     }
 
     private def appendValues[K, V](
@@ -1324,13 +1325,13 @@ object BuildTargetClasses {
     def clearCandidateMainClasses(
         sourceFile: AbsolutePath
     ): Unit = {
-      _candidateMainClasses.remove(sourceFile)
+      val _ = _candidateMainClasses.remove(sourceFile)
     }
 
     def clearCandidateTestClasses(
         sourceFile: AbsolutePath
     ): Unit = {
-      _candidateTestClasses.remove(sourceFile)
+      val _ = _candidateTestClasses.remove(sourceFile)
     }
   }
 }

@@ -83,7 +83,8 @@ final class BatchedFunction[A, B](
     lock.get() match {
       case None =>
       case Some(promise) =>
-        promise.tryFailure(new BatchedFunction.BatchedFunctionCancelation)
+        val _ =
+          promise.tryFailure(new BatchedFunction.BatchedFunctionCancelation)
     }
   }
 
@@ -155,7 +156,7 @@ final class BatchedFunction[A, B](
             requests.foreach(_.result.complete(result))
         }
       } else {
-        p.tryFailure(new BatchedFunction.BatchedFunctionCancelation)
+        val _ = p.tryFailure(new BatchedFunction.BatchedFunctionCancelation)
       }
     } catch {
       case NonFatal(e) =>

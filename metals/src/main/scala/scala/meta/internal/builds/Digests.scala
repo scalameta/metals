@@ -60,6 +60,6 @@ final class Digests(conn: () => Connection, time: Time) {
 
   def clearAll(): Unit = {
     val statement = conn().prepareStatement("truncate table sbt_digest")
-    statement.execute()
+    val _ = statement.execute()
   }
 }

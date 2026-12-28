@@ -130,7 +130,7 @@ final class BuildTargets private (
 
   def resetActivePlatforms(): Unit = {
     activePlatforms.clear()
-    activePlatforms.add(ScalaPlatform.JVM)
+    val _ = activePlatforms.add(ScalaPlatform.JVM)
   }
 
   def allTargetRoots: Iterator[AbsolutePath] =
@@ -267,7 +267,7 @@ final class BuildTargets private (
     while (!toVisit.isEmpty) {
       val next = toVisit.pop()
       if (!isVisited(next)) {
-        isVisited.add(next)
+        val _ = isVisited.add(next)
         for {
           info <- info(next).iterator
           dependency <- info.getDependencies.asScala.iterator
@@ -761,7 +761,7 @@ final class BuildTargets private (
     }
 
   def removeData(data: TargetData): Unit =
-    dataLock.synchronized {
+    val _ = dataLock.synchronized {
       this.data match {
         case BuildTargets.DataSeq(list) =>
           BuildTargets.DataSeq(list.filterNot(_ == data))

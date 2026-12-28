@@ -49,7 +49,7 @@ class JavaTrees(buffers: Buffers) {
   private val trees = TrieMap.empty[AbsolutePath, CompilationUnitTree]
 
   def didClose(source: AbsolutePath): Unit = {
-    trees.remove(source)
+    val _ = trees.remove(source)
   }
 
   /**
@@ -307,14 +307,14 @@ class JavaTrees(buffers: Buffers) {
             trees(source) = parsed.tree
             Nil
           case Some(parsed) =>
-            trees.remove(source)
+            val _ = trees.remove(source)
             parsed.diagnostics
           case None =>
-            trees.remove(source)
+            val _ = trees.remove(source)
             Nil
         }
       case None =>
-        trees.remove(source)
+        val _ = trees.remove(source)
         Nil
     }
   }

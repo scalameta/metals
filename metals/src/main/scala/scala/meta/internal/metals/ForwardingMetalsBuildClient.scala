@@ -85,13 +85,13 @@ final class ForwardingMetalsBuildClient(
 
     def progressPercentage = taskProgress.percentage
 
-    def end(): Unit = workDoneProgress.endProgress(token)
+    def end(): Unit = workDoneProgress.endProgress(token): Unit
 
     def updateProgress(progress: Long, total: Long = 100): Unit = {
       val prev = taskProgress.percentage
       taskProgress.update(progress, total)
       if (prev != taskProgress.percentage) {
-        workDoneProgress.notifyProgress(token, progressPercentage)
+        val _ = workDoneProgress.notifyProgress(token, progressPercentage)
       }
     }
   }
@@ -214,7 +214,7 @@ final class ForwardingMetalsBuildClient(
             params.getStatus(),
             params.getOriginId(),
           )
-          moduleStatus.onFinishCompileBuildTarget(report.getTarget)
+          val _ = moduleStatus.onFinishCompileBuildTarget(report.getTarget)
           try {
             didCompile(report)
           } catch {

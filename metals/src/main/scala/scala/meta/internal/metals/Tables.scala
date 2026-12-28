@@ -48,7 +48,7 @@ final class Tables(
           e,
         )
 
-        RecursivelyDelete(workspace.resolve(Directories.readonly))
+        val _ = RecursivelyDelete(workspace.resolve(Directories.readonly))
         inMemoryConnection()
     }
   }

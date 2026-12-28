@@ -149,9 +149,9 @@ class McpDebuggeeListener(verbose: Boolean) extends DebuggeeListener {
   override def onListening(address: InetSocketAddress): Unit = {}
 
   override def out(line: String): Unit =
-    if (verbose) buffer.append(line).append("\n")
+    if (verbose) buffer.append(line).append("\n"): Unit
 
-  override def err(line: String): Unit = buffer.append(line).append("\n")
+  override def err(line: String): Unit = buffer.append(line).append("\n"): Unit
 
   override def testResult(data: TestSuiteSummary): Unit =
     if (!verbose) {
@@ -164,7 +164,7 @@ class McpDebuggeeListener(verbose: Boolean) extends DebuggeeListener {
         }
         .map { (kind, tests) => (kind, tests.length) }
         .withDefaultValue(0)
-      buffer.append(
+      val _ = buffer.append(
         s"""|
             |${data.suiteName}:
             |${data.tests.asScala

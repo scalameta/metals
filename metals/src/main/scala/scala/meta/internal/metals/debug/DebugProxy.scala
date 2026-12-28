@@ -104,7 +104,7 @@ private[debug] final class DebugProxy(
     case _ if cancelled.get() =>
       () // ignore
     case request @ InitializeRequest(args) =>
-      workDoneProgress.trackFuture(
+      val _ = workDoneProgress.trackFuture(
         "Initializing debugger",
         initialized.future,
       )
@@ -114,16 +114,16 @@ private[debug] final class DebugProxy(
       this.debugMode = debugMode
       server.send(request)
     case request @ DisconnectRequest(args) if args.getRestart() =>
-      initialized.trySuccess(())
+      val _ = initialized.trySuccess(())
       // set the status first, since the server can kill the connection
-      exitStatus.trySuccess(Restarted)
+      val _ = exitStatus.trySuccess(Restarted)
       outputTerminated = true
       server.send(request)
     case request @ DisconnectRequest(_) =>
-      initialized.trySuccess(())
+      val _ = initialized.trySuccess(())
       server.send(request)
     case request @ TerminateRequest(_) =>
-      initialized.trySuccess(())
+      val _ = initialized.trySuccess(())
       server.send(request)
     case request @ SetBreakpointRequest(_) if debugMode == DebugMode.Disabled =>
       // ignore breakpoints when not debugging
@@ -186,7 +186,7 @@ private[debug] final class DebugProxy(
           isZeroBased = !clientAdapter.linesStartAt1,
         )
       }
-      completions
+      val _ = completions
         .getOrElse(Future.failed(new Exception("No source data available")))
         .recover { case NonFatal(t) =>
           scribe.error("Could not find any completions for the debugger", t)
@@ -283,7 +283,7 @@ private[debug] final class DebugProxy(
       }
       client.consume(response)
     case message @ ErrorOutputNotification(output) =>
-      initialized.trySuccess(())
+      val _ = initialized.trySuccess(())
       client.consume(addStackTraceFileLocation(message, output))
     case message @ OutputNotification(output) if stripColor =>
       val raw = output.getOutput()
@@ -297,7 +297,7 @@ private[debug] final class DebugProxy(
       message.setParams(modifyLocationInTests(testResult).toJson)
       client.consume(message)
     case message =>
-      initialized.trySuccess(())
+      val _ = initialized.trySuccess(())
       client.consume(message)
   }
 
@@ -359,9 +359,9 @@ private[debug] final class DebugProxy(
 
   def cancel(): Unit = {
     if (cancelled.compareAndSet(false, true)) {
-      initialized.trySuccess(())
+      val _ = initialized.trySuccess(())
       scribe.info(s"Canceling debug proxy for [$sessionName]")
-      exitStatus.trySuccess(Terminated)
+      val _ = exitStatus.trySuccess(Terminated)
       Cancelable.cancelAll(List(client, server))
     }
   }

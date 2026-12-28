@@ -350,7 +350,7 @@ class CompilerConfiguration(
     }
 
     def shutdown(): Unit = {
-      cancelCompilerPromise.trySuccess(())
+      val _ = cancelCompilerPromise.trySuccess(())
       presentationCompilerFuture.onComplete {
         case Success(value) => value.shutdown()
         case _ =>

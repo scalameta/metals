@@ -166,7 +166,7 @@ class StacktraceAnalyzer(
   ): l.ExecuteCommandParams = {
     def htmlStack(builder: HtmlBuilder): Unit = {
       for (line <- stacktrace.split('\n')) {
-        fileLocationFromLine(line) match {
+        val _ = fileLocationFromLine(line) match {
           case Some(location) =>
             builder
               .text("at ")

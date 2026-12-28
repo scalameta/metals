@@ -282,7 +282,7 @@ final class MbtBuildServer(
         ok
       }
     if (srcJars.nonEmpty)
-      GitVCS.lsFilesFromSrcJars(srcJars, workspace, extractOnly = true)
+      val _ = GitVCS.lsFilesFromSrcJars(srcJars, workspace, extractOnly = true)
   }
   override def buildTargetInverseSources(
       params: InverseSourcesParams
@@ -334,7 +334,7 @@ final class MbtBuildServer(
       params: CompileParams
   ): CompletableFuture[CompileResult] = {
     val result = new CompletableFuture[CompileResult]()
-    debugStarter match {
+    val _ = debugStarter match {
       case None =>
         result.complete(new CompileResult(StatusCode.OK))
       case Some(starter) =>
@@ -761,7 +761,7 @@ final class MbtBuildServer(
   ): Promise[Unit] = {
     val cancel = Promise[Unit]()
     result.whenComplete { (_, _) =>
-      if (result.isCancelled) cancel.trySuccess(())
+      if (result.isCancelled) cancel.trySuccess(()): Unit
     }
     cancel
   }

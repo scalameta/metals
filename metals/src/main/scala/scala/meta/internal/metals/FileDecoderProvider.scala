@@ -795,7 +795,7 @@ final class FileDecoderProvider(
             .withPaths(List(path.toNIO))
             .withFormat(format)
         val main = new Main(settings, reporter)
-        main.process()
+        val _ = main.process()
       },
     )
 

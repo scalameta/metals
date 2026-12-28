@@ -16,15 +16,15 @@ case class Buffers(
   private val versions = TrieMap.empty[AbsolutePath, Int]
 
   def open: Iterable[AbsolutePath] = map.keys
-  def put(key: AbsolutePath, value: String): Unit = map.put(key, value)
+  def put(key: AbsolutePath, value: String): Unit = map.put(key, value): Unit
   def put(key: AbsolutePath, value: String, version: Int): Unit = {
-    map.put(key, value)
-    versions.put(key, version)
+    val _ = map.put(key, value)
+    val _ = versions.put(key, version)
   }
   def version(key: AbsolutePath): Option[Int] = versions.get(key)
   def remove(key: AbsolutePath): Unit = {
-    map.remove(key)
-    versions.remove(key)
+    val _ = map.remove(key)
+    val _ = versions.remove(key)
   }
   export map.{contains, get}
 

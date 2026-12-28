@@ -123,7 +123,7 @@ class ScalaCliServers(
 
   def start(path: AbsolutePath): Future[Unit] = {
     if (!userConfig().scalaCliEnabled) {
-      Future.unit
+      val _ = Future.unit
     }
     val customWorkspace =
       if (path.isDirectory) None

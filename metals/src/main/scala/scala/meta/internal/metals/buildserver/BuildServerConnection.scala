@@ -435,7 +435,7 @@ class BuildServerConnection private[metals] (
         server => server.buildTargetJvmCompileClasspath(params),
         onFail,
       )
-      cancelPromise.future.map(_ => completable.cancel(true))
+      val _ = cancelPromise.future.map(_ => completable.cancel(true))
       val description = if (params.getTargets().size() == 1) {
         params.getTargets().get(0).getUri()
       } else {
@@ -578,7 +578,7 @@ class BuildServerConnection private[metals] (
           connection = askUser(original).map { conn =>
             // version can change when reconnecting
             _version.set(conn.version)
-            requestRegistry.addOngoingRequest(conn.cancelables)
+            val _ = requestRegistry.addOngoingRequest(conn.cancelables)
             conn.setReconnect(() => reconnect().ignoreValue)
             conn
           }

@@ -102,7 +102,7 @@ object MetalsHttpServer {
               }
               exchange.setStatusCode(StatusCodes.SEE_OTHER)
               exchange.getResponseHeaders.put(Headers.LOCATION, "/")
-              exchange.endExchange()
+              val _ = exchange.endExchange()
             }
           },
         )
@@ -114,7 +114,7 @@ object MetalsHttpServer {
                 params <- Option(exchange.getQueryParameters.get("command"))
                 command <- params.asScala.headOption
               } yield command
-              server.executeCommand(
+              val _ = server.executeCommand(
                 new ExecuteCommandParams(
                   command.getOrElse("<unknown command>"),
                   Collections.emptyList(),
@@ -122,7 +122,7 @@ object MetalsHttpServer {
               )
               exchange.setStatusCode(StatusCodes.SEE_OTHER)
               exchange.getResponseHeaders.put(Headers.LOCATION, "/")
-              exchange.endExchange()
+              val _ = exchange.endExchange()
             }
           },
         )
@@ -186,7 +186,7 @@ object MetalsHttpServer {
       tasty: (URI) => Future[Either[String, String]]
   )(using ExecutionContext) = new HttpHandler {
     override def handleRequest(exchange: HttpServerExchange): Unit = {
-      exchange.dispatch { () =>
+      val _ = exchange.dispatch { () =>
         val uri: Option[URI] = for {
           params <- Option(exchange.getQueryParameters.get("file"))
           path <- params.asScala.headOption
@@ -258,7 +258,7 @@ object MetalsHttpServer {
             webSocketChannel: WebSocketChannel,
             channel: StreamSourceFrameChannel,
         ): Unit = {
-          openChannels.remove(webSocketChannel)
+          val _ = openChannels.remove(webSocketChannel)
           super.onClose(webSocketChannel, channel)
         }
         override protected def onFullTextMessage(
@@ -269,7 +269,7 @@ object MetalsHttpServer {
             val hello =
               """{"command":"hello","protocols":["http://livereload.com/protocols/official-7"],"serverName":"mdoc"}"""
             WebSockets.sendTextBlocking(hello, channel)
-            openChannels.add(channel)
+            val _ = openChannels.add(channel)
           }
         }
       })

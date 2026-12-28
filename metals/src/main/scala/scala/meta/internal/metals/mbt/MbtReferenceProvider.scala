@@ -790,8 +790,8 @@ class MbtReferenceProvider(
       if (isPersistenceEnabled())
         try {
           val cachePath = diskCachePath(path)
-          cachePath.parent.createDirectories()
-          Files.write(cachePath.toNIO, doc.toByteArray)
+          val _ = cachePath.parent.createDirectories()
+          val _ = Files.write(cachePath.toNIO, doc.toByteArray)
         } catch {
           case e: Exception =>
             scribe.debug(s"Failed to save cached document for $path", e)

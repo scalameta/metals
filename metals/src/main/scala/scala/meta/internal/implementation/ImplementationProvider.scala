@@ -74,12 +74,12 @@ final class ImplementationProvider(
   }
 
   override def onDelete(path: AbsolutePath): Unit = {
-    implementationsInPath.remove(path.toNIO)
+    val _ = implementationsInPath.remove(path.toNIO)
   }
 
   override def onChange(docs: TextDocuments, path: AbsolutePath): Unit = {
     if (!path.isJarFileSystem)
-      implementationsInPath.compute(
+      val _ = implementationsInPath.compute(
         path.toNIO,
         { (_, _) => computeInheritance(docs) },
       )
@@ -113,13 +113,13 @@ final class ImplementationProvider(
         val update = createUpdate(
           ClassLocation(overridesSymbol, Some(path.toNIO))
         )
-        implementationsInDependencySources.compute(symbol, update(_, _))
+        val _ = implementationsInDependencySources.compute(symbol, update(_, _))
       case UnresolvedOverriddenSymbol(name) =>
         val update =
           createUpdate(
             ClassLocation(overridesSymbol, Some(path.toNIO))
           )
-        implementationsInDependencySources.compute(name, update(_, _))
+        val _ = implementationsInDependencySources.compute(name, update(_, _))
     }
   }
 
@@ -438,7 +438,7 @@ final class ImplementationProvider(
   private def semanticdbForJarFile(fileSource: AbsolutePath) = {
     val dialect =
       ScalaVersions.dialectForDependencyJar(fileSource, buildTargets)
-    FileIO.slurp(fileSource, StandardCharsets.UTF_8)
+    val _ = FileIO.slurp(fileSource, StandardCharsets.UTF_8)
     val textDocument = mtags().index(fileSource, dialect)
     textDocument
   }
@@ -454,7 +454,7 @@ final class ImplementationProvider(
         symbol: String,
         currentPath: Option[Path],
     ): Future[Set[ClassLocation]] = {
-      visited.add(symbol)
+      val _ = visited.add(symbol)
       scribe.debug(s"searching for implementations for symbol $symbol")
       val directImplementations =
         classContext

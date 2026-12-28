@@ -75,7 +75,7 @@ class GotoTestProvider(
               Messages.noTestClassFound(className)
             )
           case (_, location, _) :: Nil =>
-            gotoLocation(location)
+            val _ = gotoLocation(location)
           case multiple =>
             showQuickPick(multiple)
         }

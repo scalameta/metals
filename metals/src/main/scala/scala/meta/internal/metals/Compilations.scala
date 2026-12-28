@@ -290,7 +290,7 @@ final class Compilations(
           () => {
             refreshTestSuites()
             if (targets.exists(buildtargetInFocus().contains)) {
-              languageClient.refreshModel()
+              val _ = languageClient.refreshModel()
             }
           },
         )

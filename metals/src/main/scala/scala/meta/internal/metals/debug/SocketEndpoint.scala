@@ -26,7 +26,7 @@ private[debug] final class SocketEndpoint(socket: Socket)
   private val ongoingRequests = TrieMap.empty[String, String]
 
   override def consume(message: Message): Unit = {
-    message match {
+    val _ = message match {
       case msg: RequestMessage =>
         ongoingRequests.put(msg.getId(), msg.getMethod())
       case _ =>
@@ -49,7 +49,7 @@ private[debug] final class SocketEndpoint(socket: Socket)
         val result = ongoingRequests.get(requestId).getOrElse {
           throw new RuntimeException(s"Unknown request $requestId")
         }
-        ongoingRequests.remove(requestId)
+        val _ = ongoingRequests.remove(requestId)
         result
       }
     }

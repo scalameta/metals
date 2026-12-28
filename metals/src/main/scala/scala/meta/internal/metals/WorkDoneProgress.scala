@@ -270,20 +270,19 @@ class WorkDoneProgress(
   def notifyProgress(token: Token): Unit = {
     val task = taskMap.getOrDefault(token, Task.empty(time))
     if (task.showTimer) notifyProgress(token, task)
-    else Future.successful(())
   }
 
   private def endTask(task: Task, token: Future[Token]): Unit = {
     task.wasFinished.set(true)
-    endProgress(token)
-    taskMap.remove(token)
+    val _ = endProgress(token)
+    val _ = taskMap.remove(token)
   }
 
   private def notifyProgress(token: Token, task: Task): Unit = {
     // make sure we don't update if a task was finished
     if (task.wasFinished.get()) {
-      endProgress(Future.successful(token))
-      taskMap.remove(token)
+      val _ = endProgress(Future.successful(token))
+      val _ = taskMap.remove(token)
     } else {
       task.timedOut() match {
         case Some(timeout) =>
@@ -343,7 +342,7 @@ class WorkDoneProgress(
     val result = value(task.maybeProgress.get)
     result.onComplete { _ =>
       task.wasFinished.set(true)
-      endProgress(token)
+      val _ = endProgress(token)
       metricName.foreach { name =>
         metrics.recordEvent(infra.Event.duration(name, task.timer.elapsed))
       }
@@ -363,7 +362,7 @@ class WorkDoneProgress(
 
     value.onComplete { _ =>
       task.wasFinished.set(true)
-      endProgress(token)
+      val _ = endProgress(token)
       metricName.foreach { (name, metrics) =>
         metrics.recordEvent(infra.Event.duration(name, task.timer.elapsed))
       }
@@ -376,7 +375,7 @@ class WorkDoneProgress(
     try thunk
     finally {
       task.wasFinished.set(true)
-      endProgress(token)
+      val _ = endProgress(token)
     }
   }
 
@@ -391,7 +390,7 @@ class WorkDoneProgress(
 
   override def cancel(): Unit = {
     if (scheduledFuture != null) {
-      scheduledFuture.cancel(false)
+      val _ = scheduledFuture.cancel(false)
     }
   }
 }

@@ -20,7 +20,7 @@ class ZioTestFinder(
       path: AbsolutePath,
       suiteName: FullyQualifiedName,
   ): Vector[TestCaseEntry] = {
-    path.toURI
+    val _ = path.toURI
 
     trees
       .get(path)
@@ -28,7 +28,7 @@ class ZioTestFinder(
       .map { template =>
         val testCases = new mutable.ArrayBuffer[TestCaseEntry]()
         // Find the "spec" definition which contains all tests
-        template.body.children.collect {
+        val _ = template.body.children.collect {
           // Match any definition named "spec" and process its body
           case defn: Defn.Def if defn.name.value == "spec" =>
             processSpecTree(defn.body, "", testCases, path.toURI)

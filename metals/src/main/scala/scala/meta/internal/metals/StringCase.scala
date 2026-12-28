@@ -7,7 +7,7 @@ object StringCase {
     val m = Kebab.pattern.matcher(kebab)
     val sb = new StringBuffer
     while (m.find()) {
-      m.appendReplacement(
+      val _ = m.appendReplacement(
         sb,
         s"${m.group().charAt(1).toUpper}${m.group().substring(2)}",
       )
@@ -20,7 +20,7 @@ object StringCase {
     val m = Camel.pattern.matcher(camel)
     val sb = new StringBuffer
     while (m.find()) {
-      m.appendReplacement(sb, "-" + m.group().toLowerCase())
+      val _ = m.appendReplacement(sb, "-" + m.group().toLowerCase())
     }
     m.appendTail(sb)
     sb.toString

@@ -215,7 +215,7 @@ class ScalafixLlmRuleProvider(
           ) match {
             case Left(value) => Left(value)
             case Right(value) =>
-              publishedBuffer.put(scalaVersion, value.dep)
+              val _ = publishedBuffer.put(scalaVersion, value.dep)
               loop(next, value.name)
           }
         case Nil => Right(name)

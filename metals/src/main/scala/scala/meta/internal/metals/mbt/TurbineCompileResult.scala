@@ -47,9 +47,9 @@ case class TurbineCompileResult(
       var buf = x.get(sym.packageName())
       if (buf == null) {
         buf = new ArrayList[ClassSymbol]()
-        x.put(sym.packageName(), buf)
+        val _ = x.put(sym.packageName(), buf)
       }
-      buf.add(sym)
+      val _ = buf.add(sym)
     }
     x.asScala
   }

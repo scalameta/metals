@@ -169,7 +169,7 @@ class WorksheetProvider(
       token,
       _.foreach { _ =>
         if (clientConfig.isInlayHintsRefreshEnabled())
-          languageClient.refreshInlayHints()
+          val _ = languageClient.refreshInlayHints()
       },
     )
   }
@@ -291,7 +291,7 @@ class WorksheetProvider(
     def completeEmptyResult() = result.complete(None)
     token.onCancel().asScala.foreach { isCancelled =>
       if (isCancelled) {
-        completeEmptyResult()
+        val _ = completeEmptyResult()
       }
     }
     val onError
@@ -318,7 +318,7 @@ class WorksheetProvider(
         )
       }
       cancelables.add(Cancelable(() => completeEmptyResult()))
-      workDoneProgress.trackFuture(
+      val _ = workDoneProgress.trackFuture(
         s"Evaluating ${path.filename}",
         result.asScala,
       )
@@ -331,7 +331,7 @@ class WorksheetProvider(
       // infinite loops.
       val thread = new Thread(s"Evaluating Worksheet ${path.filename}") {
         override def run(): Unit = {
-          result.complete(
+          val _ = result.complete(
             try Some(evaluateWorksheet(path, promise))
             catch onError
           )
@@ -357,7 +357,7 @@ class WorksheetProvider(
         try runEvaluation()
         catch {
           case e: Throwable =>
-            onError(e)
+            val _ = onError(e)
             ()
         }
       },
@@ -422,7 +422,7 @@ class WorksheetProvider(
         }
       }
     }
-    threadStopper.schedule(
+    val _ = threadStopper.schedule(
       interruptThread,
       userConfig().worksheetCancelTimeout,
       TimeUnit.SECONDS,
@@ -455,13 +455,13 @@ class WorksheetProvider(
       mdoc.evaluateWorksheet(relativePath.toString(), input.value)
     val worksheetSnapshot =
       EvaluatedWorksheetSnapshot(evaluatedWorksheet, input.value)
-    promise.trySuccess(worksheetSnapshot)
+    val _ = promise.trySuccess(worksheetSnapshot)
 
     val oldDigest = worksheetPcData.get(path).map(_.digest).getOrElse("")
     val classpath = evaluatedWorksheet.classpath().asScala.toList
     val newDigest = calculateDigest(classpath)
     if (oldDigest != newDigest) {
-      worksheetPcData.put(
+      val _ = worksheetPcData.put(
         path,
         WorksheetPcData(
           newDigest,

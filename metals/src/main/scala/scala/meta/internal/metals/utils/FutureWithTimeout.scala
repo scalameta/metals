@@ -34,7 +34,7 @@ object FutureWithTimeout {
       (res, FiniteDuration(execTime, TimeUnit.MILLISECONDS))
     }
     val cancelable = new Cancelable {
-      override def cancel(): Unit = Try(javaRequest.cancel(true))
+      override def cancel(): Unit = Try(javaRequest.cancel(true)): Unit
     }
 
     request.onComplete(result.tryComplete)
@@ -51,7 +51,7 @@ object FutureWithTimeout {
             action <- onTimeout(duration)
             res <- action match {
               case FutureWithTimeout.OnTimeout.Cancel =>
-                result.tryFailure(e)
+                val _ = result.tryFailure(e)
                 cancelable.cancel()
                 Future.failed(e)
               case FutureWithTimeout.OnTimeout.Wait =>
@@ -67,7 +67,7 @@ object FutureWithTimeout {
       }
     }
 
-    withOnTimeout(
+    val _ = withOnTimeout(
       request.withTimeout(duration, reason = None),
       duration,
       reason = None,

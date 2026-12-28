@@ -68,7 +68,7 @@ object Main extends SupportedScalaVersions {
       val clientProxy = launcher.getRemoteProxy
       // important, plug language client before starting listening!
       server.connectToLanguageClient(clientProxy)
-      launcher.startListening().get()
+      val _ = launcher.startListening().get()
     } catch {
       case NonFatal(e) =>
         e.printStackTrace(systemOut)

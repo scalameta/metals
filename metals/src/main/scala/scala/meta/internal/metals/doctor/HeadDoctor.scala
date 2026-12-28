@@ -42,7 +42,7 @@ class HeadDoctor(
         List(livereload, HtmlBuilder.htmlCSS),
         HtmlBuilder.bodyStyle,
       ) { html =>
-        html.section("Build targets", buildTargetsTable(_, None))
+        val _ = html.section("Build targets", buildTargetsTable(_, None))
       }
       .render
   }
@@ -110,7 +110,7 @@ class HeadDoctor(
           )
         }
       } else {
-        httpServer().map {
+        val _ = httpServer().map {
           case Some(server) =>
             onServer(server)
           case None if !isHttpEnabled =>
@@ -127,7 +127,7 @@ class HeadDoctor(
   }
 
   private def buildTargetsHtml(focusOnBuildTarget: Option[String]): String = {
-    doctors().map(_.buildTargetsJson())
+    val _ = doctors().map(_.buildTargetsJson())
     val html =
       new HtmlBuilder()
         .element("h1")(_.text(doctorTitle))

@@ -46,10 +46,10 @@ object GitCat {
             in.close()
           },
           out => {
-            out.transferTo(baos)
+            val _ = out.transferTo(baos)
           },
           err => {
-            err.transferTo(System.err)
+            val _ = err.transferTo(System.err)
           },
         )
       ))
@@ -90,7 +90,7 @@ object GitCat {
 
       private def closeStream(): Unit = {
         if (!isStreamClosed) {
-          Try(inputStream.close())
+          val _ = Try(inputStream.close())
           isStreamClosed = true
         }
       }

@@ -33,7 +33,7 @@ class UserConfigurationSync(
       services,
       folder =>
         newConfig => {
-          folder.setUserConfig(newConfig)
+          val _ = folder.setUserConfig(newConfig)
           Future.unit
         },
       nullAsEmpty = true,

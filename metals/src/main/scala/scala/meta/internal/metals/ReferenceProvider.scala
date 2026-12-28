@@ -59,7 +59,7 @@ final class ReferenceProvider(
       path: AbsolutePath,
       text: String,
   ): Future[Unit] = Future {
-    buildTargets.inverseSources(path).map { id =>
+    val _ = buildTargets.inverseSources(path).map { id =>
       val dialect = scalaVersionSelector.getDialect(path)
       val set = identifierIndex.collectIdentifiers(text, dialect, path)
       identifierIndex.addIdentifiers(path, id, set)
@@ -83,7 +83,7 @@ final class ReferenceProvider(
       change: Int,
   ): Unit = {
     if (change != 0)
-      workspaceMemberPriority.updateWith(symbol) { priority =>
+      val _ = workspaceMemberPriority.updateWith(symbol) { priority =>
         Some(priority.getOrElse(0) + change)
       }
   }
@@ -96,11 +96,11 @@ final class ReferenceProvider(
             updateWorkspaceMemberPriority(symbol, -1)
         }
     }
-    index.remove(file.toNIO)
+    val _ = index.remove(file.toNIO)
   }
 
   override def onChange(docs: TextDocuments, file: AbsolutePath): Unit = {
-    buildTargets.inverseSources(file).map { id =>
+    val _ = buildTargets.inverseSources(file).map { id =>
       val count = docs.documents.foldLeft(0)(_ + _.occurrences.length)
       val syntheticsCount = docs.documents.foldLeft(0)(_ + _.synthetics.length)
       val bloom = BloomFilter.create(
@@ -734,9 +734,9 @@ class Lock {
   private val completedPromise = Promise[Unit]()
 
   def isCancelled = cancelPromise.isCompleted
-  def complete(): Unit = completedPromise.trySuccess(())
+  def complete(): Unit = completedPromise.trySuccess(()): Unit
   def cancelAndWaitUntilCompleted(): Future[Unit] = {
-    cancelPromise.trySuccess(())
+    val _ = cancelPromise.trySuccess(())
     completedPromise.future
   }
 }
