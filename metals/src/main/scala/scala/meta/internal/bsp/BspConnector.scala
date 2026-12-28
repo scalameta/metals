@@ -153,7 +153,7 @@ class BspConnector(
         case ResolvedBspOne(details)
             if details.getName() == SbtBuildTool.name =>
           progress.message = "connecting to sbt"
-          val _ = tables.buildServers.chooseServer(SbtBuildTool.name)
+          tables.buildServers.chooseServer(SbtBuildTool.name): Unit
           val shouldReload = SbtBuildTool.writeSbtMetalsPlugins(projectRoot)
           def restartSbtBuildServer() = currentConnection()
             .withFilter(_.isSbt)
@@ -186,7 +186,7 @@ class BspConnector(
             .map(Some(_))
         case ResolvedBspOne(details) =>
           progress.message = s"connecting to ${details.getName()}"
-          val _ = tables.buildServers.chooseServer(details.getName())
+          tables.buildServers.chooseServer(details.getName()): Unit
           optSetBuildTool(details.getName())
           buildTool match {
             case Some(bsp: BuildServerProvider)
@@ -466,12 +466,12 @@ class BspConnector(
           allPossibleServers(choice) match {
             case Left(buildTool) => Some(GenerateBspConfigAndConnect(buildTool))
             case Right(details) if details.getName == BloopServers.name =>
-              val _ = tables.buildServers.chooseServer(details.getName)
+              tables.buildServers.chooseServer(details.getName): Unit
               if (bloopPresent) Some(CreateSession())
               else Some(SlowConnect)
             case Right(details)
                 if !currentSelectedServer.contains(details.getName) =>
-              val _ = tables.buildServers.chooseServer(details.getName)
+              tables.buildServers.chooseServer(details.getName): Unit
               Some(CreateSession())
             case _ => None
           }

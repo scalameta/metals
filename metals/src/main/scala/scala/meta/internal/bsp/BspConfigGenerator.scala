@@ -45,7 +45,7 @@ final class BspConfigGenerator(
       .map {
         case Generated if buildTool.projectRoot != workspace =>
           try {
-            val _ = workspace.resolve(Directories.bsp).createDirectories()
+            workspace.resolve(Directories.bsp).createDirectories(): Unit
             val buildToolBspDir = buildTool.projectRoot.resolve(Directories.bsp)
             val workspaceBspDir = workspace.resolve(Directories.bsp).toNIO
             buildToolBspDir.list.foreach { file =>

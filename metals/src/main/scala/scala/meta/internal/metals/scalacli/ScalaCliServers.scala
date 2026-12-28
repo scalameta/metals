@@ -149,7 +149,7 @@ class ScalaCliServers(
           else {
             val workspace = localTmpWorkspace(path)
             if (!workspace.exists) {
-              val _ = Files.createDirectory(workspace.toNIO)
+              Files.createDirectory(workspace.toNIO): Unit
             }
             workspace
           }
@@ -201,7 +201,7 @@ class ScalaCliServers(
   def stop(storeLast: Boolean = false): Future[Unit] = {
     val servers = serversRef.getAndSet(Queue.empty)
     if (storeLast) {
-      val _ = lastServerPaths.updateAndGet(_ ++ servers.map(_.path))
+      lastServerPaths.updateAndGet(_ ++ servers.map(_.path)): Unit
     }
     Future.sequence(servers.map(_.stop()).toSeq).ignoreValue
   }

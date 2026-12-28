@@ -342,7 +342,7 @@ class FolderTreeViewProvider(
     classpath.onChange(path)
     buildTargets.inverseSources(path).foreach { id =>
       if (isCollapsedTarget.getOrElse(id, false) == false) {
-        val _ = pendingProjectUpdates.add(id)
+        pendingProjectUpdates.add(id): Unit
       }
     }
     flushPendingProjectUpdates() match {

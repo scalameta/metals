@@ -322,7 +322,7 @@ object ScalacpCopyPaste {
 
   lazy val hardlinks = new ju.HashSet[String]
   private def registerHardlink(sym: Symbol): Unit = {
-    val _ = hardlinks.add(sym.ssym)
+    hardlinks.add(sym.ssym): Unit
   }
 
   private val primaryCtors = mutable.Map[String, Int]()

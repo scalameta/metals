@@ -59,7 +59,7 @@ object FileLock {
       try {
         f()
       } finally {
-        val _ = jarLocks.remove(dir)
+        jarLocks.remove(dir): Unit
       }
 
   }

@@ -55,7 +55,7 @@ class IndexedSymbols(
   ]
 
   def onChange(in: AbsolutePath): Unit = {
-    val _ = workspaceCache.remove(in)
+    workspaceCache.remove(in): Unit
   }
 
   def reset(): Unit = {
