@@ -45,14 +45,17 @@ class BloopServerConfigFactory(
           val dir = bloopWorkingDir.resolve("bsp").toNIO
           if (!Files.exists(dir)) {
             Files.createDirectories(dir.getParent)
-            if (Properties.isWin)
-              Files.createDirectory(dir)
-            else
-              Files.createDirectory(
-                dir,
-                PosixFilePermissions
-                  .asFileAttribute(PosixFilePermissions.fromString("rwx------")),
-              )
+            val _ =
+              if (Properties.isWin)
+                Files.createDirectory(dir)
+              else
+                Files.createDirectory(
+                  dir,
+                  PosixFilePermissions
+                    .asFileAttribute(
+                      PosixFilePermissions.fromString("rwx------")
+                    ),
+                )
           }
           // We need to use a different socket for each folder, since it's a separate connection
           val uniqueFolderId = projectRoot

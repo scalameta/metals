@@ -148,7 +148,9 @@ class ScalaCliServers(
           if (globalTmpDir.toNIO.getRoot() == path.toNIO.getRoot()) globalTmpDir
           else {
             val workspace = localTmpWorkspace(path)
-            if (!workspace.exists) Files.createDirectory(workspace.toNIO)
+            if (!workspace.exists) {
+              val _ = Files.createDirectory(workspace.toNIO)
+            }
             workspace
           }
         }
@@ -199,7 +201,7 @@ class ScalaCliServers(
   def stop(storeLast: Boolean = false): Future[Unit] = {
     val servers = serversRef.getAndSet(Queue.empty)
     if (storeLast) {
-      lastServerPaths.updateAndGet(_ ++ servers.map(_.path))
+      val _ = lastServerPaths.updateAndGet(_ ++ servers.map(_.path))
     }
     Future.sequence(servers.map(_.stop()).toSeq).ignoreValue
   }
@@ -219,13 +221,14 @@ class ScalaCliServers(
    * We reorder scala-cli servers on `didFocus`,
    * so the least recently used will be discarded first.
    */
-  def didFocus(path: AbsolutePath): Unit =
-    serversRef.getAndUpdate { servers =>
+  def didFocus(path: AbsolutePath): Unit = {
+    val _ = serversRef.getAndUpdate { servers =>
       servers.find(server => path.startWith(server.path)) match {
         case Some(foundServer) =>
           servers.filterNot(_ == foundServer) :+ foundServer
         case None => servers
       }
     }
+  }
 
 }

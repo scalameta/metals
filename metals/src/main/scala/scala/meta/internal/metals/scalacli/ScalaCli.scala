@@ -206,7 +206,7 @@ class ScalaCli(
       f.transform {
         case Failure(ex) =>
           scribe.error("Error starting Scala CLI", ex)
-          disconnectOldBuildServer()
+          val _ = disconnectOldBuildServer()
           Success(())
         case Success(_) =>
           scribe.info(s"Scala CLI started for $path")

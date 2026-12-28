@@ -149,7 +149,7 @@ object ScalacpCopyPaste {
         case SymlinkChildren =>
           s.Scope(symlinks = syms.map(_.ssym))
         case HardlinkChildren =>
-          syms.map(registerHardlink)
+          syms.foreach(registerHardlink)
           val hardlinks = syms.map {
             case sym: SymbolInfoSymbol =>
               sym.toSymbolInformation(HardlinkChildren)
@@ -322,7 +322,7 @@ object ScalacpCopyPaste {
 
   lazy val hardlinks = new ju.HashSet[String]
   private def registerHardlink(sym: Symbol): Unit = {
-    hardlinks.add(sym.ssym)
+    val _ = hardlinks.add(sym.ssym)
   }
 
   private val primaryCtors = mutable.Map[String, Int]()

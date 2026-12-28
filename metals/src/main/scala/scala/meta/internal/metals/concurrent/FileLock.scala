@@ -28,7 +28,7 @@ object FileLock {
       try {
         f()
       } finally {
-        jarLocks.compute(
+        val _ = jarLocks.compute(
           dir,
           (_, lock: JarLock) => {
             if (lock == null) null
@@ -59,7 +59,7 @@ object FileLock {
       try {
         f()
       } finally {
-        jarLocks.remove(dir)
+        val _ = jarLocks.remove(dir)
       }
 
   }

@@ -55,7 +55,7 @@ class IndexedSymbols(
   ]
 
   def onChange(in: AbsolutePath): Unit = {
-    workspaceCache.remove(in)
+    val _ = workspaceCache.remove(in)
   }
 
   def reset(): Unit = {
@@ -215,7 +215,7 @@ class IndexedSymbols(
                 if (toplevel.definitionSymbol.owner == parsedSymbol) =>
               val children =
                 members(toplevel.path, dialect).map(toTreeView)
-              jarSymbols.put(
+              val _ = jarSymbols.put(
                 toplevel.definitionSymbol.value,
                 Right(children),
               )
@@ -240,7 +240,7 @@ class IndexedSymbols(
         jarSymbols.get(toplevelOwner(Symbol(symbol)).value) match {
           case Some(Left(toplevelOnly)) =>
             val allSymbols = members(toplevelOnly.path, dialect).map(toTreeView)
-            jarSymbols.put(
+            val _ = jarSymbols.put(
               toplevelOnly.definitionSymbol.value,
               Right(allSymbols),
             )
