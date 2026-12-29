@@ -210,6 +210,80 @@ class HeaderCompilerSuite extends munit.FunSuite {
     assertEquals(errors.map(_.getCode), Nil)
   }
 
+  for (
+    (name, members) <- List(
+      (
+        "non-final",
+        """int x;
+          |Derived() { x = 1; super(); }""".stripMargin,
+      ),
+      (
+        "final",
+        """final int x;
+          |final String y;
+          |Derived() { x = 1; this.y = ""; super(); }""".stripMargin,
+      ),
+      (
+        "pruned-in-other-constructor",
+        """final int x;
+          |final String y;
+          |final boolean z;
+          |Derived() { x = 1; this.y = ""; super(); z = true; }
+          |Derived(int x) { super(); this.x = x; y = ""; z = true; }
+          |Derived(String y) { this.x = 1; this.y = y; z = true; }
+          |Derived(long x) { this((int) x); }""".stripMargin,
+      ),
+      (
+        "local-variables",
+        """final int x;
+          |Derived(int x) { int y; y = 1; x = y; super(x); this.x = x; }
+          |Derived() { int y; y = 1; x = y; super(y); }""".stripMargin,
+      ),
+      (
+        "local-class",
+        """final int x;
+          |Derived() { record Local(int y) {} var l = new Local(1); x = 1; super(l.y()); }""".stripMargin,
+      ),
+      (
+        "branches",
+        """final int x;
+          |Derived(boolean b) {
+          |  final int y;
+          |  if (b) { x = 1; y = 1; } else { x = 2; y = 2; }
+          |  super(y);
+          |}
+          |Derived(int value) {
+          |  if (value < 0) { x = 0; throw new IllegalArgumentException(); }
+          |  super();
+          |  x = value;
+          |}""".stripMargin,
+      ),
+    )
+  ) test(s"early-field-assignment-$name") {
+    assume(
+      Runtime.version().feature() >= 25,
+      "statements before super(...) require Java 25",
+    )
+    val layout =
+      s"""|/example/Base.java
+          |package example;
+          |public class Base {
+          |  public Base() {}
+          |  public Base(int value) {}
+          |}
+          |/example/Derived.java
+          |package example;
+          |public class Derived extends Base {
+          |$members
+          |}
+          |""".stripMargin
+    assertEquals(compileFiles(layout), Nil)
+    assertEquals(
+      compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler")),
+      Nil,
+    )
+  }
+
   private val nonconstantPrimitiveFields = List(
     ("boolean", "Boolean.getBoolean(\"run\")", "RUN"),
     ("byte", "(byte) Integer.parseInt(\"1\")", "RUN != 0"),

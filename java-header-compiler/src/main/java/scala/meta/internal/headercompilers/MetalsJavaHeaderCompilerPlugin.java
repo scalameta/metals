@@ -175,15 +175,23 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
     }
 
     /**
-     * Returns the statements up to and including the explicit this(...) or super(...) invocation, or
-     * an empty list if there is none.
+     * Returns the explicit this(...) or super(...) invocation preceded by the local declarations its
+     * arguments may refer to, or an empty list if there is none. Other statements are dropped, so
+     * locals declared without a value get a default one.
      */
     private List<JCStatement> constructorPrologue(List<JCStatement> statements) {
       List<JCStatement> reversed = List.nil();
       for (JCStatement statement : statements) {
-        reversed = reversed.prepend(statement);
         if (isConstructorCall(statement)) {
-          return reversed.reverse();
+          return reversed.prepend(statement).reverse();
+        }
+        if (statement instanceof JCVariableDecl local) {
+          if (local.init == null) {
+            local.init = getDefaultValue(local.vartype, getTypeKindFromTree(local.vartype));
+          }
+          reversed = reversed.prepend(local);
+        } else if (statement instanceof JCClassDecl) {
+          reversed = reversed.prepend(statement);
         }
       }
       return List.nil();
@@ -213,8 +221,8 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
         // super(), which can make a valid dependency fail attribution and stop
         // flow analysis before javac reports errors in kept callers. Keep that
         // invocation, including its arguments and original positions, and any
-        // statements before it (allowed since Java 25), because the arguments
-        // may refer to locals declared there.
+        // local declarations before it (allowed since Java 25), because the
+        // arguments may refer to them.
         if (methodDecl.body == null) {
           methodDecl.body = treeMaker.Block(0, List.nil());
         } else {
