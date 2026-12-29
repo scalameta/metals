@@ -14,8 +14,8 @@ import org.eclipse.lsp4j.Command
 
 abstract class BaseCodeLensLspSuite(
     name: String,
-    initializer: BuildServerInitializer = QuickBuildInitializer,
-) extends BaseLspSuite(name, initializer) {
+    buildServerInitializer: BuildServerInitializer = QuickBuildInitializer,
+) extends BaseLspSuite(name, buildServerInitializer) {
 
   override def serverConfig: MetalsServerConfig =
     super.serverConfig.copy(loglevel = "debug")

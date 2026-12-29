@@ -20,9 +20,9 @@ import tests.BuildToolLayout
 // https://stackoverflow.com/questions/2225737/error-jdwp-unable-to-get-jni-1-2-environment
 abstract class BaseBreakpointDapSuite(
     suiteName: String,
-    initializer: BuildServerInitializer,
+    buildServerInitializer: BuildServerInitializer,
     buildToolLayout: BuildToolLayout,
-) extends BaseDapSuite(suiteName, initializer, buildToolLayout) {
+) extends BaseDapSuite(suiteName, buildServerInitializer, buildToolLayout) {
 
   assertBreakpoints("preceding-class")(
     source = """|/a/src/main/scala/a/Main.scala

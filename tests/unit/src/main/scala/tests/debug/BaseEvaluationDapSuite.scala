@@ -13,9 +13,9 @@ import tests.BuildToolLayout
 // https://stackoverflow.com/questions/2225737/error-jdwp-unable-to-get-jni-1-2-environment
 abstract class BaseEvaluationDapSuite(
     suiteName: String,
-    initializer: BuildServerInitializer,
+    buildServerInitializer: BuildServerInitializer,
     buildToolLayout: BuildToolLayout,
-) extends BaseDapSuite(suiteName, initializer, buildToolLayout) {
+) extends BaseDapSuite(suiteName, buildServerInitializer, buildToolLayout) {
   assertEvaluation(
     "basic expression evaluation",
     expression = "1 + 1",

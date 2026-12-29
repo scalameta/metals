@@ -20,9 +20,9 @@ import org.eclipse.lsp4j.debug.SetBreakpointsResponse
 
 abstract class BaseDapSuite(
     suiteName: String,
-    initializer: BuildServerInitializer,
+    buildServerInitializer: BuildServerInitializer,
     buildToolLayout: BuildToolLayout,
-) extends BaseLspSuite(suiteName, initializer) {
+) extends BaseLspSuite(suiteName, buildServerInitializer) {
   override def serverConfig: MetalsServerConfig =
     super.serverConfig.copy(loglevel = "debug")
 
