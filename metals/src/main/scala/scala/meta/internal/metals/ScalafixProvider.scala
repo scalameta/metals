@@ -388,7 +388,7 @@ case class ScalafixProvider(
         file.toRelativeInside(workspace).flatMap { relativePath =>
           val writeTo =
             dir.resolve(SemanticdbClasspath.fromScalaOrJava(relativePath))
-          writeTo.parent.createDirectories(): Unit
+          writeTo.parent.createDirectories()
           val docs = TextDocuments(Seq(toSave))
           Files.write(writeTo.toNIO, docs.toByteArray)
           Option(dir.toNIO)

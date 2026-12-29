@@ -67,7 +67,7 @@ final class WorkspaceReload(
       )
       return Future.successful(Confirmation.No)
     }
-    tables.digests.setStatus(digest, Status.Requested): Unit
+    tables.digests.setStatus(digest, Status.Requested)
     val (params, yes) =
       ImportBuildChanges.params(buildTool.toString) ->
         ImportBuildChanges.yes

@@ -38,7 +38,9 @@ case class MbtTarget(
 
   // mbt doesn't produce any classfiles
   private def emptyClassDirectory(workspace: AbsolutePath): AbsolutePath = {
-    workspace.resolve(".metals/mbt-out").createDirectories()
+    val directory = workspace.resolve(".metals/mbt-out").dealias
+    directory.createDirectories()
+    directory
   }
 
   // There can be thousands of targets with hundreds of modules each, so the

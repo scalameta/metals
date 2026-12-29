@@ -150,7 +150,7 @@ object MetalsLogger {
         ) > config.maxLogFileSize
       ) {
         val backedUpLogFile = backupLogPath(workspaceFolder)
-        backedUpLogFile.parent.createDirectories(): Unit
+        backedUpLogFile.parent.createDirectories()
         Files.move(
           logFilePath.toNIO,
           backedUpLogFile.toNIO,

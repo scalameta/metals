@@ -171,9 +171,9 @@ object Digest {
       factory.setXIncludeAware(false)
       val saxParser = factory.newSAXParser()
       val xml = XML.withSAXParser(saxParser).loadFile(file.toNIO.toFile)
-      digestElement(xml): Unit
+      val elementsDigested = digestElement(xml)
       xml.text.split("\\s+").foreach(word => digest.update(word.getBytes))
-      true
+      elementsDigested
     } catch {
       case NonFatal(ex) =>
         scribe.error("XML error:", ex)

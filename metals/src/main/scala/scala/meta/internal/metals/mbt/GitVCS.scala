@@ -216,7 +216,7 @@ object GitVCS {
             )
         } else {
           extractDir.deleteRecursively()
-          if (!extractDir.exists) extractDir.createDirectories(): Unit
+          if (!extractDir.exists) extractDir.createDirectories()
           var allEntriesExtracted = true
           FileIO.withJarFileSystem(srcJar, create = false) { root =>
             root.listRecursive.foreach { path =>

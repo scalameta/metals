@@ -177,7 +177,7 @@ final class BloopInstall(
       languageClient: MetalsLanguageClient,
       digest: String,
   )(using ExecutionContext): Future[Confirmation] = {
-    tables.digests.setStatus(digest, Status.Requested): Unit
+    tables.digests.setStatus(digest, Status.Requested)
     val (params, yes) =
       if (buildTools.isBloop(buildTool.projectRoot)) {
         ImportBuildChanges.params(buildTool.toString) ->

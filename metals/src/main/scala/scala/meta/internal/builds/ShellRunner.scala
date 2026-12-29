@@ -129,11 +129,11 @@ class ShellRunner(
         ps.cancel
       }),
     ): Unit
-    processFuture.map { code =>
+    processFuture.foreach { code =>
       if (logInfo)
         scribe.info(s"time: ran '$commandRun' in $elapsed")
       result.trySuccess(code)
-    }: Unit
+    }
     result.future.onComplete(_ => cancelables.remove(newCancelable))
     CancelableFuture(result.future, newCancelable)
   }

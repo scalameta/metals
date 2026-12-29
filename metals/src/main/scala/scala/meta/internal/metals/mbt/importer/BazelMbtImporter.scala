@@ -49,7 +49,7 @@ abstract class BazelMbtImporter(
       namespaceMode: BazelMbtNamespaceMode,
   ): Future[Unit] = {
     val out = outputPath(workspace)
-    out.parent.createDirectories(): Unit
+    out.parent.createDirectories()
     val patterns = BazelProjectViewTargets.patterns(projectRoot)
     for {
       outputBase <- queryOutputBase()

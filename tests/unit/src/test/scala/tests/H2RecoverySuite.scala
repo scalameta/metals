@@ -27,7 +27,8 @@ class H2RecoverySuite extends BaseTablesSuite {
 
   test("recover-closed-database") {
     val buildServers = tables.buildServers
-    assertDiffEqual(buildServers.chooseServer("bill"), 1)
+    buildServers.chooseServer("bill")
+    assertEquals(buildServers.selectedServer(), Some("bill"))
     val oldConnection = tables.connect()
 
     intercept[MVStoreException](closeDatabase())
@@ -35,7 +36,7 @@ class H2RecoverySuite extends BaseTablesSuite {
     assertEquals(buildServers.selectedServer(), None)
     assert(tables.connect() ne oldConnection)
     assertEquals(buildServers.selectedServer(), None)
-    assertDiffEqual(buildServers.chooseServer("bob"), 1)
+    buildServers.chooseServer("bob")
     assertEquals(buildServers.selectedServer(), Some("bob"))
   }
 }

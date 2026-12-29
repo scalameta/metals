@@ -229,10 +229,9 @@ class MbtV2LspSuite extends tests.BaseLspSuite("mbt-v2") {
         buffers,
         dialect,
       )
-      val indexFile = server.workspace
-        .resolve(".metals")
-        .createDirectories()
-        .resolve("index.mbt")
+      val metalsDirectory = server.workspace.resolve(".metals")
+      metalsDirectory.createDirectories()
+      val indexFile = metalsDirectory.resolve("index.mbt")
       indexFile.writeBytes(mdoc.toIndexProto().toByteArray)
     }
     simulateOldIndexFile()

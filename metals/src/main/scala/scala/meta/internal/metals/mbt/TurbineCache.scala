@@ -71,7 +71,7 @@ class TurbineCache(
         } else {
           GitVCS.getHeadHash(workspace) match {
             case Some(gitHash) =>
-              cachePath.parent.createDirectories(): Unit
+              cachePath.parent.createDirectories()
               Using.resource(
                 new JarOutputStream(
                   new BufferedOutputStream(

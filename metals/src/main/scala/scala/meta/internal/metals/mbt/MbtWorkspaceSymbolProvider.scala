@@ -1174,7 +1174,7 @@ class MbtWorkspaceSymbolProvider(
   // time you checkout between two git commits. We just want to avoid 1) re-indexing
   // 100k files on startup and 2) having an index that grows unbounded.
   private def writeIndex(): Unit = try {
-    indexFile.parent.createDirectories(): Unit
+    indexFile.parent.createDirectories()
     val tmp = workspace
       // We create the tmp file under .metals/ because atomic moves can fail on
       // Linux if /tmp is on a different mount than the workspace.
@@ -1183,7 +1183,7 @@ class MbtWorkspaceSymbolProvider(
       // workspace at the same time, which should be rare, but can happen.
       .resolve(s"index.mbt.${new Random().nextInt()}.tmp")
     tmp.deleteIfExists()
-    tmp.parent.createDirectories(): Unit
+    tmp.parent.createDirectories()
     val bufferedOutputStream = new BufferedOutputStream(
       Files.newOutputStream(
         tmp.toNIO,

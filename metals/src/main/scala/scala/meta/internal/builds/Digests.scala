@@ -12,7 +12,7 @@ import scala.meta.internal.metals.Time
  */
 final class Digests(conn: () => Connection, time: Time) {
 
-  def setStatus(md5Digest: String, status: Status): Int =
+  def setStatus(md5Digest: String, status: Status): Unit =
     conn().update(
       s"insert into sbt_digest values (?, ?, ?);"
     ) { stmt =>
@@ -20,7 +20,7 @@ final class Digests(conn: () => Connection, time: Time) {
       stmt.setString(1, md5Digest)
       stmt.setByte(2, status.value.toByte)
       stmt.setTimestamp(3, timestamp)
-    }
+    }: Unit
 
   def last(): Option[Digest] =
     conn()

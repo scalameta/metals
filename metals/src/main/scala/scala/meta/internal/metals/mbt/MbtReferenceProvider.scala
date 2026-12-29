@@ -790,7 +790,7 @@ class MbtReferenceProvider(
       if (isPersistenceEnabled())
         try {
           val cachePath = diskCachePath(path)
-          cachePath.parent.createDirectories(): Unit
+          cachePath.parent.createDirectories()
           Files.write(cachePath.toNIO, doc.toByteArray): Unit
         } catch {
           case e: Exception =>

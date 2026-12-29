@@ -591,8 +591,8 @@ trait ScalametaCommonEnrichments extends CommonMtagsEnrichments {
     def startWith(other: AbsolutePath): Boolean =
       path.toNIO.startsWith(other.toNIO)
 
-    def createDirectories(): AbsolutePath =
-      AbsolutePath(Files.createDirectories(path.dealias.toNIO))
+    def createDirectories(): Unit =
+      Files.createDirectories(path.dealias.toNIO): Unit
 
     def writeText(text: String): Unit = {
       writeBytes(text.getBytes(StandardCharsets.UTF_8))

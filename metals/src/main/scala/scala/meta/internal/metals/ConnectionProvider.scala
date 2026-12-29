@@ -227,7 +227,7 @@ class ConnectionProvider(
             .runUnconditionally(mbtImporters, isMbtImportInProcess)
             .flatMap { importStatus =>
               if (importStatus.isInstalled) {
-                tables.buildServers.chooseServer(MbtBuildServer.name): Unit
+                tables.buildServers.chooseServer(MbtBuildServer.name)
                 connect(CreateSession(), progress).ignoreValue
               } else Future.unit
             }
@@ -413,9 +413,8 @@ class ConnectionProvider(
       change
     }
 
-  private def maybeChooseServer(name: String, alreadySelected: Boolean): Any =
-    if (alreadySelected) Future.successful(())
-    else tables.buildServers.chooseServer(name)
+  private def maybeChooseServer(name: String, alreadySelected: Boolean): Unit =
+    if (!alreadySelected) tables.buildServers.chooseServer(name)
 
   private def reloadWorkspaceAndIndex(
       forceRefresh: Boolean,
@@ -908,7 +907,7 @@ class ConnectionProvider(
         status: BspConfigGenerationStatus,
     ): Boolean = status match {
       case bsp.BspConfigGenerationStatus.Generated =>
-        tables.buildServers.chooseServer(buildTool.buildServerName): Unit
+        tables.buildServers.chooseServer(buildTool.buildServerName)
         true
       case bsp.BspConfigGenerationStatus.Cancelled => false
       case bsp.BspConfigGenerationStatus.FailedWithExitCode(exitCode) =>

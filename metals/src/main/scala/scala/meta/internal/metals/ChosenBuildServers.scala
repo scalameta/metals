@@ -31,7 +31,7 @@ class ChosenBuildServers(conn: () => Connection, time: Time) {
       _.setString(1, explicit)
     ): Unit
 
-  def chooseServer(server: String): Int = {
+  def chooseServer(server: String): Unit = {
     conn().update(
       s"merge into chosen_build_server key(md5) values (?, ?, ?);"
     ) { stmt =>
@@ -39,6 +39,6 @@ class ChosenBuildServers(conn: () => Connection, time: Time) {
       stmt.setString(1, explicit)
       stmt.setString(2, server)
       stmt.setTimestamp(3, timestamp)
-    }
+    }: Unit
   }
 }

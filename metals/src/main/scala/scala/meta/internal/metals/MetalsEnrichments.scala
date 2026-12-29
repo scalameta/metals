@@ -605,7 +605,7 @@ object MetalsEnrichments
               if (updateMeta) {
                 FileLock.withDeleteLock(jarDir)(() => {
                   jarDir.deleteRecursively()
-                  if (!jarDir.exists) jarDir.createDirectories(): Unit
+                  if (!jarDir.exists) jarDir.createDirectories()
                   Files.write(jarMetaFile.toNIO, jarMeta.getBytes)
                   copyFile(path, out)
                 })(retry)
@@ -667,7 +667,7 @@ object MetalsEnrichments
 
     def touch(): AbsolutePath = {
       if (!path.exists) {
-        path.parent.createDirectories(): Unit
+        path.parent.createDirectories()
         AbsolutePath(Files.createFile(path.toNIO))
       } else {
         path
@@ -723,7 +723,7 @@ object MetalsEnrichments
     }
 
     def appendText(text: String): Unit = {
-      path.parent.createDirectories(): Unit
+      path.parent.createDirectories()
       Files.write(
         path.toNIO,
         text.getBytes(StandardCharsets.UTF_8),
