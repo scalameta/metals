@@ -43,9 +43,13 @@ import org.eclipse.lsp4j.WorkDoneProgressCreateParams
 final class ConfiguredLanguageClient(
     initial: MetalsLanguageClient,
     clientConfig: ClientConfiguration,
-    service: Option[WorkspaceLspService],
 )(using ExecutionContext)
     extends DelegatingLanguageClient(initial) {
+
+  @volatile private var service: Option[WorkspaceLspService] = None
+
+  def setService(workspaceService: WorkspaceLspService): Unit =
+    service = Some(workspaceService)
 
   private val requestMap: ConcurrentHashMap[String, Set[Promise[Unit]]] =
     new ConcurrentHashMap()

@@ -144,7 +144,7 @@ class WorkspaceLspService(
 
   private val languageClient = {
     val languageClient =
-      new ConfiguredLanguageClient(client, clientConfig, Some(this))
+      new ConfiguredLanguageClient(client, clientConfig)
     // Set the language client so that we can forward log messages to the client
     LanguageClientLogger.languageClient = Some(languageClient)
     cancelables.add(() => languageClient.shutdown())
@@ -291,15 +291,6 @@ class WorkspaceLspService(
           moduleStatus,
         )
     }
-
-  val workspaceFolders: WorkspaceFolders =
-    new WorkspaceFolders(
-      folders,
-      createService,
-      redirectSystemOut,
-      serverInputs.initialServerConfig,
-      userConfigSync,
-    )
 
   def folderServices = workspaceFolders.getFolderServices
   def nonScalaProjects = workspaceFolders.nonScalaProjects
@@ -1885,6 +1876,18 @@ class WorkspaceLspService(
         }
     }
   }
+
+  // Declared last, so that the services are created once all other fields are initialized
+  val workspaceFolders: WorkspaceFolders =
+    new WorkspaceFolders(
+      folders,
+      createService,
+      redirectSystemOut,
+      serverInputs.initialServerConfig,
+      userConfigSync,
+    )
+
+  languageClient.setService(this)
 
 }
 
