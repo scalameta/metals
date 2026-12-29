@@ -89,7 +89,7 @@ final class FoldingRanges(foldOnlyLines: Boolean) {
         ) // we want to preserve the last line containing e.g. '}'
       }
 
-      val _ = allRanges.add(range)
+      allRanges.add(range): Unit
     }
   }
 

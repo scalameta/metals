@@ -95,7 +95,7 @@ final class ConfiguredLanguageClient(
           requestParams.setMessage(logMessage)
           requestParams.setType(level)
           requestParams.setActions(List(action).asJava)
-          val _ = underlying.showMessageRequest(requestParams).asScala.map {
+          underlying.showMessageRequest(requestParams).asScala.map {
             case `action` =>
               val execCommandParams =
                 new ExecuteCommandParams(
@@ -110,7 +110,7 @@ final class ConfiguredLanguageClient(
                   underlying.metalsExecuteClientCommand(execCommandParams)
               }
             case _ =>
-          }
+          }: Unit
         } else {
           underlying.showMessage(new MessageParams(level, logMessage))
         }

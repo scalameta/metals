@@ -317,10 +317,10 @@ class FlatMapToForComprehensionCodeAction(
         )
       case term: Term =>
         val newName = nameGenerator.createNewName()
-        val _ = Some(
+        Some(
           Pat.Var(Term.Name(newName)),
           Term.Apply(term, Term.ArgClause(List(Term.Name(newName)))),
-        )
+        ): Unit
         Some(
           Pat.Var(Term.Name(newName)),
           Term.Apply(term, Term.ArgClause(List(Term.Name(newName)))),

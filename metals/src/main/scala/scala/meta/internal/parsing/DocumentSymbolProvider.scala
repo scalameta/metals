@@ -99,7 +99,7 @@ final class DocumentSymbolProvider(
       (sym, child) <- symbols.iterator
       owner <- symbols.get(Symbol(sym).owner.value).iterator
     } {
-      val _ = isChild.add(sym)
+      isChild.add(sym): Unit
       owner.getChildren().add(child)
     }
 
@@ -175,7 +175,7 @@ final class DocumentSymbolProvider(
         selection: Position,
         detail: String,
     ): Unit = {
-      val _ = owner.getChildren.add(
+      owner.getChildren.add(
         new DocumentSymbol(
           if (name.isEmpty) " " else name,
           kind,
@@ -184,7 +184,7 @@ final class DocumentSymbolProvider(
           detail,
           new util.ArrayList[DocumentSymbol](),
         )
-      )
+      ): Unit
     }
     def addPats(
         pats: List[Pat],

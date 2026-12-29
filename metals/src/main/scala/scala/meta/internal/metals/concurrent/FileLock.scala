@@ -28,7 +28,7 @@ object FileLock {
       try {
         f()
       } finally {
-        val _ = jarLocks.compute(
+        jarLocks.compute(
           dir,
           (_, lock: JarLock) => {
             if (lock == null) null
@@ -36,7 +36,7 @@ object FileLock {
             else if (lock.writeLock - 1 == 0) null
             else lock.copy(writeLock = lock.writeLock - 1)
           },
-        )
+        ): Unit
       }
     }
   }

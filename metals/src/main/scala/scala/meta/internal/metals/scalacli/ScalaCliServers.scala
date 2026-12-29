@@ -219,13 +219,13 @@ class ScalaCliServers(
    * so the least recently used will be discarded first.
    */
   def didFocus(path: AbsolutePath): Unit = {
-    val _ = serversRef.getAndUpdate { servers =>
+    serversRef.getAndUpdate { servers =>
       servers.find(server => path.startWith(server.path)) match {
         case Some(foundServer) =>
           servers.filterNot(_ == foundServer) :+ foundServer
         case None => servers
       }
-    }
+    }: Unit
   }
 
 }

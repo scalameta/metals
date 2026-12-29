@@ -320,7 +320,7 @@ class TurbineCompiler[T](
     // Adding and de-duplicating must be atomic. When the same file is changed
     // concurrently, each thread would otherwise remove the entry added by the
     // other one, leaving the dequeue without any entry for the file.
-    val _ = deque.synchronized {
+    deque.synchronized {
       deque.addFirst(obj)
 
       // Clean up duplicate entries in the dequeue for this file.
@@ -328,7 +328,7 @@ class TurbineCompiler[T](
         item.ne(obj) &&
           item.javaFileObject.getName() == obj.javaFileObject.getName()
       )
-    }
+    }: Unit
   }
 
   def createFileManager(

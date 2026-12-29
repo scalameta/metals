@@ -282,7 +282,7 @@ final class MbtBuildServer(
         ok
       }
     if (srcJars.nonEmpty)
-      val _ = GitVCS.lsFilesFromSrcJars(srcJars, workspace, extractOnly = true)
+      GitVCS.lsFilesFromSrcJars(srcJars, workspace, extractOnly = true): Unit
   }
   override def buildTargetInverseSources(
       params: InverseSourcesParams

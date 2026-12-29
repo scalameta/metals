@@ -144,7 +144,7 @@ class ProjectMetalsLspService(
           buildTargets,
           fileWatchFilter,
           params => {
-            val _ = didChangeWatchedFiles(params)
+            didChangeWatchedFiles(params): Unit
           },
         )
       )
@@ -842,7 +842,7 @@ class ProjectMetalsLspService(
     }
     val mainConnectionChanges = groupedByServer.get(None)
 
-    val _ = importAfterScalaCliChanges(scalaCliAffectedServers)
+    importAfterScalaCliChanges(scalaCliAffectedServers): Unit
 
     if (mainConnectionChanges.nonEmpty) {
       bspSession match {
@@ -865,7 +865,7 @@ class ProjectMetalsLspService(
       newConfig: UserConfiguration
   ): Future[Unit] = {
     val old = userConfig
-    val _ = super.onUserConfigUpdate(newConfig)
+    super.onUserConfigUpdate(newConfig): Unit
     val startMcp =
       if (
         newConfig.startMcpServer && newConfig.startMcpServer != old.startMcpServer

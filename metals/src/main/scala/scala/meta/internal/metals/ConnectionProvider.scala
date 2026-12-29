@@ -159,12 +159,12 @@ class ConnectionProvider(
   }
 
   def fullConnect(): Future[Unit] = {
-    val _ = buildTools.initialize()
+    buildTools.initialize(): Unit
     workDoneProgress.trackProgressFuture(
       "Sync",
       progress =>
         connectBuildServer(progress).map(_ =>
-          val _ = buildServerPromise.trySuccess(())
+          buildServerPromise.trySuccess(()): Unit
         ),
       metricName = Some("initialize_build_server"),
     )
@@ -227,7 +227,7 @@ class ConnectionProvider(
             .runUnconditionally(mbtImporters, isMbtImportInProcess)
             .flatMap { importStatus =>
               if (importStatus.isInstalled) {
-                val _ = tables.buildServers.chooseServer(MbtBuildServer.name)
+                tables.buildServers.chooseServer(MbtBuildServer.name): Unit
                 connect(CreateSession(), progress).ignoreValue
               } else Future.unit
             }
@@ -409,7 +409,7 @@ class ConnectionProvider(
           },
       )
     } yield {
-      val _ = buildServerPromise.trySuccess(())
+      buildServerPromise.trySuccess(()): Unit
       change
     }
 
@@ -537,7 +537,7 @@ class ConnectionProvider(
         // maybe cancel ongoing
         currentRequest.foreach(ongoing =>
           if (request.cancelCompare(ongoing.request) == TakeOver) {
-            val _ = ongoing.cancel()
+            ongoing.cancel(): Unit
             languageClient.cancelRequest(
               ConnectionProvider.ConnectRequestCancelationGroup
             )
@@ -856,7 +856,7 @@ class ConnectionProvider(
         }
       } yield result)
         .recover { case NonFatal(e) =>
-          val _ = disconnect(false)
+          disconnect(false): Unit
           val message =
             "Failed to connect with build server, no functionality will work."
           val details = " See logs for more details."
@@ -868,7 +868,7 @@ class ConnectionProvider(
         }
         .flatMap(compileAllOpenFiles(_).withInterrupt)
         .map { res =>
-          val _ = buildServerPromise.trySuccess(())
+          buildServerPromise.trySuccess(()): Unit
           res
         }
     }
@@ -878,7 +878,7 @@ class ConnectionProvider(
         shutdownServer: Boolean,
         progress: TaskProgress,
     )(using CancelSwitch): Interruptable[BuildChange] = {
-      val _ = tables.buildTool.chooseBuildTool(buildTool.executableName)
+      tables.buildTool.chooseBuildTool(buildTool.executableName): Unit
       maybeChooseServer(buildTool.buildServerName, alreadySelected = false)
       for {
         _ <-
@@ -908,7 +908,7 @@ class ConnectionProvider(
         status: BspConfigGenerationStatus,
     ): Boolean = status match {
       case bsp.BspConfigGenerationStatus.Generated =>
-        val _ = tables.buildServers.chooseServer(buildTool.buildServerName)
+        tables.buildServers.chooseServer(buildTool.buildServerName): Unit
         true
       case bsp.BspConfigGenerationStatus.Cancelled => false
       case bsp.BspConfigGenerationStatus.FailedWithExitCode(exitCode) =>

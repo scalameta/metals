@@ -76,7 +76,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
       ) {
         try indexWorkspace(check, progress)
         finally {
-          val _ = indexingPromise.trySuccess(())
+          indexingPromise.trySuccess(()): Unit
         }
       }
     }
@@ -138,12 +138,12 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
         data.reset()
         buildTargetClasses.clear()
         data.addWorkspaceBuildTargets(importedBuild.workspaceBuildTargets)
-        val _ = fileChanges.addAllDirty(
+        fileChanges.addAllDirty(
           importedBuild.workspaceBuildTargets
             .getTargets()
             .map(_.getId())
             .asScala
-        )
+        ): Unit
         data.addScalacOptions(
           importedBuild.scalacOptions,
           bspSession.map(_.mainConnection),
@@ -211,7 +211,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
           resetCompilers = false,
         )
       }
-    val _ = indexProviders.restartFallbackCompilers()
+    indexProviders.restartFallbackCompilers(): Unit
     val buildTargetCompilersReady =
       if (
         bspSession.exists(session =>
@@ -277,7 +277,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
         usedJars ++= indexedDependencyModules
         if (shouldFallbackToFileMbt) {
           val build = MbtBuild.fromWorkspace(indexProviders.folder)
-          val _ = indexDependencyModules(build.asBspModules, progress)
+          indexDependencyModules(build.asBspModules, progress): Unit
         }
         usedJars ++= indexDependencySources(
           buildTool.data,
@@ -296,16 +296,16 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
 
     // Schedule removal of unused toplevel symbols from cache
     if (usedJars.nonEmpty)
-      val _ = sh.schedule(
+      sh.schedule(
         new Runnable {
           override def run(): Unit = {
             if (tables.databaseExists())
-              val _ = tables.jarSymbols.deleteNotUsedTopLevels(usedJars.toArray)
+              tables.jarSymbols.deleteNotUsedTopLevels(usedJars.toArray): Unit
           }
         },
         2,
         TimeUnit.SECONDS,
-      )
+      ): Unit
 
     progress.message = "updating focused documents"
     focusedDocument.foreach { doc =>
@@ -891,10 +891,10 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
                 val (_, _, toplevelMembers) =
                   indexJar(path, dialect, reindex = true)
                 if (toplevelMembers.nonEmpty) {
-                  val _ = tables.jarSymbols.addToplevelMembersInfo(
+                  tables.jarSymbols.addToplevelMembersInfo(
                     path,
                     toplevelMembers,
-                  )
+                  ): Unit
                 }
             }
           case None =>
@@ -902,7 +902,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
             val (_, overrides, toplevelMembers) =
               indexJar(path, dialect, reindex = true)
 
-            val _ = tables.jarSymbols.addTypeHierarchyInfo(path, overrides)
+            tables.jarSymbols.addTypeHierarchyInfo(path, overrides): Unit
             if (toplevelMembers.nonEmpty) {
               val _ =
                 tables.jarSymbols.addToplevelMembersInfo(path, toplevelMembers)
@@ -912,12 +912,12 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
       case None =>
         scribe.debug(s"Indexing source jar $path")
         val (toplevels, overrides, toplevelMembers) = indexJar(path, dialect)
-        val _ = tables.jarSymbols.putJarIndexingInfo(
+        tables.jarSymbols.putJarIndexingInfo(
           path,
           toplevels,
           overrides,
           toplevelMembers,
-        )
+        ): Unit
         false
     }
   }

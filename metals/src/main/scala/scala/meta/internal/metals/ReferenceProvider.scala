@@ -59,7 +59,7 @@ final class ReferenceProvider(
       path: AbsolutePath,
       text: String,
   ): Future[Unit] = Future {
-    val _ = buildTargets.inverseSources(path).map { id =>
+    buildTargets.inverseSources(path).map { id =>
       val dialect = scalaVersionSelector.getDialect(path)
       val set = identifierIndex.collectIdentifiers(text, dialect, path)
       identifierIndex.addIdentifiers(path, id, set)
@@ -67,7 +67,7 @@ final class ReferenceProvider(
         case Some(entry) if !entry.isStale => Some(entry.asStale)
         case optEntry => optEntry
       }
-    }
+    }: Unit
   }
 
   type SymbolName = String
@@ -83,9 +83,9 @@ final class ReferenceProvider(
       change: Int,
   ): Unit = {
     if (change != 0)
-      val _ = workspaceMemberPriority.updateWith(symbol) { priority =>
+      workspaceMemberPriority.updateWith(symbol) { priority =>
         Some(priority.getOrElse(0) + change)
-      }
+      }: Unit
   }
 
   override def onDelete(file: AbsolutePath): Unit = {
@@ -96,11 +96,11 @@ final class ReferenceProvider(
             updateWorkspaceMemberPriority(symbol, -1)
         }
     }
-    val _ = index.remove(file.toNIO)
+    index.remove(file.toNIO): Unit
   }
 
   override def onChange(docs: TextDocuments, file: AbsolutePath): Unit = {
-    val _ = buildTargets.inverseSources(file).map { id =>
+    buildTargets.inverseSources(file).map { id =>
       val count = docs.documents.foldLeft(0)(_ + _.occurrences.length)
       val syntheticsCount = docs.documents.foldLeft(0)(_ + _.synthetics.length)
       val bloom = BloomFilter.create(
@@ -137,7 +137,7 @@ final class ReferenceProvider(
             -shift,
           )
       }
-    }
+    }: Unit
   }
 
   def referencesForWildcardImport(
@@ -222,7 +222,7 @@ final class ReferenceProvider(
                 scribe.debug(
                   s"No references found, index size ${index.size}\n" + fileInIndex
                 )
-                val _ = report
+                report
                   .unsanitized()
                   .create(() =>
                     Report(
@@ -240,7 +240,7 @@ final class ReferenceProvider(
                           .getOrElse("")
                       ),
                     )
-                  )
+                  ): Unit
               }
               ReferencesResult(occurrence.symbol, locations)
             }
@@ -736,7 +736,7 @@ class Lock {
   def isCancelled = cancelPromise.isCompleted
   def complete(): Unit = completedPromise.trySuccess(()): Unit
   def cancelAndWaitUntilCompleted(): Future[Unit] = {
-    val _ = cancelPromise.trySuccess(())
+    cancelPromise.trySuccess(()): Unit
     completedPromise.future
   }
 }

@@ -283,7 +283,7 @@ class DebugProvider(
 
       val awaitClient = () => Future(proxyServer.accept())
 
-      val _ = DebugRunner
+      DebugRunner
         .open(
           sessionName,
           awaitClient,
@@ -297,7 +297,7 @@ class DebugProvider(
             currentRunner.set(null)
             code
           }
-        }
+        }: Unit
 
       val server = new DebugServer(
         sessionName,
@@ -418,7 +418,7 @@ class DebugProvider(
             startDebugSession(buildServer, parameters, cancelPromise)
               .map { uri =>
                 val socket = connect(uri)
-                val _ = connectedToServer.trySuccess(())
+                connectedToServer.trySuccess(()): Unit
                 socket
               }
 
@@ -434,8 +434,8 @@ class DebugProvider(
                 Some("starting the debug sessions"),
               )
           started.recover { case exception =>
-            val _ = connectedToServer.tryFailure(exception)
-            val _ = cancelPromise.trySuccess(())
+            connectedToServer.tryFailure(exception): Unit
+            cancelPromise.trySuccess(()): Unit
             throw exception
           }
         }
@@ -476,10 +476,10 @@ class DebugProvider(
     val server = new DebugServer(sessionName, uri, proxyFactory)
 
     debugSessions.add(server)
-    val _ = server.listen.andThen { case _ =>
+    server.listen.andThen { case _ =>
       proxyServer.close()
       debugSessions.remove(server)
-    }
+    }: Unit
 
     connectedToServer.future.map(_ => server)
   }

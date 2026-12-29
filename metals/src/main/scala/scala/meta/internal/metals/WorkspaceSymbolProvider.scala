@@ -105,7 +105,7 @@ final class WorkspaceSymbolProvider(
         SymbolDefinitionOrdering.fromOptPath(fileInFocus),
       )
     val targetId = buildTargets.inverseSources(path)
-    val _ = search(query, visitor, targetId)
+    search(query, visitor, targetId): Unit
     visitor.allResults().filter(_.getName() == queryString)
   }
 
@@ -118,13 +118,13 @@ final class WorkspaceSymbolProvider(
     // the mbt-based index still doesn't support buildtarget-based search
     // so we fallback to the non-mbt index for those queries.
     if (target.isEmpty && userConfig().workspaceSymbolProvider.isMBT) {
-      val _ = mbtWorkspaceSymbolProvider.workspaceSymbolSearch(
+      mbtWorkspaceSymbolProvider.workspaceSymbolSearch(
         MbtWorkspaceSymbolSearchParams(
           query.query,
           target.fold("")(_.getUri),
         ),
         visitor,
-      )
+      ): Unit
       val (res, inDepsCount) = inDependencies.search(query, visitor)
       (res, inDepsCount)
     } else {
@@ -253,7 +253,7 @@ final class WorkspaceSymbolProvider(
               packages.get(head).foreach(_.count -= 1)
               packages.synchronized {
                 if (packages.get(head).exists(_.count <= 0)) {
-                  val _ = packages.remove(head)
+                  packages.remove(head): Unit
                 }
               }
               packages.get(head) match {
@@ -446,7 +446,7 @@ final class WorkspaceSymbolProvider(
         mtags(),
         SymbolDefinitionOrdering.fromOptPath(fileInFocus),
       )
-    val _ = search(query, visitor, None)
+    search(query, visitor, None): Unit
     val results = visitor.allMutableResults()
     rankResults(results)
     results.toSeq

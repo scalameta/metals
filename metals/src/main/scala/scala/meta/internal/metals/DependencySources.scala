@@ -31,6 +31,6 @@ final class DependencySources(conn: () => Connection) {
 
   def clearAll(): Unit = {
     val statement = conn().prepareStatement("truncate table dependency_source")
-    val _ = statement.execute()
+    statement.execute(): Unit
   }
 }

@@ -215,10 +215,10 @@ class IndexedSymbols(
                 if (toplevel.definitionSymbol.owner == parsedSymbol) =>
               val children =
                 members(toplevel.path, dialect).map(toTreeView)
-              val _ = jarSymbols.put(
+              jarSymbols.put(
                 toplevel.definitionSymbol.value,
                 Right(children),
-              )
+              ): Unit
               children
 
             /* If this is further down we don't need to resolve it yet as
@@ -240,10 +240,10 @@ class IndexedSymbols(
         jarSymbols.get(toplevelOwner(Symbol(symbol)).value) match {
           case Some(Left(toplevelOnly)) =>
             val allSymbols = members(toplevelOnly.path, dialect).map(toTreeView)
-            val _ = jarSymbols.put(
+            jarSymbols.put(
               toplevelOnly.definitionSymbol.value,
               Right(allSymbols),
-            )
+            ): Unit
             allSymbols.iterator
           case Some(Right(calculated)) =>
             calculated.iterator

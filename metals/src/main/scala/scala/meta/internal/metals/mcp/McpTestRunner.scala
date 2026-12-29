@@ -164,7 +164,7 @@ class McpDebuggeeListener(verbose: Boolean) extends DebuggeeListener {
         }
         .map { (kind, tests) => (kind, tests.length) }
         .withDefaultValue(0)
-      val _ = buffer.append(
+      buffer.append(
         s"""|
             |${data.suiteName}:
             |${data.tests.asScala
@@ -182,7 +182,7 @@ class McpDebuggeeListener(verbose: Boolean) extends DebuggeeListener {
             |Execution took ${data.duration}ms
             |${testCases.length} tests, ${grouped("passed")} passed, ${grouped("failed")} failed, ${grouped("skipped")} skipped
             |""".stripMargin
-      )
+      ): Unit
     }
   def result: String = AnsiFilter()(buffer.toString())
 }

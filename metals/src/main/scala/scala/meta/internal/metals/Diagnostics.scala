@@ -99,7 +99,7 @@ final class Diagnostics(
 
   def reset(paths: Seq[AbsolutePath]): Unit =
     for (path <- paths if diagnostics.contains(path)) {
-      val _ = diagnostics.remove(path)
+      diagnostics.remove(path): Unit
       publishDiagnostics(path)
     }
 
@@ -150,7 +150,7 @@ final class Diagnostics(
     }
     publishDiagnosticsBuffer()
 
-    val _ = compileTimer.remove(target)
+    compileTimer.remove(target): Unit
     val status = CompilationStatus(statusCode, report.getErrors())
     compilationStatus.update(target, status)
   }
@@ -184,10 +184,10 @@ final class Diagnostics(
   }
 
   def didDelete(path: AbsolutePath): Unit = {
-    val _ = diagnostics.remove(path)
-    val _ = syntaxError.remove(path)
-    val _ = scalafixDiagnostics.remove(path)
-    val _ = pcDiagnostics.remove(path)
+    diagnostics.remove(path): Unit
+    syntaxError.remove(path): Unit
+    scalafixDiagnostics.remove(path): Unit
+    pcDiagnostics.remove(path): Unit
 
     languageClient.publishDiagnostics(
       new PublishDiagnosticsParams(
@@ -235,11 +235,11 @@ final class Diagnostics(
         )
       } yield diagnostics
 
-    val _ = diagnostics.getOrElse {
+    diagnostics.getOrElse {
       scribe.warn(
         s"Invalid text document uri received from build server: ${params.getTextDocument.getUri}"
       )
-    }
+    }: Unit
   }
 
   def onPublishDiagnostics(
@@ -256,7 +256,7 @@ final class Diagnostics(
     )
     if (isReset) {
       queue.clear()
-      val _ = snapshots.remove(path)
+      snapshots.remove(path): Unit
     }
     if (queue.isEmpty && !diagnostics.isEmpty) {
       snapshots(path) = path.toInput
@@ -276,7 +276,7 @@ final class Diagnostics(
       publishDiagnosticsBuffer()
       publishDiagnostics(path, queue)
     } else {
-      val _ = diagnosticsBuffer.add(path)
+      diagnosticsBuffer.add(path): Unit
     }
   }
 
@@ -294,14 +294,14 @@ final class Diagnostics(
        * if a file is duplicated across targets */
       if targets.exists(inverseDeps.apply) && !targetSet.contains(buildTarget)
     } yield {
-      val _ = diagnostics.remove(path)
+      diagnostics.remove(path): Unit
       publishDiagnostics(path)
       targets
     }
 
     val targetsSet = targets.flatten.toSet
     if (targetsSet.nonEmpty) {
-      val _ = downstreamTargets.addMapping(buildTarget, targetsSet)
+      downstreamTargets.addMapping(buildTarget, targetsSet): Unit
     }
   }
 
@@ -494,7 +494,7 @@ final class Diagnostics(
     val toPublish = mutable.Set.empty[AbsolutePath]
     var path = diagnosticsBuffer.poll()
     while (path != null) {
-      val _ = toPublish.add(path)
+      toPublish.add(path): Unit
       path = diagnosticsBuffer.poll()
     }
     toPublish

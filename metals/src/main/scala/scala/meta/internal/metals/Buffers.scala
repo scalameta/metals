@@ -18,13 +18,13 @@ case class Buffers(
   def open: Iterable[AbsolutePath] = map.keys
   def put(key: AbsolutePath, value: String): Unit = map.put(key, value): Unit
   def put(key: AbsolutePath, value: String, version: Int): Unit = {
-    val _ = map.put(key, value)
-    val _ = versions.put(key, version)
+    map.put(key, value): Unit
+    versions.put(key, version): Unit
   }
   def version(key: AbsolutePath): Option[Int] = versions.get(key)
   def remove(key: AbsolutePath): Unit = {
-    val _ = map.remove(key)
-    val _ = versions.remove(key)
+    map.remove(key): Unit
+    versions.remove(key): Unit
   }
   export map.{contains, get}
 

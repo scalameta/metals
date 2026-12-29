@@ -87,7 +87,7 @@ case class MavenBuildTool(
       userConfig().mavenScript match {
         case Some(script) => List(script)
         case None =>
-          val _ = writeProperties()
+          writeProperties(): Unit
           List(
             JavaBinary(userConfig().javaHome),
             "-Dfile.encoding=UTF-8",

@@ -388,7 +388,7 @@ case class ScalafixProvider(
         file.toRelativeInside(workspace).flatMap { relativePath =>
           val writeTo =
             dir.resolve(SemanticdbClasspath.fromScalaOrJava(relativePath))
-          val _ = writeTo.parent.createDirectories()
+          writeTo.parent.createDirectories(): Unit
           val docs = TextDocuments(Seq(toSave))
           Files.write(writeTo.toNIO, docs.toByteArray)
           Option(dir.toNIO)
@@ -611,7 +611,7 @@ case class ScalafixProvider(
         }
 
         if (!isScala3 && isSource3)
-          val _ = list.add("-Xsource:3")
+          list.add("-Xsource:3"): Unit
 
         // We always compile with synthetics:on but scalafix will fail if we don't set it here
         list.add("-P:semanticdb:synthetics:on")
@@ -681,7 +681,7 @@ case class ScalafixProvider(
             )
           rc.incognito().create(() => report)
           if (shouldRetry) {
-            val _ = rulesClassloaderCache.remove(scalafixRulesKey)
+            rulesClassloaderCache.remove(scalafixRulesKey): Unit
             scalafixEvaluate(
               file,
               scalaTarget,
@@ -821,7 +821,7 @@ case class ScalafixProvider(
               } catch {
                 case e: ScalafixException
                     if e.getMessage().contains("Failed to fetch") =>
-                  val _ = Embedded.downloadScalafix(scalaVersion)
+                  Embedded.downloadScalafix(scalaVersion): Unit
                   Scalafix.fetchAndClassloadInstance(scalaVersion)
               }
           scalafix

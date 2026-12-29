@@ -162,7 +162,7 @@ object SemanticTokensProvider {
       }
       val buffer = ListBuffer.empty[Integer]
 
-      val _ = tokens.foldLeft((Line(0, 0), nodes, List.empty[Interpolator])) {
+      tokens.foldLeft((Line(0, 0), nodes, List.empty[Interpolator])) {
         case ((delta, nodesIterator, interpolationStack), tk) =>
           val (
             (toAdd, nodesIterator0, delta0),
@@ -179,7 +179,7 @@ object SemanticTokensProvider {
             toAdd
           )
           (delta0, nodesIterator0, interpolationStack0)
-      }
+      }: Unit
       buffer.toList
     }
   }

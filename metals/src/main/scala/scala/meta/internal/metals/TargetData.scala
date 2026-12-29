@@ -272,7 +272,7 @@ final class TargetData() {
                     .map(_.getClasspath().asScala)
                     .flatten
                     .toList
-                  val _ = buildTargetClasspath.put(id, classpath)
+                  buildTargetClasspath.put(id, classpath): Unit
                   classpath
                 }
             case Some(classpath) => Future.successful(classpath)
@@ -345,7 +345,7 @@ final class TargetData() {
   ): Unit = {
     val dealiased = sourceItem.dealias
     if (dealiased != sourceItem)
-      val _ = originalSourceItems.add(sourceItem)
+      originalSourceItems.add(sourceItem): Unit
 
     val queue = sourceItemsToBuildTarget.getOrElseUpdate(
       dealiased,
@@ -375,7 +375,7 @@ final class TargetData() {
 
   def linkSourceFile(id: BuildTargetIdentifier, source: AbsolutePath): Unit = {
     val set = buildTargetSources.getOrElseUpdate(id, ConcurrentHashSet.empty)
-    val _ = set.add(source)
+    set.add(source): Unit
   }
 
   def reset(): Unit = {

@@ -169,7 +169,7 @@ class WorksheetProvider(
       token,
       _.foreach { _ =>
         if (clientConfig.isInlayHintsRefreshEnabled())
-          val _ = languageClient.refreshInlayHints()
+          languageClient.refreshInlayHints(): Unit
       },
     )
   }
@@ -291,7 +291,7 @@ class WorksheetProvider(
     def completeEmptyResult() = result.complete(None)
     token.onCancel().asScala.foreach { isCancelled =>
       if (isCancelled) {
-        val _ = completeEmptyResult()
+        completeEmptyResult(): Unit
       }
     }
     val onError
@@ -318,10 +318,10 @@ class WorksheetProvider(
         )
       }
       cancelables.add(Cancelable(() => completeEmptyResult(): Unit))
-      val _ = workDoneProgress.trackFuture(
+      workDoneProgress.trackFuture(
         s"Evaluating ${path.filename}",
         result.asScala,
-      )
+      ): Unit
       token.checkCanceled()
       val promise = Promise[EvaluatedWorksheetSnapshot]()
       exportableEvaluations.update(path, promise)
@@ -331,10 +331,10 @@ class WorksheetProvider(
       // infinite loops.
       val thread = new Thread(s"Evaluating Worksheet ${path.filename}") {
         override def run(): Unit = {
-          val _ = result.complete(
+          result.complete(
             try Some(evaluateWorksheet(path, promise))
             catch onError
-          )
+          ): Unit
         }
       }
       val cancellable = toCancellable(thread, result)
@@ -357,7 +357,7 @@ class WorksheetProvider(
         try runEvaluation()
         catch {
           case e: Throwable =>
-            val _ = onError(e)
+            onError(e): Unit
             ()
         }
       },
@@ -422,11 +422,11 @@ class WorksheetProvider(
         }
       }
     }
-    val _ = threadStopper.schedule(
+    threadStopper.schedule(
       interruptThread,
       userConfig().worksheetCancelTimeout,
       TimeUnit.SECONDS,
-    )
+    ): Unit
   }
 
   private def fetchDependencySources(
@@ -455,20 +455,20 @@ class WorksheetProvider(
       mdoc.evaluateWorksheet(relativePath.toString(), input.value)
     val worksheetSnapshot =
       EvaluatedWorksheetSnapshot(evaluatedWorksheet, input.value)
-    val _ = promise.trySuccess(worksheetSnapshot)
+    promise.trySuccess(worksheetSnapshot): Unit
 
     val oldDigest = worksheetPcData.get(path).map(_.digest).getOrElse("")
     val classpath = evaluatedWorksheet.classpath().asScala.toList
     val newDigest = calculateDigest(classpath)
     if (oldDigest != newDigest) {
-      val _ = worksheetPcData.put(
+      worksheetPcData.put(
         path,
         WorksheetPcData(
           newDigest,
           getDependencies(evaluatedWorksheet),
           classpath,
         ),
-      )
+      ): Unit
     }
 
     val toPublish = evaluatedWorksheet

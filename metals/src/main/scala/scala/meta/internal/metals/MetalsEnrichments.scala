@@ -364,7 +364,7 @@ object MetalsEnrichments
       val out = new util.ArrayList[B]()
       val iter = lst.iterator()
       while (iter.hasNext) {
-        val _ = out.add(fn(iter.next()))
+        out.add(fn(iter.next())): Unit
       }
       out
     }
@@ -569,14 +569,14 @@ object MetalsEnrichments
         val out = to.toNIO
         Files.createDirectories(out.getParent)
         if (!Properties.isWin && Files.isRegularFile(out)) {
-          val _ = out.toFile.setWritable(true)
+          out.toFile.setWritable(true): Unit
         }
         try {
           Files.copy(path.toNIO, out, StandardCopyOption.REPLACE_EXISTING)
           // Don't use readOnly files on Windows, makes it impossible to walk
           // the entire directory later on.
           if (!Properties.isWin) {
-            val _ = out.toFile.setReadOnly()
+            out.toFile.setReadOnly(): Unit
           }
         } catch {
           case _: FileAlreadyExistsException =>
@@ -667,7 +667,7 @@ object MetalsEnrichments
 
     def touch(): AbsolutePath = {
       if (!path.exists) {
-        val _ = path.parent.createDirectories()
+        path.parent.createDirectories(): Unit
         AbsolutePath(Files.createFile(path.toNIO))
       } else {
         path
@@ -723,12 +723,12 @@ object MetalsEnrichments
     }
 
     def appendText(text: String): Unit = {
-      val _ = path.parent.createDirectories()
-      val _ = Files.write(
+      path.parent.createDirectories(): Unit
+      Files.write(
         path.toNIO,
         text.getBytes(StandardCharsets.UTF_8),
         StandardOpenOption.APPEND,
-      )
+      ): Unit
     }
 
   }
@@ -1357,7 +1357,7 @@ object MetalsEnrichments
 
   extension [T](promise: Promise[T]) {
     def cancel(): Unit =
-      val _ = promise.tryFailure(new CancellationException())
+      promise.tryFailure(new CancellationException()): Unit
   }
 
   extension [A](state: Future[Option[A]]) {

@@ -56,7 +56,7 @@ class MetalsDebugToolsResolver extends DebugToolsResolver {
         val downloaded =
           Embedded.downloadDependency(dependency, Some(scalaVersion.value))
         val value = f(downloaded)
-        val _ = cache.put(scalaVersion, value)
+        cache.put(scalaVersion, value): Unit
         value
       }
   }

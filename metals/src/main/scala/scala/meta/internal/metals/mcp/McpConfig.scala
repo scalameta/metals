@@ -183,11 +183,11 @@ object McpConfig {
         val metalsKey = client.projectName(projectName)
 
         if (mcpServers.has(metalsKey)) {
-          val _ = mcpServers.remove(metalsKey)
+          mcpServers.remove(metalsKey): Unit
         }
 
         if (mcpServers.size() == 0) {
-          val _ = config.remove(client.serverField)
+          config.remove(client.serverField): Unit
         }
       }
 

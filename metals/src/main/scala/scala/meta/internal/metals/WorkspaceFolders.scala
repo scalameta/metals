@@ -118,9 +118,9 @@ class WorkspaceFolders(
 
     after.find(_.path == folder.path).map { service =>
       setupLogger()
-      val _ = userConfigSync
+      userConfigSync
         .initSyncUserConfiguration(List(service))
-        .map(_ => service.initialized())
+        .map(_ => service.initialized()): Unit
       service
     }
   }

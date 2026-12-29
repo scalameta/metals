@@ -104,10 +104,10 @@ private[testProvider] final class TestSuitesIndex {
       fullyQualifiedName: FullyQualifiedName,
       testCases: List[TestCaseEntry],
   ): Unit =
-    val _ = cachedTestCaseNames.put(
+    cachedTestCaseNames.put(
       (buildTarget.getId, fullyQualifiedName),
       testCases.map(_.name),
-    )
+    ): Unit
 
   def getTestCaseNames(
       buildTarget: BuildTarget,
@@ -136,10 +136,10 @@ private[testProvider] final class TestSuitesIndex {
     fileToMetadata.get(entry.path) match {
       case Some(metadata) =>
         val updated = metadata.copy(entries = entry :: metadata.entries)
-        val _ = fileToMetadata.put(entry.path, updated)
+        fileToMetadata.put(entry.path, updated): Unit
       case None =>
         val metadata = TestFileMetadata("", List(entry), false)
-        val _ = fileToMetadata.put(entry.path, metadata)
+        fileToMetadata.put(entry.path, metadata): Unit
     }
   }
 
@@ -186,7 +186,7 @@ private[testProvider] final class TestSuitesIndex {
       suites <- cachedTestSuites.get(targetId)
       entry <- suites.remove(suiteName)
     } yield {
-      val _ = cachedTestCaseNames.remove((targetId, suiteName))
+      cachedTestCaseNames.remove((targetId, suiteName)): Unit
       fileToMetadata.get(entry.path).foreach { metadata =>
         val filtered =
           metadata.entries
@@ -205,7 +205,7 @@ private[testProvider] final class TestSuitesIndex {
       metadata <- fileToMetadata.remove(path).toList
       entry <- metadata.entries
     } yield {
-      val _ = remove(entry.buildTarget, entry.suiteDetails.fullyQualifiedName)
+      remove(entry.buildTarget, entry.suiteDetails.fullyQualifiedName): Unit
       entry
     }
   }

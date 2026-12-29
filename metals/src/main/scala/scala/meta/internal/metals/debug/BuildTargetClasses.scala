@@ -94,7 +94,7 @@ final class BuildTargetClasses(
   }
 
   override def onDelete(path: AbsolutePath): Unit = {
-    val _ = bazelTestClassCache.remove(path)
+    bazelTestClassCache.remove(path): Unit
   }
   override def reset(): Unit = {
     bazelTestClassCache.clear()
@@ -106,7 +106,7 @@ final class BuildTargetClasses(
   }
 
   def invalidate(target: b.BuildTargetIdentifier): Unit = {
-    val _ = index.put(target, new Classes)
+    index.put(target, new Classes): Unit
   }
 
   def clear(): Unit = {
@@ -608,7 +608,7 @@ final class BuildTargetClasses(
       testClasses: List[(String, TestSymbolInfo)],
   ): Unit = {
     if (testClasses.nonEmpty) {
-      val _ = bazelTestClassCache.put(path, testClasses)
+      bazelTestClassCache.put(path, testClasses): Unit
       val targetIds = buildTargets.inverseSourcesAll(path)
       for {
         targetId <- targetIds
@@ -1284,10 +1284,10 @@ object BuildTargetClasses {
       _candidateTestClasses.readOnlySnapshot()
 
     def putMainClass(s: Symbol, cl: b.ScalaMainClass): Unit =
-      val _ = _mainClasses.put(s, cl)
+      _mainClasses.put(s, cl): Unit
 
     def putTestClass(s: Symbol, info: TestSymbolInfo): Unit =
-      val _ = _testClasses.put(s, info)
+      _testClasses.put(s, info): Unit
 
     def putTestClass(
         s: Symbol,
@@ -1325,13 +1325,13 @@ object BuildTargetClasses {
     def clearCandidateMainClasses(
         sourceFile: AbsolutePath
     ): Unit = {
-      val _ = _candidateMainClasses.remove(sourceFile)
+      _candidateMainClasses.remove(sourceFile): Unit
     }
 
     def clearCandidateTestClasses(
         sourceFile: AbsolutePath
     ): Unit = {
-      val _ = _candidateTestClasses.remove(sourceFile)
+      _candidateTestClasses.remove(sourceFile): Unit
     }
   }
 }

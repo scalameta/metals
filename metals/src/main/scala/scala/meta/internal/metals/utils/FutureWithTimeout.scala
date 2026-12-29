@@ -51,7 +51,7 @@ object FutureWithTimeout {
             action <- onTimeout(duration)
             res <- action match {
               case FutureWithTimeout.OnTimeout.Cancel =>
-                val _ = result.tryFailure(e)
+                result.tryFailure(e): Unit
                 cancelable.cancel()
                 Future.failed(e)
               case FutureWithTimeout.OnTimeout.Wait =>
@@ -67,11 +67,11 @@ object FutureWithTimeout {
       }
     }
 
-    val _ = withOnTimeout(
+    withOnTimeout(
       request.withTimeout(duration, reason = None),
       duration,
       reason = None,
-    )
+    ): Unit
 
     CancelableFuture(result.future, cancelable)
   }

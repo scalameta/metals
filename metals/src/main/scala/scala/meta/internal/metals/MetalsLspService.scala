@@ -627,7 +627,7 @@ abstract class MetalsLspService(
   )
 
   if (initialServerConfig.telemetry.isMetricsEnabled)
-    val _ = register(
+    register(
       new MemoryMonitoring(
         initialServerConfig,
         metrics,
@@ -635,7 +635,7 @@ abstract class MetalsLspService(
         folder.filename.toString,
         sh,
       )
-    )
+    ): Unit
 
   val mbtReferenceProvider = new MbtReferenceProvider(
     mbtSymbolSearch,
@@ -937,7 +937,7 @@ abstract class MetalsLspService(
     excludedPackageHandler = ExcludedPackagesHandler.fromUserConfiguration(
       userConfig.excludedPackages.getOrElse(Nil)
     )
-    val _ = userConfigPromise.trySuccess(())
+    userConfigPromise.trySuccess(()): Unit
     old
   }
 
@@ -945,16 +945,16 @@ abstract class MetalsLspService(
     val old = setUserConfig(newConfig)
 
     if (old.workspaceSymbolProvider != newConfig.workspaceSymbolProvider) {
-      val _ = Future(mbtSymbolSearch.onReindex())
+      Future(mbtSymbolSearch.onReindex()): Unit
     }
 
     if (
       newConfig.javaSymbolLoader.isTurbineClasspath &&
       old.javaSymbolLoader != newConfig.javaSymbolLoader
     ) {
-      val _ = Future {
+      Future {
         mbt2.recompileTurbineClasspath()
-      }
+      }: Unit
     }
 
     if (userConfig.excludedPackages != old.excludedPackages) {
@@ -996,7 +996,7 @@ abstract class MetalsLspService(
       .getOrElse(Future.unit)
 
     // Update md5 fingerprint from file contents on disk
-    val _ = fingerprints.add(path, FileIO.slurp(path, charset))
+    fingerprints.add(path, FileIO.slurp(path, charset)): Unit
     // Update in-memory buffer contents from LSP client
     buffers.put(
       path,
@@ -2172,7 +2172,7 @@ abstract class MetalsLspService(
       testProvider,
     )
   )
-  val _ = buildClient.registerLogForwarder(debugProvider)
+  buildClient.registerLogForwarder(debugProvider): Unit
 
   private def afterCompilationFinished[T](
       params: DebugDiscoveryParams

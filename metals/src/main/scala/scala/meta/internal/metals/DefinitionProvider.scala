@@ -123,7 +123,7 @@ final class DefinitionProvider(
           .definition(params, token)
           .map {
             case res if res.isEmpty =>
-              val _ = reportBuilder.setCompilerResult(res)
+              reportBuilder.setCompilerResult(res): Unit
               Some(res)
             case res =>
               val hasProtoJavaLocation =

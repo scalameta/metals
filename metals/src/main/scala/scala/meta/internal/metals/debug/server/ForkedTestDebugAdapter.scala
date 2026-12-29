@@ -62,7 +62,7 @@ class ForkedTestDebugAdapter(
       if (cancelled.get()) process.cancel
 
       // Poll for the port to become available
-      val _ = Future {
+      Future {
         val address = new InetSocketAddress("127.0.0.1", port)
         if (
           ForkedTestDebugAdapter.waitForJdwp(
@@ -80,7 +80,7 @@ class ForkedTestDebugAdapter(
         } else if (!cancelled.get()) {
           scribe.error(s"Timeout waiting for forked test JVM on port $port")
         }
-      }
+      }: Unit
 
       process.complete.map { code =>
         if (code != 0)

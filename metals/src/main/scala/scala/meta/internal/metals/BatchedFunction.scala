@@ -156,7 +156,7 @@ final class BatchedFunction[A, B](
             requests.foreach(_.result.complete(result))
         }
       } else {
-        val _ = p.tryFailure(new BatchedFunction.BatchedFunctionCancelation)
+        p.tryFailure(new BatchedFunction.BatchedFunctionCancelation): Unit
       }
     } catch {
       case NonFatal(e) =>

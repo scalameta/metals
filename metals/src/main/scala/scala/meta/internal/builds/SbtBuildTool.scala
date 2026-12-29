@@ -208,7 +208,7 @@ case class SbtBuildTool(
       else pluginsDirectory("1.0")
 
     val metalsFile = plugins.resolve("metals.sbt")
-    val _ = Files.deleteIfExists(metalsFile.toNIO)
+    Files.deleteIfExists(metalsFile.toNIO): Unit
   }
 
   private def writeBloopPlugin(
@@ -280,7 +280,7 @@ case class SbtBuildTool(
                 restartSbtBuildServer()
               } else shutdownBspServer(shellRunner).future.ignoreValue
             case _ =>
-              val _ = promise.trySuccess(())
+              promise.trySuccess(()): Unit
               Future.successful(())
           }
       future.onComplete(promise.tryComplete(_))
@@ -319,7 +319,7 @@ object SbtBuildTool {
       !metalsPluginFile.readAllBytes.sameElements(bytes)
 
     if (pluginFileShouldChange) {
-      val _ = Files.write(metalsPluginFile.toNIO, bytes)
+      Files.write(metalsPluginFile.toNIO, bytes): Unit
     }
     pluginFileShouldChange
   }

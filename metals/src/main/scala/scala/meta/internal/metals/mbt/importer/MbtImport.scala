@@ -194,7 +194,7 @@ final class MbtImport(
       providers: List[MbtImportProvider],
       digest: String,
   ): Future[Confirmation] = {
-    val _ = tables.digests.setStatus(digest, Status.Requested)
+    tables.digests.setStatus(digest, Status.Requested): Unit
     val displayName = s"MBT (${providers.map(_.name).mkString(", ")})"
     val hasMbtJson = workspace.resolve(".metals/mbt.json").isFile
     val (params, yes) =

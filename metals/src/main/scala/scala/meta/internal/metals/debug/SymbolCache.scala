@@ -55,7 +55,7 @@ final class SymbolCache(
               compilerResult,
             )
           }
-        val _ = pendingCompilerInfoRequests.put(requestKey, compilerInfoFuture)
+        pendingCompilerInfoRequests.put(requestKey, compilerInfoFuture): Unit
         compilerInfoFuture.onComplete { _ =>
           pendingCompilerInfoRequests.remove(requestKey)
         }
@@ -73,14 +73,14 @@ final class SymbolCache(
 
     symbolIndex.definition(mtags.Symbol(symbol)) match {
       case Some(definition) =>
-        val _ = symbolInfoCache.put(symbol, (compilerResult, definition.path))
-        val _ = symbolDefinitionCache.updateWith(definition.path) { existing =>
+        symbolInfoCache.put(symbol, (compilerResult, definition.path)): Unit
+        symbolDefinitionCache.updateWith(definition.path) { existing =>
           Some(existing.getOrElse(Set.empty) + symbol)
-        }
+        }: Unit
         compilerResult
 
       case None =>
-        val _ = symbolInfoCache.put(symbol, (compilerResult, path))
+        symbolInfoCache.put(symbol, (compilerResult, path)): Unit
         compilerResult
     }
   }
@@ -95,7 +95,7 @@ final class SymbolCache(
     symbolDefinitionCache.get(path) match {
       case Some(symbols) =>
         symbols.foreach(symbolInfoCache.remove)
-        val _ = symbolDefinitionCache.remove(path)
+        symbolDefinitionCache.remove(path): Unit
       case None => ()
     }
   }

@@ -166,22 +166,22 @@ case class BazelQuery(
           scribe.warn(line)
           val trimmed = line.trim
           if (trimmed.nonEmpty) {
-            val _ = errLines.synchronized {
+            errLines.synchronized {
               if (errLines.size >= MaxCapturedStderrLines) {
-                val _ = errLines.dequeue()
+                errLines.dequeue(): Unit
               }
               errLines.enqueue(trimmed)
-            }
+            }: Unit
           }
         },
       )
       .future
       .andThen {
         case result => {
-          val _ = Try {
+          Try {
             // Just ignore the possible error; we will have a second attempt to delete the file upon the VM exit
             queryFile.foreach(Files.delete)
-          }
+          }: Unit
           result
         }
       }

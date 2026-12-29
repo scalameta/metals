@@ -75,11 +75,11 @@ final class MetalsHttpClient(
   private case class ShowMessage(id: String, value: MessageParams)
   private val showMessages = new ConcurrentLinkedDeque[ShowMessage]()
   def showMessagesFormatted(html: HtmlBuilder): Unit = {
-    val _ = html.unorderedList(showMessages.asScala) { params =>
+    html.unorderedList(showMessages.asScala) { params =>
       html
         .append(params.value)
         .submitButton(s"id=${params.id}", "Dismiss")
-    }
+    }: Unit
   }
   override def showMessage(params: MessageParams): Unit = {
     showMessages.add(ShowMessage(nextId(), params))
@@ -98,13 +98,13 @@ final class MetalsHttpClient(
   private val showMessageRequests = new ConcurrentLinkedDeque[MessageRequest]()
   private def showMessageRequestsFormatted(html: HtmlBuilder): Unit = {
     showMessageRequests.removeIf(_.promise.isDone)
-    val _ = html.unorderedList(showMessageRequests.asScala) { params =>
-      val _ = html.append(params.value)
+    html.unorderedList(showMessageRequests.asScala) { params =>
+      html.append(params.value): Unit
       params.value.getActions.asScala.zipWithIndex.foreach { (action, index) =>
         html.submitButton(s"id=${params.id}&item=$index", action.getTitle)
       }
-      val _ = html.submitButton(s"id=${params.id}&dismiss='true'", "Dismiss")
-    }
+      html.submitButton(s"id=${params.id}&dismiss='true'", "Dismiss"): Unit
+    }: Unit
   }
   override def showMessageRequest(
       params: ShowMessageRequestParams
@@ -193,7 +193,7 @@ final class MetalsHttpClient(
             builder
               .text("Paths: ")
               .unorderedList(folders)(folder =>
-                val _ = builder.path(folder.resolve(Directories.log).toNIO)
+                builder.path(folder.resolve(Directories.log).toNIO): Unit
               )
               .element("section", "class='container is-dark'")(
                 _.element(

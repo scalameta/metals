@@ -191,11 +191,11 @@ abstract class BloopServerConnectionFactory(
       case None => Future.unit
       case Some(value) =>
         def killOldBloop(): Unit = {
-          val _ = ShellRunner.runSync(
+          ShellRunner.runSync(
             List("kill", "-9", value.toString()),
             bloopWorkingDir,
             redirectErrorOutput = false,
-          )
+          ): Unit
         }
         languageClient
           .showMessageRequest(

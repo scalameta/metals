@@ -186,7 +186,7 @@ object BazelMavenJsonImporter {
     val fromMainConfigs = configFiles.flatMap { configFile =>
       Try {
         val content = configFile.readText
-        val _ = loadedFile.put(configFile, content)
+        loadedFile.put(configFile, content): Unit
         extractLockFilePaths(content, projectDir)
       }.getOrElse(Seq.empty)
     }

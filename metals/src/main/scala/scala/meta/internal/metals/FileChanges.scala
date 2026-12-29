@@ -153,7 +153,7 @@ class FileChanges(
           if (previousSignatures.getOrElse(path, "") == fingerprint.md5)
             false
           else {
-            val _ = previousSignatures.put(path, fingerprint.md5)
+            previousSignatures.put(path, fingerprint.md5): Unit
             true
           }
         }

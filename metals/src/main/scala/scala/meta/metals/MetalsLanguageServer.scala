@@ -288,7 +288,7 @@ class MetalsLanguageServer(
     //   There is an incompatible JNA native library installed on this system
     //     Expected: 5.2.2
     //     Found:    3.2.1
-    val _ = System.setProperty("jna.nosys", "true")
+    System.setProperty("jna.nosys", "true"): Unit
   }
 
   private def createService(

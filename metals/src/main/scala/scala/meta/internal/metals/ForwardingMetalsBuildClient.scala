@@ -91,7 +91,7 @@ final class ForwardingMetalsBuildClient(
       val prev = taskProgress.percentage
       taskProgress.update(progress, total)
       if (prev != taskProgress.percentage) {
-        val _ = workDoneProgress.notifyProgress(token, progressPercentage)
+        workDoneProgress.notifyProgress(token, progressPercentage): Unit
       }
     }
   }
@@ -214,7 +214,7 @@ final class ForwardingMetalsBuildClient(
             params.getStatus(),
             params.getOriginId(),
           )
-          val _ = moduleStatus.onFinishCompileBuildTarget(report.getTarget)
+          moduleStatus.onFinishCompileBuildTarget(report.getTarget): Unit
           try {
             didCompile(report)
           } catch {

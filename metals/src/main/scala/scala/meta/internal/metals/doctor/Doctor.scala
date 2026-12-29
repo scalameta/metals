@@ -462,14 +462,14 @@ final class Doctor(
         )
 
       // Additional explanations
-      val _ = DoctorExplanation.CompilationStatus.toHtml(html, allTargetsInfo)
-      val _ = DoctorExplanation.Diagnostics.toHtml(html, allTargetsInfo)
-      val _ = DoctorExplanation.Interactive.toHtml(html, allTargetsInfo)
-      val _ = DoctorExplanation
+      DoctorExplanation.CompilationStatus.toHtml(html, allTargetsInfo): Unit
+      DoctorExplanation.Diagnostics.toHtml(html, allTargetsInfo): Unit
+      DoctorExplanation.Interactive.toHtml(html, allTargetsInfo): Unit
+      DoctorExplanation
         .SemanticDB(problemResolver.isBazelBsp)
-        .toHtml(html, allTargetsInfo)
-      val _ = DoctorExplanation.Debugging.toHtml(html, allTargetsInfo)
-      val _ = DoctorExplanation.JavaSupport.toHtml(html, allTargetsInfo)
+        .toHtml(html, allTargetsInfo): Unit
+      DoctorExplanation.Debugging.toHtml(html, allTargetsInfo): Unit
+      DoctorExplanation.JavaSupport.toHtml(html, allTargetsInfo): Unit
 
       addErrorReportsInfo(html, errorReports, focusOnBuildTarget)
     }

@@ -42,6 +42,6 @@ class ChosenBuildTool(conn: () => Connection) {
 
   def reset(): Unit = {
     currentTool.set(None)
-    val _ = conn().update("delete from chosen_build_tool;") { _ => () }
+    conn().update("delete from chosen_build_tool;") { _ => () }: Unit
   }
 }

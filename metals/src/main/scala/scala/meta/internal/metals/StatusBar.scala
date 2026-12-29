@@ -107,7 +107,7 @@ final class StatusBar(
   private val items = new ConcurrentLinkedQueue[Message]()
   def pendingItems: Iterable[String] = items.asScala.map(_.formattedMessage)
   private def garbageCollect(): Unit = {
-    val _ = items.removeIf(_.isStale)
+    items.removeIf(_.isStale): Unit
   }
   private def mostRelevant(): Option[Message] = {
     if (items.isEmpty) None
@@ -118,7 +118,7 @@ final class StatusBar(
 
   override def cancel(): Unit = {
     if (scheduledFuture != null) {
-      val _ = scheduledFuture.cancel(false)
+      scheduledFuture.cancel(false): Unit
     }
   }
 }

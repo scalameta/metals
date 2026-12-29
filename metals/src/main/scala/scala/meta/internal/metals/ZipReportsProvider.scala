@@ -56,7 +56,7 @@ object ZipReportsProvider {
 
   def zip(folders: List[FolderReportsZippper]): AbsolutePath = {
     val buildTargersFile = storeBuildTargetsInfo(folders)
-    val _ = zipReports(folders, List(buildTargersFile))
+    zipReports(folders, List(buildTargersFile)): Unit
     folders.head.crateReportReadme()
   }
 

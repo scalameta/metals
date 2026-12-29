@@ -124,7 +124,7 @@ object GitVCS {
     val result = ParArray.newBuilder[GitBlob]
     dirs.foreach { dir =>
       if (Files.isDirectory(dir.toNIO)) {
-        val _ = Files.walkFileTree(
+        Files.walkFileTree(
           dir.toNIO,
           new SimpleFileVisitor[Path] {
             override def visitFile(
@@ -144,7 +144,7 @@ object GitVCS {
               FileVisitResult.CONTINUE
             }
           },
-        )
+        ): Unit
       }
     }
     result.result()
@@ -249,10 +249,10 @@ object GitVCS {
             }
           }
           if (allEntriesExtracted) {
-            val _ = Files.write(
+            Files.write(
               jarMetaFile.toNIO,
               currentMeta.getBytes(StandardCharsets.UTF_8),
-            )
+            ): Unit
           }
         }
       } catch {

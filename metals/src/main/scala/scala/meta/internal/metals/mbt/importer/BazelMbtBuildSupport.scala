@@ -359,7 +359,7 @@ object BazelMbtBuildSupport {
         mainClasses
           .sortBy(mc => (mc.className, Option(mc.configuration).getOrElse("")))
           .asJava
-    val _ = namespaces.put(
+    namespaces.put(
       name,
       new MbtNamespace(
         sources = sources.toSeq.sorted.asJava,
@@ -377,7 +377,7 @@ object BazelMbtBuildSupport {
           else uncheckedSources.distinct.sorted.asJava,
         testClasses = sortedTestClasses,
       ),
-    )
+    ): Unit
   }
 
   private def computeTestClasses(

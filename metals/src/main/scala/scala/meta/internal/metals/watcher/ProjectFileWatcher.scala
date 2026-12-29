@@ -102,9 +102,9 @@ object ProjectFileWatcher {
 
       if (shouldBeWatched) {
         if (buildTargets.isSourceFile(path))
-          val _ = files.add(path.toNIO)
+          files.add(path.toNIO): Unit
         else
-          val _ = directories.add(path.toNIO)
+          directories.add(path.toNIO): Unit
       }
     }
 
@@ -270,13 +270,13 @@ object ProjectFileWatcher {
             // you may wish to use FileTreeRepository, which needs much more memory because
             // it caches the whole watched file tree.
             case Kind.Create =>
-              val _ = queue.add(FileWatcherEvent.createOrModify(path))
+              queue.add(FileWatcherEvent.createOrModify(path)): Unit
             case Kind.Modify =>
-              val _ = queue.add(FileWatcherEvent.createOrModify(path))
+              queue.add(FileWatcherEvent.createOrModify(path)): Unit
             case Kind.Delete =>
-              val _ = queue.add(FileWatcherEvent.delete(path))
+              queue.add(FileWatcherEvent.delete(path)): Unit
             case Kind.Overflow =>
-              val _ = queue.add(FileWatcherEvent.overflow(path))
+              queue.add(FileWatcherEvent.overflow(path)): Unit
             case Kind.Error =>
               scribe.error("File watcher encountered an unknown error")
           }

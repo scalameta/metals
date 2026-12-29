@@ -91,11 +91,11 @@ final class FormattingProvider(
     scalafmtConf(workspace) match {
       case Some(conf) if !Testing.isEnabled =>
         try {
-          val _ = scalafmt.format(
+          scalafmt.format(
             conf.toNIO,
             Paths.get("Main.scala"),
             "object Main  {}",
-          )
+          ): Unit
         } catch {
           case e: DownloadingArtifactsError =>
             downloadScalafmtDependencies(conf)
@@ -458,10 +458,10 @@ final class FormattingProvider(
               if (item == UpdateScalafmtConf.letUpdate) {
                 val text = configPath.toInputFromBuffers(buffers).text
                 val updatedText = rewrite.rewrite(text)
-                val _ = Files.write(
+                Files.write(
                   configPath.toNIO,
                   updatedText.getBytes(StandardCharsets.UTF_8),
-                )
+                ): Unit
               } else if (item == Messages.notNow) {
                 tables.dismissedNotifications.UpdateScalafmtConf
                   .dismiss(24, TimeUnit.HOURS)
@@ -517,7 +517,7 @@ final class FormattingProvider(
         scribe.error(s"scalafmt: $file: $message")
         scalafmtConf(projectRoot) match {
           case Some(conf) if file == conf.toNIO =>
-            val _ = downloadingScalafmt.trySuccess(())
+            downloadingScalafmt.trySuccess(()): Unit
             if (message.contains("failed to resolve Scalafmt version")) {
               client.showMessage(
                 MissingScalafmtVersion.failedToResolve(message)
@@ -546,7 +546,7 @@ final class FormattingProvider(
       }
 
       override def error(file: Path, e: Throwable): Unit = {
-        val _ = downloadingScalafmt.trySuccess(())
+        downloadingScalafmt.trySuccess(()): Unit
         e match {
           case p: PositionException =>
             statusBar.addMessage(
@@ -564,7 +564,7 @@ final class FormattingProvider(
       }
 
       override def parsedConfig(config: Path, scalafmtVersion: String): Unit = {
-        val _ = downloadingScalafmt.trySuccess(())
+        downloadingScalafmt.trySuccess(()): Unit
         clearDiagnostics(AbsolutePath(config))
       }
 
@@ -582,12 +582,12 @@ final class FormattingProvider(
         new OutputStreamWriter(downloadOutputStream())
 
       def downloadOutputStream(): OutputStream = {
-        val _ = downloadingScalafmt.trySuccess(())
+        downloadingScalafmt.trySuccess(()): Unit
         downloadingScalafmt = Promise()
-        val _ = workDoneProgress.trackFuture(
+        workDoneProgress.trackFuture(
           "Loading Scalafmt",
           downloadingScalafmt.future,
-        )
+        ): Unit
         System.out
       }
       override def downloadWriter(): PrintWriter = {

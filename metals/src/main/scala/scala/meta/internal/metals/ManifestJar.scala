@@ -40,7 +40,7 @@ object ManifestJar {
       classpath: Seq[Path],
   ): AbsolutePath = {
     if (!manifestJar.exists) {
-      val _ = manifestJar.touch()
+      manifestJar.touch(): Unit
       manifestJar.toNIO.toFile().deleteOnExit()
     }
 
@@ -54,7 +54,7 @@ object ManifestJar {
     manifest.getMainAttributes.put(Attributes.Name.CLASS_PATH, classpathStr)
 
     val out = Files.newOutputStream(manifestJar.toNIO)
-    val _ = Using.resource(new JarOutputStream(out, manifest))(identity)
+    Using.resource(new JarOutputStream(out, manifest))(identity): Unit
     manifestJar
   }
 

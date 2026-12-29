@@ -75,7 +75,7 @@ final class FoldingRangeExtractor(
       imports match {
         case Nil =>
         case (i: Import) :: tail =>
-          val _ = importGroups.head += i
+          importGroups.head += i: Unit
           groupImports(tail)
         case tree :: tail =>
           if (importGroups.head.nonEmpty) {

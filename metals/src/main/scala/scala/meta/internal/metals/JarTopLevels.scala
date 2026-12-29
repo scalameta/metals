@@ -83,7 +83,7 @@ final class JarTopLevels(conn: () => Connection) extends JarIndexingInfo(conn) {
       0
     else {
       // Add jar to H2
-      val _ = addOrUpdateJar(path, "type_hierarchy_indexed")
+      addOrUpdateJar(path, "type_hierarchy_indexed"): Unit
       val jar = addOrUpdateJar(path, "toplevel_members_indexed")
       jar
         .map(jar =>
@@ -174,7 +174,7 @@ final class JarTopLevels(conn: () => Connection) extends JarIndexingInfo(conn) {
       conn().prepareStatement("truncate table type_hierarchy")
     statement2.execute()
     val statement3 = conn().prepareStatement("delete from indexed_jar")
-    val _ = statement3.execute()
+    statement3.execute(): Unit
   }
 
 }

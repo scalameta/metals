@@ -110,7 +110,7 @@ class FallbackMetalsLspService(
     val path = params.getTextDocument.getUri.toAbsolutePath
     files.getAndUpdate(_ - path)
     super.didClose(params)
-    val _ = scalaCli.stop(path).map(_ => diagnostics.didDelete(path))
+    scalaCli.stop(path).map(_ => diagnostics.didDelete(path)): Unit
   }
 
   override def didOpen(
@@ -161,7 +161,7 @@ class FallbackMetalsLspService(
         buildTargets.buildServerOf(change.getTarget)
       }
       .flatMap(conn => scalaCli.servers.find(_ == conn))
-    val _ = importAfterScalaCliChanges(scalaCliAffectedServers)
+    importAfterScalaCliChanges(scalaCliAffectedServers): Unit
   }
 
   override protected def onInitialized(): Future[Unit] = Future.unit

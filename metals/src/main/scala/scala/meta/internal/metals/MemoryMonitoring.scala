@@ -96,6 +96,6 @@ class MemoryMonitoring(
   }
 
   override def cancel(): Unit = {
-    val _ = scheduled.cancel(false)
+    scheduled.cancel(false): Unit
   }
 }

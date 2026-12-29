@@ -102,7 +102,7 @@ object MetalsHttpServer {
               }
               exchange.setStatusCode(StatusCodes.SEE_OTHER)
               exchange.getResponseHeaders.put(Headers.LOCATION, "/")
-              val _ = exchange.endExchange()
+              exchange.endExchange(): Unit
             }
           },
         )
@@ -114,15 +114,15 @@ object MetalsHttpServer {
                 params <- Option(exchange.getQueryParameters.get("command"))
                 command <- params.asScala.headOption
               } yield command
-              val _ = server.executeCommand(
+              server.executeCommand(
                 new ExecuteCommandParams(
                   command.getOrElse("<unknown command>"),
                   Collections.emptyList(),
                 )
-              )
+              ): Unit
               exchange.setStatusCode(StatusCodes.SEE_OTHER)
               exchange.getResponseHeaders.put(Headers.LOCATION, "/")
-              val _ = exchange.endExchange()
+              exchange.endExchange(): Unit
             }
           },
         )
@@ -186,7 +186,7 @@ object MetalsHttpServer {
       tasty: (URI) => Future[Either[String, String]]
   )(using ExecutionContext) = new HttpHandler {
     override def handleRequest(exchange: HttpServerExchange): Unit = {
-      val _ = exchange.dispatch { () =>
+      exchange.dispatch { () =>
         val uri: Option[URI] = for {
           params <- Option(exchange.getQueryParameters.get("file"))
           path <- params.asScala.headOption
@@ -220,7 +220,7 @@ object MetalsHttpServer {
                 "Missing query parameter file or provided value has invalid format. File should be an absolute URI"
               )
         }
-      }
+      }: Unit
     }
   }
 
@@ -258,7 +258,7 @@ object MetalsHttpServer {
             webSocketChannel: WebSocketChannel,
             channel: StreamSourceFrameChannel,
         ): Unit = {
-          val _ = openChannels.remove(webSocketChannel)
+          openChannels.remove(webSocketChannel): Unit
           super.onClose(webSocketChannel, channel)
         }
         override protected def onFullTextMessage(
@@ -269,7 +269,7 @@ object MetalsHttpServer {
             val hello =
               """{"command":"hello","protocols":["http://livereload.com/protocols/official-7"],"serverName":"mdoc"}"""
             WebSockets.sendTextBlocking(hello, channel)
-            val _ = openChannels.add(channel)
+            openChannels.add(channel): Unit
           }
         }
       })

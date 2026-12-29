@@ -67,9 +67,9 @@ class DebugRunner(
 
   private val cancelled = new AtomicBoolean()
   private def listenToClient(): Unit = {
-    val _ = Future(client.listen(handleClientMessage)).andThen { case _ =>
+    Future(client.listen(handleClientMessage)).andThen { case _ =>
       cancel()
-    }
+    }: Unit
   }
 
   lazy val listen: Future[DebugProxy.ExitStatus] = {
@@ -95,7 +95,7 @@ class DebugRunner(
 
       case request @ DebugProtocol.LaunchRequest(_) =>
         val response = DebugProtocol.EmptyResponse(request)
-        val _ = clientReady.trySuccess(())
+        clientReady.trySuccess(()): Unit
         client.consume(response)
 
       case request @ DebugProtocol.ConfigurationDone(_) =>
@@ -104,14 +104,14 @@ class DebugRunner(
 
       case request @ DebugProtocol.DisconnectRequest(_) =>
         val response = DebugProtocol.EmptyResponse(request)
-        val _ = clientReady.trySuccess(())
-        val _ = cancelling.trySuccess(())
+        clientReady.trySuccess(()): Unit
+        cancelling.trySuccess(()): Unit
         client.consume(response)
 
       case request @ DebugProtocol.TerminateRequest(_) =>
         val response = DebugProtocol.EmptyResponse(request)
-        val _ = clientReady.trySuccess(())
-        val _ = cancelling.trySuccess(())
+        clientReady.trySuccess(()): Unit
+        cancelling.trySuccess(()): Unit
         client.consume(response)
 
       case message =>
@@ -169,7 +169,7 @@ class DebugRunner(
   def cancel(): Unit = {
     if (cancelled.compareAndSet(false, true)) {
       scribe.info(s"Canceling run for [$sessionName]")
-      val _ = cancelling.trySuccess(())
+      cancelling.trySuccess(()): Unit
       Cancelable.cancelAll(List(client))
     }
   }

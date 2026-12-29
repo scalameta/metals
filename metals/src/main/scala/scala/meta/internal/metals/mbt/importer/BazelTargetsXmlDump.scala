@@ -204,7 +204,7 @@ class BazelTargetsXmlDump(xmlDump: String) {
             )
           )
         else {
-          val _ = stack.pop()
+          stack.pop(): Unit
           visiting -= current
           memo(current) = deps.foldLeft(Set.empty[String]) { (acc, dep) =>
             val withDep = if (predicate(dep)) acc + dep else acc

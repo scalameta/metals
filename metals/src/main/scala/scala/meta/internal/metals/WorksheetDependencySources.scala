@@ -31,6 +31,6 @@ final class WorksheetDependencySources(conn: () => Connection) {
   def clearAll(): Unit = {
     val statement =
       conn().prepareStatement("truncate table worksheet_dependency_source")
-    val _ = statement.execute()
+    statement.execute(): Unit
   }
 }

@@ -49,7 +49,7 @@ private[debug] final class SocketEndpoint(socket: Socket)
         val result = ongoingRequests.get(requestId).getOrElse {
           throw new RuntimeException(s"Unknown request $requestId")
         }
-        val _ = ongoingRequests.remove(requestId)
+        ongoingRequests.remove(requestId): Unit
         result
       }
     }

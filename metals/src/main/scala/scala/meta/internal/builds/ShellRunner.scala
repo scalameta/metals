@@ -119,21 +119,21 @@ class ShellRunner(
     cancelables.add(newCancelable)
 
     val processFuture = ps.complete
-    val _ = workDoneProvider.trackFuture(
+    workDoneProvider.trackFuture(
       commandRun,
       processFuture,
       onCancel = Some(() => {
         if (logInfo)
           scribe.info(s"user cancelled $commandRun")
-        val _ = result.trySuccess(ExitCodes.Cancel)
+        result.trySuccess(ExitCodes.Cancel): Unit
         ps.cancel
       }),
-    )
-    val _ = processFuture.map { code =>
+    ): Unit
+    processFuture.map { code =>
       if (logInfo)
         scribe.info(s"time: ran '$commandRun' in $elapsed")
       result.trySuccess(code)
-    }
+    }: Unit
     result.future.onComplete(_ => cancelables.remove(newCancelable))
     CancelableFuture(result.future, newCancelable)
   }

@@ -114,7 +114,7 @@ final class Embedded(
   lazy val javaHeaderCompiler: AbsolutePath = {
     val out = workspace.resolve(Directories.javaHeaderCompiler)
     try {
-      val _ = out.parent.createDirectories()
+      out.parent.createDirectories(): Unit
       Files.copy(
         this.getClass.getResourceAsStream("/java-header-compiler.jar"),
         out.toNIO,
@@ -757,14 +757,14 @@ object Embedded {
               java.nio.file.StandardCopyOption.REPLACE_EXISTING,
             )
             if (!Properties.isWin) {
-              val _ = Files.setPosixFilePermissions(
+              Files.setPosixFilePermissions(
                 targetJar,
                 Set(
                   PosixFilePermission.OWNER_READ,
                   PosixFilePermission.OWNER_WRITE,
                   PosixFilePermission.OWNER_EXECUTE,
                 ).asJava,
-              )
+              ): Unit
             }
             stream.close()
           }

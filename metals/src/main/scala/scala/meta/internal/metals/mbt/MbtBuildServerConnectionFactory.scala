@@ -80,7 +80,7 @@ abstract class MbtBuildServerConnectionFactory(
     val finished = Promise[Unit]()
     val cancel = Cancelable { () =>
       server.onConnectWithClient(null)
-      val _ = finished.trySuccess(())
+      finished.trySuccess(()): Unit
     }
     InProcessConnection(serverName, serverProxy, List(cancel), finished)
   }

@@ -46,14 +46,14 @@ object MetalsLogger {
   }
 
   def updateDefaultFormat(): Unit = {
-    val _ = Logger.root
+    Logger.root
       .clearHandlers()
       .withHandler(
         formatter = defaultFormat,
         minimumLevel = Some(level),
         modifiers = List(MetalsFilter()),
       )
-      .replace()
+      .replace(): Unit
   }
 
   def redirectSystemOut(logfile: AbsolutePath): Unit = redirectSystemOut(
@@ -84,7 +84,7 @@ object MetalsLogger {
     logfiles.foreach(logfile =>
       Files.createDirectories(logfile.toNIO.getParent)
     )
-    val _ = configureWithFileHandlers(logfiles).replace()
+    configureWithFileHandlers(logfiles).replace(): Unit
   }
 
   private def configureWithFileHandlers(
@@ -103,14 +103,14 @@ object MetalsLogger {
   }
 
   private def configureRootLogger(logfiles: List[AbsolutePath]): Unit = {
-    val _ = configureWithFileHandlers(logfiles)
+    configureWithFileHandlers(logfiles)
       .withHandler(
         writer = LanguageClientLogger,
         formatter = MetalsLogger.defaultFormat,
         minimumLevel = Some(level),
         modifiers = List(MetalsFilter()),
       )
-      .replace()
+      .replace(): Unit
   }
 
   def setupLspLogger(
@@ -123,7 +123,7 @@ object MetalsLogger {
     if (redirectSystemStreams) {
       redirectSystemOut(newLogFiles)
     } else {
-      val _ = Logger.root
+      Logger.root
         .clearModifiers()
         .clearHandlers()
         .withHandler(
@@ -131,7 +131,7 @@ object MetalsLogger {
           minimumLevel = Some(logLevel(config.loglevel)),
           modifiers = List(MetalsFilter()),
         )
-        .replace()
+        .replace(): Unit
     }
   }
 
@@ -150,14 +150,14 @@ object MetalsLogger {
         ) > config.maxLogFileSize
       ) {
         val backedUpLogFile = backupLogPath(workspaceFolder)
-        val _ = backedUpLogFile.parent.createDirectories()
+        backedUpLogFile.parent.createDirectories(): Unit
         Files.move(
           logFilePath.toNIO,
           backedUpLogFile.toNIO,
           StandardCopyOption.REPLACE_EXISTING,
           StandardCopyOption.ATOMIC_MOVE,
         )
-        val _ = limitKeptBackupLogs(workspaceFolder, config.maxLogBackups)
+        limitKeptBackupLogs(workspaceFolder, config.maxLogBackups): Unit
       }
     } catch {
       case NonFatal(t) =>
