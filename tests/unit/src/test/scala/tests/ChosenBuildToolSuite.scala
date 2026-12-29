@@ -11,5 +11,11 @@ class ChosenBuildToolSuite extends BaseTablesSuite {
       buildTool.selectedBuildTool().get,
       "sbt",
     )
+    // a new instance has no cached selection, so this reads the database
+    val persisted = new ChosenBuildTool(() => tables.connect())
+    assertDiffEqual(
+      persisted.selectedBuildTool().get,
+      "sbt",
+    )
   }
 }
