@@ -245,6 +245,36 @@ class HeaderCompilerSuite extends munit.FunSuite {
           |Derived() { record Local(int y) {} var l = new Local(1); x = 1; super(l.y()); }""".stripMargin,
       ),
       (
+        "retained-local-assignment",
+        """Derived() { final int y; int z = (y = 1); super(y + z); }
+          |Derived(int x) { final int y; super(y = x); }
+          |Derived(boolean b) {
+          |  int y;
+          |  int z = b ? (y = 1) : 0;
+          |  y = 2;
+          |  super(y + z);
+          |}""".stripMargin,
+      ),
+      (
+        "pattern-variables",
+        """final int x;
+          |Derived(Object value) {
+          |  if (!(value instanceof Integer i)) throw new IllegalArgumentException();
+          |  super(i);
+          |  x = i;
+          |}
+          |Derived(Object value, int y) {
+          |  if (value instanceof Integer i) { x = i; } else { x = y; throw new IllegalArgumentException(); }
+          |  super(i);
+          |}
+          |Derived(Object value, String y) {
+          |  if (value instanceof Integer i) { throw new IllegalArgumentException(); }
+          |  int i = 1;
+          |  super(i);
+          |  x = i;
+          |}""".stripMargin,
+      ),
+      (
         "branches",
         """final int x;
           |Derived(boolean b) {

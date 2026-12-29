@@ -133,6 +133,8 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
 
     @Override
     public void visitClassDef(JCClassDecl classDecl) {
+      int previousExecutableLevel = executableLevel;
+      executableLevel = 0;
       boolean isAnnotation = (classDecl.mods.flags & Flags.ANNOTATION) != 0;
       boolean previousInterfaceContext = interfaceContext;
       interfaceContext = (classDecl.mods.flags & Flags.INTERFACE) != 0;
@@ -145,6 +147,7 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       try {
         super.visitClassDef(classDecl);
       } finally {
+        executableLevel = previousExecutableLevel;
         if (isAnnotation) {
           annotationTypeLevel--;
         }
@@ -175,9 +178,11 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
     }
 
     /**
-     * Returns the explicit this(...) or super(...) invocation preceded by the local declarations its
-     * arguments may refer to, or an empty list if there is none. Other statements are dropped, so
-     * locals declared without a value get a default one.
+     * Returns the explicit this(...) or super(...) invocation preceded by the local declarations
+     * its arguments may refer to, or an empty list if there is none. Other statements are dropped,
+     * so blank locals get a default value. They also stop being final, because a retained
+     * expression may still assign them. An if statement with a throwing branch is kept without its
+     * bodies, as its condition may declare pattern variables for the rest of the constructor.
      */
     private List<JCStatement> constructorPrologue(List<JCStatement> statements) {
       List<JCStatement> reversed = List.nil();
@@ -188,13 +193,33 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
         if (statement instanceof JCVariableDecl local) {
           if (local.init == null) {
             local.init = getDefaultValue(local.vartype, getTypeKindFromTree(local.vartype));
+            local.mods.flags &= ~Flags.FINAL;
           }
           reversed = reversed.prepend(local);
         } else if (statement instanceof JCClassDecl) {
           reversed = reversed.prepend(statement);
+        } else if (statement instanceof JCIf conditional
+            && (endsWithThrow(conditional.thenpart) || endsWithThrow(conditional.elsepart))) {
+          conditional.thenpart = pruneBranch(conditional.thenpart);
+          conditional.elsepart = pruneBranch(conditional.elsepart);
+          reversed = reversed.prepend(conditional);
         }
       }
       return List.nil();
+    }
+
+    private boolean endsWithThrow(JCStatement branch) {
+      return branch instanceof JCThrow
+          || (branch instanceof JCBlock block && block.stats.last() instanceof JCThrow);
+    }
+
+    private JCStatement pruneBranch(JCStatement branch) {
+      if (branch == null) {
+        return null;
+      }
+      return endsWithThrow(branch)
+          ? treeMaker.Throw(treeMaker.Literal(TypeTag.BOT, null))
+          : treeMaker.Block(0, List.nil());
     }
 
     // Not using TreeInfo.isSelfCall, which newer JDKs removed, or its replacement
