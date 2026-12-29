@@ -247,7 +247,7 @@ case class ScalaDocLink(rawSymbol: String, isScala3: Boolean) {
       }
     }
 
-  private def symbolWithType: (String, ScalaDocLink.SymbolType) =
+  private def symbolWithType: (symbol: String, tpe: ScalaDocLink.SymbolType) =
     rawSymbol.findIndicesOf(List('(', '[')).headOption match {
       case Some(index) =>
         val toDrop = rawSymbol.length() - index

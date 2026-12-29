@@ -45,7 +45,9 @@ object TwirlAdjustments {
       case _: Exception => new File(path)
     }
 
-  private def twirlFormat(path: String): (String, String) =
+  private def twirlFormat(
+      path: String
+  ): (resultType: String, formatterType: String) =
     if (path.endsWith(".scala.js"))
       (
         "play.twirl.api.JavaScript",

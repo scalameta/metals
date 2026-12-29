@@ -129,7 +129,11 @@ object JavaExtractTypeToFile {
    * Removes whole lines, collapsing the blank lines left around the type. If
    * other code shares a line with the type, only the type is removed.
    */
-  private def removalRange(text: String, start: Int, end: Int): (Int, Int) = {
+  private def removalRange(
+      text: String,
+      start: Int,
+      end: Int,
+  ): (start: Int, end: Int) = {
     val lineStart = text.lastIndexOf('\n', start - 1) + 1
     val lineEnd = text.indexOf('\n', end) match {
       case -1 => text.length
