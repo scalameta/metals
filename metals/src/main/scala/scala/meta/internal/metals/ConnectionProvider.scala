@@ -666,6 +666,20 @@ class ConnectionProvider(
       } yield BuildChange.None
     }
 
+    /**
+     * Cleans up after a failed connection attempt. It has to be awaited before
+     * the next request is started, since `disconnect` would otherwise shut down
+     * the session created by that request. Problems with the cleanup are only
+     * logged, so that they don't hide the original failure.
+     */
+    private def disconnectAfterFailure()(using
+        CancelSwitch
+    ): Interruptable[Unit] =
+      disconnect(shutdownBuildServer = false).map(_ => ()).recover {
+        case NonFatal(e) =>
+          scribe.warn("Failed to disconnect from the build server", e)
+      }
+
     private def index(
         check: () => Unit,
         progress: TaskProgress,
@@ -878,14 +892,14 @@ class ConnectionProvider(
           initTreeView()
         }
       } yield result)
-        .recover {
+        .recoverWith {
           case e @ OutOfMemory(_) =>
-            disconnect(false)
             reportOutOfMemory(e)
             buildServerPromise.trySuccess(())
-            throw e
+            disconnectAfterFailure().flatMap(_ =>
+              Future.failed(e).withInterrupt
+            )
           case NonFatal(e) =>
-            disconnect(false)
             val message =
               "Failed to connect with build server, no functionality will work."
             val details = " See logs for more details."
@@ -893,7 +907,7 @@ class ConnectionProvider(
               new MessageParams(MessageType.Error, message + details)
             )
             scribe.error(message, e)
-            BuildChange.Failed
+            disconnectAfterFailure().map(_ => BuildChange.Failed)
         }
         .flatMap(compileAllOpenFiles(_).withInterrupt)
         .map { res =>

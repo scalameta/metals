@@ -57,6 +57,27 @@ class Interruptable[+T] private (
     new Interruptable(future.recover(pf0.orElse(pf)), cancelable)
   }
 
+  /**
+   * Like `recover`, but the result completes only after the recovering
+   * `Interruptable` does.
+   */
+  def recoverWith[U >: T](
+      pf: PartialFunction[Throwable, Interruptable[U]]
+  )(using
+      ExecutionContext,
+      CancelSwitch,
+  ): Interruptable[U] = {
+    val mutCancel = new MutableCancelable().add(cancelable)
+    val pf0: PartialFunction[Throwable, Future[U]] = {
+      case MetalsCancelException => Future.failed(MetalsCancelException)
+    }
+    val recovered = pf.andThen { i =>
+      mutCancel.add(i.cancelable)
+      i.future
+    }
+    new Interruptable(future.recoverWith(pf0.orElse(recovered)), mutCancel)
+  }
+
   def toCancellable(using cancelPromise: CancelSwitch): CancelableFuture[T] =
     CancelableFuture(
       futureIn,
