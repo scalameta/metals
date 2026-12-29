@@ -132,15 +132,12 @@ class BuildTargetInfo(buildTargets: BuildTargets) {
       scalaInfo.flatMap(_.classpath).getOrElse(Nil).map(_.toAbsolutePath)
     val javaClassPath =
       javaInfo.flatMap(_.classpath).getOrElse(Nil).map(_.toAbsolutePath)
-    if (scalaClassPath == javaClassPath)
-      if (scalaClassPath.isEmpty)
-        List("<unresolved>")
-      else
-        output ++= getSection(
-          "Classpath",
-          getClassPath(scalaClassPath, targetId),
-        )
-    else {
+    if (scalaClassPath == javaClassPath) {
+      val classpathSection =
+        if (scalaClassPath.isEmpty) List("<unresolved>")
+        else getClassPath(scalaClassPath, targetId)
+      output ++= getSection("Classpath", classpathSection)
+    } else {
       output ++= getSection(
         "Java Classpath",
         getClassPath(javaClassPath, targetId),
