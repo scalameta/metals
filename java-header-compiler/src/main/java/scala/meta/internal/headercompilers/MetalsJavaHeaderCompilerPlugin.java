@@ -174,6 +174,36 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       }
     }
 
+    /**
+     * Returns the statements up to and including the explicit this(...) or super(...) invocation, or
+     * an empty list if there is none.
+     */
+    private List<JCStatement> constructorPrologue(List<JCStatement> statements) {
+      List<JCStatement> reversed = List.nil();
+      for (JCStatement statement : statements) {
+        reversed = reversed.prepend(statement);
+        if (isConstructorCall(statement)) {
+          return reversed.reverse();
+        }
+      }
+      return List.nil();
+    }
+
+    // Not using TreeInfo.isSelfCall, which newer JDKs removed, or its replacement
+    // TreeInfo.isConstructorCall, which older JDKs don't have. The plugin runs
+    // inside the javac of whichever JDK the user has.
+    private boolean isConstructorCall(JCStatement statement) {
+      if (!(statement instanceof JCExpressionStatement)) {
+        return false;
+      }
+      JCExpression expression = ((JCExpressionStatement) statement).expr;
+      if (!(expression instanceof JCMethodInvocation)) {
+        return false;
+      }
+      Name name = TreeInfo.name(((JCMethodInvocation) expression).meth);
+      return name != null && (name.contentEquals("this") || name.contentEquals("super"));
+    }
+
     @Override
     public void visitMethodDef(JCMethodDecl methodDecl) {
 
@@ -181,16 +211,14 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       if (isConstructor) {
         // Dropping an explicit this(...) or super(...) invents an implicit
         // super(), which can make a valid dependency fail attribution and stop
-        // flow analysis before javac reports errors in kept callers. Keep only
-        // that invocation, including its arguments and original positions.
+        // flow analysis before javac reports errors in kept callers. Keep that
+        // invocation, including its arguments and original positions, and any
+        // statements before it (allowed since Java 25), because the arguments
+        // may refer to locals declared there.
         if (methodDecl.body == null) {
           methodDecl.body = treeMaker.Block(0, List.nil());
         } else {
-          List<JCStatement> statements = methodDecl.body.stats;
-          methodDecl.body.stats =
-              statements.nonEmpty() && TreeInfo.isSelfCall(statements.head)
-                  ? List.of(statements.head)
-                  : List.nil();
+          methodDecl.body.stats = constructorPrologue(methodDecl.body.stats);
         }
         executableLevel++;
         try {

@@ -183,6 +183,33 @@ class HeaderCompilerSuite extends munit.FunSuite {
     assertEquals(errors.map(_.getCode), Nil)
   }
 
+  test("constructor-prologue-remains-valid") {
+    assume(
+      Runtime.version().feature() >= 25,
+      "statements before super(...) require Java 25",
+    )
+    val layout = """|/example/Base.java
+                    |package example;
+                    |public class Base {
+                    |  public Base(String value) {}
+                    |}
+                    |/example/Derived.java
+                    |package example;
+                    |public class Derived extends Base {
+                    |  public Derived(String value) {
+                    |    String trimmed = value.trim();
+                    |    super(trimmed);
+                    |    int pruned = "42";
+                    |  }
+                    |}
+                    |""".stripMargin
+    val errors = compileFiles(
+      layout,
+      options = List("-Xplugin:MetalsHeaderCompiler"),
+    ).filter(_.getKind == Diagnostic.Kind.ERROR)
+    assertEquals(errors.map(_.getCode), Nil)
+  }
+
   private val nonconstantPrimitiveFields = List(
     ("boolean", "Boolean.getBoolean(\"run\")", "RUN"),
     ("byte", "(byte) Integer.parseInt(\"1\")", "RUN != 0"),
