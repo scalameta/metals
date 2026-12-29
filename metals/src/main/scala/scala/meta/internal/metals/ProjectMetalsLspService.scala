@@ -66,7 +66,7 @@ class ProjectMetalsLspService(
     initializeParams: InitializeParams,
     override val clientConfig: ClientConfiguration,
     override val statusBar: StatusBar,
-    focusedDocument: () => Option[AbsolutePath],
+    getFocusedDocument: () => Option[AbsolutePath],
     override val timerProvider: TimerProvider,
     initTreeView: () => Unit,
     override val folder: AbsolutePath,
@@ -76,7 +76,7 @@ class ProjectMetalsLspService(
     override val workDoneProgress: WorkDoneProgress,
     maxScalaCliServers: Int,
     featureFlags: FeatureFlagProvider,
-    metrics: MonitoringClient,
+    monitoringClient: MonitoringClient,
     moduleStatus: ModuleStatus,
 ) extends MetalsLspService(
       ec,
@@ -86,7 +86,7 @@ class ProjectMetalsLspService(
       initializeParams,
       clientConfig,
       statusBar,
-      focusedDocument,
+      getFocusedDocument,
       timerProvider,
       folder,
       folderVisibleName,
@@ -95,7 +95,7 @@ class ProjectMetalsLspService(
       workDoneProgress,
       maxScalaCliServers,
       featureFlags,
-      metrics,
+      monitoringClient,
       moduleStatus,
     ) {
 
@@ -359,7 +359,7 @@ class ProjectMetalsLspService(
               mcpQueryEngine,
               folder,
               mcpCompiler,
-              () => focusedDocument(),
+              () => focusedDocument,
               buildTargets,
               mcpTestRunner,
               userConfig.mcpClient.getOrElse(
@@ -379,7 +379,7 @@ class ProjectMetalsLspService(
               mcpQueryEngine,
               folder,
               mcpCompiler,
-              () => focusedDocument(),
+              () => focusedDocument,
               buildTargets,
               mcpTestRunner,
               userConfig.mcpClient.getOrElse(
@@ -453,7 +453,7 @@ class ProjectMetalsLspService(
       !buildTools.isAutoConnectable()
       && !buildTools.hasMbtImporters
       && buildTools.loadSupported().isEmpty
-      && (folder.isScalaProject() || focusedDocument().exists(_.isScala))
+      && (folder.isScalaProject() || focusedDocument.exists(_.isScala))
     ) {
       scalaCli.setupIDE(folder)
     } else Future.successful(())
@@ -852,12 +852,12 @@ class ProjectMetalsLspService(
             _ <- connect(ImportBuildAndIndex(session))
           } {
             if (userConfig.buildOnFocus) {
-              focusedDocument().foreach(path => compilations.compileFile(path))
+              focusedDocument.foreach(path => compilations.compileFile(path))
             }
           }
       }
     } else {
-      syncStatusReporter.importFinished(focusedDocument().map(_.toString))
+      syncStatusReporter.importFinished(focusedDocument.map(_.toString))
     }
   }
 

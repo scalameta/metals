@@ -11,9 +11,9 @@ import com.google.common.base.Supplier
 class TurbineClassfileObject(
     val turbineBinaryName: String,
     val binaryName: String,
-    uri: URI,
+    fileUri: URI,
     bytes: Supplier[Array[Byte]],
-) extends SimpleJavaFileObject(uri, JavaFileObject.Kind.CLASS) {
+) extends SimpleJavaFileObject(fileUri, JavaFileObject.Kind.CLASS) {
   def this(turbineBinaryName: String, bytes: Supplier[Array[Byte]]) =
     this(
       turbineBinaryName,
@@ -21,7 +21,6 @@ class TurbineClassfileObject(
       new URI(s"turbine://$turbineBinaryName"),
       bytes,
     )
-  override def toUri(): URI = uri
   override def openInputStream(): InputStream =
     new ByteArrayInputStream(bytes.get())
 }

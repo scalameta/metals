@@ -71,12 +71,12 @@ class ConnectionProvider(
     bspGlobalDirectories: List[AbsolutePath],
     bspStatus: bsp.ConnectionBspStatus,
     mainBuildTargetsData: TargetData,
-    indexProviders: IndexProviders,
+    providers: IndexProviders,
     syncStatusReporter: SyncStatusReporter,
-    mbtBuild: () => MbtBuild,
+    mbtBuildSupplier: () => MbtBuild,
     mbtDebugStarter: () => Option[MbtDebugSessionStarter] = () => None,
 )(using ExecutionContextExecutorService, ReportContext)
-    extends Indexer(indexProviders, mbtBuild)
+    extends Indexer(providers, mbtBuildSupplier)
     with Cancelable {
 
   import Connect.connect
