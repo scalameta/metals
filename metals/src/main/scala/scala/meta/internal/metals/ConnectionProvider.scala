@@ -839,6 +839,7 @@ class ConnectionProvider(
           case Some(session) =>
             val result = connectToSession(session, progress)
             session.mainConnection.onReconnection { newMainConn =>
+              compilations.onReconnection()
               val updSession = session.copy(main = newMainConn)
               connect(ConnectToSession(updSession), progress)
                 .flatMap(compileAllOpenFiles)

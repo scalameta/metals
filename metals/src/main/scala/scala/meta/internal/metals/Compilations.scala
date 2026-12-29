@@ -81,6 +81,12 @@ final class Compilations(
   def wasCompiledOnCurrentConnection(target: b.BuildTargetIdentifier): Boolean =
     compiledOnCurrentConnection.contains(target)
 
+  /**
+   * Forget targets compiled on the previous connection. Doesn't cancel anything,
+   * since ongoing requests are retried on the new connection.
+   */
+  def onReconnection(): Unit = compiledOnCurrentConnection.clear()
+
   def currentlyCompiling: Iterable[b.BuildTargetIdentifier] = isCompiling.keys
   def isCurrentlyCompiling(buildTarget: b.BuildTargetIdentifier): Boolean =
     isCompiling.contains(buildTarget)
