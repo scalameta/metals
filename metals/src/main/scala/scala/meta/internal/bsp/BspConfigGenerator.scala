@@ -51,12 +51,11 @@ final class BspConfigGenerator(
             buildToolBspDir.list.foreach { file =>
               if (!file.isDirectory && file.isJson) {
                 val to = workspaceBspDir.resolve(file.filename)
-                val _ =
-                  Files.move(
-                    file.toNIO,
-                    to,
-                    StandardCopyOption.REPLACE_EXISTING,
-                  )
+                Files.move(
+                  file.toNIO,
+                  to,
+                  StandardCopyOption.REPLACE_EXISTING,
+                ): Unit
               }
             }
             buildToolBspDir.deleteRecursively()

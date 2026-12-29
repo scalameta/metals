@@ -125,12 +125,12 @@ private[testProvider] final class TestSuitesIndex {
   ): Unit = {
     val fullyQualifiedName = entry.suiteDetails.fullyQualifiedName
     val targetId = entry.buildTarget.getId
-    val _ = cachedTestSuites.get(targetId) match {
+    cachedTestSuites.get(targetId) match {
       case Some(suites) =>
-        suites.put(fullyQualifiedName, entry)
+        suites.put(fullyQualifiedName, entry): Unit
       case None =>
         val suites = TrieMap(fullyQualifiedName -> entry)
-        cachedTestSuites.put(targetId, suites)
+        cachedTestSuites.put(targetId, suites): Unit
     }
 
     fileToMetadata.get(entry.path) match {

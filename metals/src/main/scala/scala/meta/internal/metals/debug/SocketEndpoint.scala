@@ -26,9 +26,9 @@ private[debug] final class SocketEndpoint(socket: Socket)
   private val ongoingRequests = TrieMap.empty[String, String]
 
   override def consume(message: Message): Unit = {
-    val _ = message match {
+    message match {
       case msg: RequestMessage =>
-        ongoingRequests.put(msg.getId(), msg.getMethod())
+        ongoingRequests.put(msg.getId(), msg.getMethod()): Unit
       case _ =>
     }
     target.consume(message)

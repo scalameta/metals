@@ -23,14 +23,14 @@ object Urls {
       if (Properties.isMac) {
         // `open` is preferred over Desktop.getDesktop.browse because it starts a Java application stays open
         // until you manually quit it.
-        val _ = s"open $url".!!
+        (s"open $url".!!): Unit
       } else if (
         Desktop.isDesktopSupported &&
         Desktop.getDesktop.isSupported(BROWSE)
       ) {
         Desktop.getDesktop.browse(URI.create(url))
       } else if (Properties.isLinux) {
-        val _ = s"xdg-open $url".!!
+        (s"xdg-open $url".!!): Unit
       } else {
         scribe.error(s"Unable to open browser at url $url")
       }

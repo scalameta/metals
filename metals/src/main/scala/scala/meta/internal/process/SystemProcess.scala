@@ -172,9 +172,9 @@ object SystemProcess {
 
   private def destroyTree(ps: Process, forcibly: Boolean): Unit = {
     ps.toHandle.descendants().forEach { handle =>
-      val _ = if (forcibly) handle.destroyForcibly() else handle.destroy()
+      if (forcibly) handle.destroyForcibly(): Unit else handle.destroy(): Unit
     }
-    val _ = if (forcibly) ps.destroyForcibly() else ps.destroy()
+    if (forcibly) ps.destroyForcibly(): Unit else ps.destroy(): Unit
   }
 
   val Failed: SystemProcess =

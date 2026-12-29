@@ -334,15 +334,15 @@ final class MbtBuildServer(
       params: CompileParams
   ): CompletableFuture[CompileResult] = {
     val result = new CompletableFuture[CompileResult]()
-    val _ = debugStarter match {
+    debugStarter match {
       case None =>
-        result.complete(new CompileResult(StatusCode.OK))
+        result.complete(new CompileResult(StatusCode.OK)): Unit
       case Some(starter) =>
         val targets = params.getTargets.asScala.toSeq.flatMap { id =>
           importedBuildTargets.find(_.id == id)
         }
         if (targets.isEmpty) {
-          result.complete(new CompileResult(StatusCode.OK))
+          result.complete(new CompileResult(StatusCode.OK)): Unit
         } else {
           val cancel = cancellationOf(result)
           val futures = targets.map { target =>
@@ -364,7 +364,7 @@ final class MbtBuildServer(
             .recover { case ex =>
               scribe.error("MBT compile failed", ex)
               result.complete(new CompileResult(StatusCode.ERROR))
-            }
+            }: Unit
         }
     }
     result

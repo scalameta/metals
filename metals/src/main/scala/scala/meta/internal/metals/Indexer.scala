@@ -706,7 +706,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
     // that are not used
     val usedJars = mutable.HashSet.empty[AbsolutePath]
     val jdkSources = JdkSources(userConfig.javaHome)
-    val _ = jdkSources match {
+    jdkSources match {
       case Right(zip) =>
         scribe.debug(s"Indexing JDK sources from $zip")
         usedJars += zip
@@ -720,7 +720,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
             sharedIndices.jvmTypeHierarchy.addTypeHierarchyInfo(
               zip,
               overrides,
-            )
+            ): Unit
         }
       case Left(notFound) =>
         val candidates = notFound.candidates.mkString(", ")
@@ -904,8 +904,10 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
 
             tables.jarSymbols.addTypeHierarchyInfo(path, overrides): Unit
             if (toplevelMembers.nonEmpty) {
-              val _ =
-                tables.jarSymbols.addToplevelMembersInfo(path, toplevelMembers)
+              tables.jarSymbols.addToplevelMembersInfo(
+                path,
+                toplevelMembers,
+              ): Unit
             }
         }
         true

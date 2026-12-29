@@ -59,10 +59,10 @@ class ProblemResolver(
     var deprecatedRemovedSbt = false
     var futureSbt = false
 
-    val _ = for {
+    for {
       target <- scalaTargets
       issue <- findProblem(target)
-    } yield {
+    } {
       issue match {
         case UnsupportedScalaVersion(version) => unsupportedVersions += version
         case DeprecatedScalaVersion(version) => deprecatedVersions += version

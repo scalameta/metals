@@ -83,8 +83,7 @@ final class BatchedFunction[A, B](
     lock.get() match {
       case None =>
       case Some(promise) =>
-        val _ =
-          promise.tryFailure(new BatchedFunction.BatchedFunctionCancelation)
+        promise.tryFailure(new BatchedFunction.BatchedFunctionCancelation): Unit
     }
   }
 

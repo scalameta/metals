@@ -79,7 +79,7 @@ final class BuildTargetClasses(
     )
 
   override def onChange(docs: TextDocuments, path: AbsolutePath): Unit = {
-    val _ = onChangeAsync(docs, path).ignoreValue
+    onChangeAsync(docs, path): Unit
   }
 
   def onChangeAsync(docs: TextDocuments, path: AbsolutePath): Future[Unit] = {
@@ -1295,8 +1295,7 @@ object BuildTargetClasses {
         sourceFile: AbsolutePath,
     ): Unit = {
       putTestClass(s, info)
-      val _ =
-        _confirmedMbtTestClassFile.put(info.fullyQualifiedName, sourceFile)
+      _confirmedMbtTestClassFile.put(info.fullyQualifiedName, sourceFile): Unit
     }
 
     private def appendValues[K, V](

@@ -597,8 +597,7 @@ final class TestSuitesProvider(
               )
               entryOpt match {
                 case Some(entry) =>
-                  val _ =
-                    cachedSuites.add(entry.suiteDetails.fullyQualifiedName)
+                  cachedSuites.add(entry.suiteDetails.fullyQualifiedName): Unit
                   entry :: entries
                 case None => entries
               }

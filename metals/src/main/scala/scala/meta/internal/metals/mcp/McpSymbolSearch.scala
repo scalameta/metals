@@ -117,10 +117,10 @@ class McpSymbolSearch(
       target,
     )
     // add separately indexed workspace packages to the visitor
-    val _ = workspaceSearchProvider.searchWorkspacePackages(
+    workspaceSearchProvider.searchWorkspacePackages(
       visitor,
       target,
-    )
+    ): Unit
 
     NameSearchResult(
       results = visitor.getResults,

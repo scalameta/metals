@@ -289,7 +289,7 @@ class MbtWorkspaceSymbolProvider(
         ProtoOutlineTypes.declaredBy(doc.cachedJavaOutlines, mtags())
       if (binaryNames.nonEmpty) {
         turbineCompiler.onDidDelete(binaryNames, file.toURI.toString())
-        val _ = turbineCompiler.scheduleCompile().ignoreValue
+        turbineCompiler.scheduleCompile(): Unit
       }
     }
   }
@@ -1207,8 +1207,11 @@ class MbtWorkspaceSymbolProvider(
       }
     }: Unit
     try {
-      val _ =
-        Files.move(tmp.toNIO, indexFile.toNIO, StandardCopyOption.ATOMIC_MOVE)
+      Files.move(
+        tmp.toNIO,
+        indexFile.toNIO,
+        StandardCopyOption.ATOMIC_MOVE,
+      ): Unit
     } catch {
       case NonFatal(e) =>
         scribe.warn(

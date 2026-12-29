@@ -870,13 +870,13 @@ abstract class MetalsLspService(
   ): Future[Unit] = codeActionProvider.executeCommands(params, token)
 
   protected def registerNiceToHaveFilePatterns(): Unit = {
-    val _ = for {
+    for {
       params <- Option(initializeParams)
       capabilities <- Option(params.getCapabilities)
       workspace <- Option(capabilities.getWorkspace)
       didChangeWatchedFiles <- Option(workspace.getDidChangeWatchedFiles)
       if didChangeWatchedFiles.getDynamicRegistration
-    } yield {
+    } {
       languageClient.registerCapability(
         new RegistrationParams(
           List(

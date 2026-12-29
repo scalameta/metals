@@ -585,10 +585,10 @@ class ConnectionProvider(
                 bloopInstallAndConnect(buildTool, progress)
             }
         result.future.onComplete { res =>
-          val _ = res match {
+          res match {
             case Failure(MetalsCancelException) =>
-              request.promise.trySuccess(BuildChange.Cancelled)
-            case _ => request.promise.tryComplete(res)
+              request.promise.trySuccess(BuildChange.Cancelled): Unit
+            case _ => request.promise.tryComplete(res): Unit
           }
           currentRequest = None
           pollAndConnect(progress)

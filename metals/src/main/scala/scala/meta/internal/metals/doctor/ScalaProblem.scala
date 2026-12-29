@@ -63,8 +63,6 @@ case class DeprecatedSbtVersion(sbtVersion: String, scalaVersion: String)
     extends ScalaProblem {
   override def message: String =
     s"sbt version $sbtVersion uses Scala $scalaVersion, which might no longer be supported by Metals in the future. "
-  val _ =
-    s"To get the best support possible it's recommended to update to at least ${BuildInfo.minimumSupportedSbtVersion} and reimport the build."
 }
 case class DeprecatedRemovedSbtVersion(sbtVersion: String, scalaVersion: String)
     extends ScalaProblem {
