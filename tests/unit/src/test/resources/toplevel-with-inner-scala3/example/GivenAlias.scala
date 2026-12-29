@@ -5,7 +5,7 @@ given String = "str"
 given (using i: Int): Double = 4.0
 given [T]: List[T] = Nil
 given given_Char: Char = '?'
-given `given_Float`: Float = 3.0
+given `given_Float`: Float = 3.0f
 given `* *` : Long = 5
 
 def method(using Int) = ""

@@ -18,7 +18,7 @@
    given given_Char: Char = '?'
 //       ^^^^^^^^^^ definition example/GivenAlias$package.given_Char.
 //                   ^^^^ reference scala/Char#
-   given `given_Float`: Float = 3.0
+   given `given_Float`: Float = 3.0f
 //        ^^^^^^^^^^^ definition example/GivenAlias$package.given_Float.
 //                      ^^^^^ reference scala/Float#
    given `* *` : Long = 5
