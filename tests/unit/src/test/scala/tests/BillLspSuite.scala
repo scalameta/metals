@@ -180,6 +180,39 @@ class BillLspSuite extends BaseLspSuite("bill") {
     } yield ()
   }
 
+  test("automatic-reconnect-resets-compiled-targets") {
+    cleanWorkspace()
+    Bill.installWorkspace(workspace)
+    val path = "src/com/App.scala"
+    // resolved once, since build targets are reimported when reconnecting
+    lazy val target =
+      server.server.buildTargets.inverseSources(server.toPath(path)).get
+    def isCompiled: Boolean =
+      server.server.compilations.wasCompiledOnCurrentConnection(target)
+    def waitForReset(retries: Int): Future[Unit] =
+      if (!isCompiled || retries == 0) Future.unit
+      else server.waitFor(100).flatMap(_ => waitForReset(retries - 1))
+    for {
+      _ <- initialize(
+        """
+          |/src/com/App.scala
+          |object App
+        """.stripMargin
+      )
+      _ <- server.didOpen(path)
+      _ = assert(isCompiled)
+      // make sure nothing is compiled right after reconnecting
+      _ <- server.didClose(path)
+      _ = server.fullServer.setFocusedDocument(None)
+      _ = server.server.focusedDocumentBuildTarget.set(null)
+      // kills the server process without an explicit disconnect,
+      // so the connection is reestablished automatically
+      _ = server.server.bspSession.get.cancel()
+      _ <- waitForReset(retries = 300)
+      _ = assert(!isCompiled)
+    } yield ()
+  }
+
   test("automatic-reconnect".flaky) {
     cleanWorkspace()
     Bill.installWorkspace(workspace)

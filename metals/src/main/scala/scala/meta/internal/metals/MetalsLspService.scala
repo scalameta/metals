@@ -269,6 +269,7 @@ abstract class MetalsLspService(
         headDoctor.executeRefreshDoctor()
       else ()
     },
+    onFirstSuccessfulCompilation,
     () => Option(focusedDocumentBuildTarget.get()),
     worksheets => onWorksheetChanged(worksheets),
     onStartCompilation,
@@ -1156,6 +1157,23 @@ abstract class MetalsLspService(
           Future.successful(DidFocusResult.NoBuildTarget)
       }
     }
+  }
+
+  /**
+   * Restart the presentation compilers that might have been created before the
+   * targets were first compiled on the current build server connection. The build
+   * server (e.g. Bloop) might populate the classes directory of a new connection
+   * during that compilation without sending `build/taskFinish` if it's a no-op,
+   * so those presentation compilers wouldn't see the classes.
+   */
+  private def onFirstSuccessfulCompilation(
+      targets: Seq[b.BuildTargetIdentifier]
+  ): Unit = {
+    val affected = targets.flatMap(buildTargets.allInverseDependencies).toSet
+    compilers.restartOnly(affected)
+    refreshDiagnostics(path =>
+      buildTargets.inverseSources(path).exists(affected.contains)
+    )
   }
 
   override def didChange(
