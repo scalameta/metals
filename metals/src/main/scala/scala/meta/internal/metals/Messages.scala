@@ -125,6 +125,27 @@ object Messages {
     "Import project failed, no functionality will work. See the logs for more details",
   )
 
+  object ImportOutOfMemory {
+    def params(
+        namespaces: Int,
+        isBazel: Boolean,
+        maxHeapBytes: Long = Runtime.getRuntime().maxMemory(),
+    ): MessageParams = {
+      val heap = s"maximum heap size ${maxHeapBytes / (1024 * 1024)} MB"
+      val details =
+        if (namespaces > 0) s"MBT namespaces: $namespaces, $heap" else heap
+      val narrowTargets =
+        if (isBazel) "Narrow `targets:` in your Bazel project view or increase"
+        else "Increase"
+      new MessageParams(
+        MessageType.Error,
+        s"Metals ran out of memory while importing the build ($details). " +
+          s"$narrowTargets the heap size with `-Xmx` in the Metals server properties " +
+          "(`metals.serverProperties` in VS Code), which requires restarting Metals.",
+      )
+    }
+  }
+
   object ImportProjectFailedSuggestBspSwitch {
     val switchBsp = new MessageActionItem("Switch build server")
     val cancel = new MessageActionItem("Cancel")

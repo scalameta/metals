@@ -10,6 +10,7 @@ import scala.meta.internal.metals.DismissedNotifications
 import scala.meta.internal.metals.MetalsBuildClient
 import scala.meta.internal.metals.MetalsBuildServer
 import scala.meta.internal.metals.MetalsServerConfig
+import scala.meta.internal.metals.OutOfMemory
 import scala.meta.internal.metals.ScalaVersionSelector
 import scala.meta.internal.metals.Trace
 import scala.meta.internal.metals.WorkDoneProgress
@@ -56,7 +57,12 @@ abstract class MbtBuildServerConnectionFactory(
    */
   override protected def connect()(using
       ec: ExecutionContextExecutorService
-  ): Future[InProcessConnection] = Future.successful {
+  ): Future[InProcessConnection] =
+    OutOfMemory.future(connectInProcess())
+
+  private def connectInProcess()(using
+      ExecutionContextExecutorService
+  ): InProcessConnection = {
     def eagerBuild() = {
       val updatedBuild = mbtBuild()
       if (updatedBuild.isEmpty) MbtBuild.fromWorkspace(workspace)
