@@ -29,6 +29,7 @@ final class Compilations(
     languageClient: MetalsLanguageClient,
     refreshTestSuites: () => Unit,
     afterSuccessfulCompilation: () => Unit,
+    onFirstSuccessfulCompilation: Seq[b.BuildTargetIdentifier] => Unit,
     buildtargetInFocus: () => Option[b.BuildTargetIdentifier],
     compileWorksheets: Seq[AbsolutePath] => Future[Unit],
     onStartCompilation: () => Unit,
@@ -73,7 +74,8 @@ final class Compilations(
    * Targets successfully compiled at least once on the current build server
    * connection. The build server (e.g. Bloop) might populate the classes
    * directory of a new connection during the first compilation of a target
-   * without sending `build/taskFinish` if it's a no-op.
+   * without sending `build/taskFinish` if it's a no-op, so
+   * `onFirstSuccessfulCompilation` is called when a target is added here.
    */
   private val compiledOnCurrentConnection =
     TrieMap.empty[b.BuildTargetIdentifier, Unit]
@@ -297,9 +299,6 @@ final class Compilations(
       .andThen { case result =>
         updateCompiledTargetState(result)
         val wasCancelled = result match {
-          case Success(res) if res.getStatusCode == b.StatusCode.OK =>
-            targets.foreach(compiledOnCurrentConnection.put(_, ()))
-            false
           case Success(res) => res.getStatusCode == b.StatusCode.CANCELLED
           case Failure(_) => true
         }
@@ -316,6 +315,14 @@ final class Compilations(
             }
           },
         )
+      }
+      .andThen {
+        case Success(res) if res.getStatusCode == b.StatusCode.OK =>
+          val firstCompiled = targets.filter(
+            compiledOnCurrentConnection.putIfAbsent(_, ()).isEmpty
+          )
+          if (firstCompiled.nonEmpty)
+            onFirstSuccessfulCompilation(firstCompiled)
       }
 
     CancelableFuture(result, Cancelable(() => compilation.cancel(false)))

@@ -157,6 +157,61 @@ class BuildServerConnectionLspSuite
     } yield ()
   }
 
+  test("reconnect-noop-compile-target") {
+    cleanWorkspace()
+    val path = "a/src/main/scala/a/A.scala"
+    val hoverQuery =
+      """|package a
+         |object A {
+         |  val n = B.@@m
+         |}
+         |""".stripMargin
+    val expectedHover =
+      """|```scala
+         |val m: Int
+         |```
+         |""".stripMargin
+    for {
+      _ <- initialize(
+        """
+          |/metals.json
+          |{
+          |  "a": { }
+          |}
+          |/a/src/main/scala/a/A.scala
+          |package a
+          |object A {
+          |  val n = B.m
+          |}
+          |/a/src/main/scala/a/B.scala
+          |package a
+          |object B {
+          |  val m = 42
+          |}
+        """.stripMargin
+      )
+      _ <- server.didOpen(path)
+      _ = assertNoDiagnostics()
+      _ <- server.didClose(path)
+      // nothing is compiled right after reconnecting
+      _ = server.fullServer.setFocusedDocument(None)
+      _ = server.server.focusedDocumentBuildTarget.set(null)
+      _ <- server.executeCommand(ServerCommands.ConnectBuildServer)
+      target = server.server.buildTargets
+        .inverseSources(server.toPath(path))
+        .get
+      _ = assert(
+        !server.server.compilations.wasCompiledOnCurrentConnection(target)
+      )
+      // the presentation compiler is created before Bloop populates
+      // the classes directory of the new connection
+      _ <- server.hover(path, hoverQuery, workspace)
+      // the first compilation doesn't come from opening or focusing a file
+      _ <- server.server.compilations.compileTarget(target)
+      _ <- server.assertHover(path, hoverQuery, expectedHover)
+    } yield ()
+  }
+
   test("bloop-version-change") {
     cleanWorkspace()
     val updatedBloopVersion = "2.0.0-RC1-2-62717f42-SNAPSHOT"

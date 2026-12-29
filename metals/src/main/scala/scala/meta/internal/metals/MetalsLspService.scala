@@ -269,6 +269,7 @@ abstract class MetalsLspService(
         headDoctor.executeRefreshDoctor()
       else ()
     },
+    onFirstSuccessfulCompilation,
     () => Option(focusedDocumentBuildTarget.get()),
     worksheets => onWorksheetChanged(worksheets),
     onStartCompilation,
@@ -1028,10 +1029,7 @@ abstract class MetalsLspService(
           Future
             .sequence(
               List(
-                compileFileAndRestartIfFirst(
-                  path,
-                  assumeDidNotChange = true,
-                ),
+                compilations.compileFile(path, assumeDidNotChange = true),
                 compilers.load(List(path)),
                 parser,
                 buildTargetClassesReady.flatMap(_ => testProvider.didOpen(path)),
@@ -1146,7 +1144,8 @@ abstract class MetalsLspService(
       buildTargets.inverseSources(path) match {
         case Some(target)
             if userConfig.buildOnFocus && prevBuildTarget != target =>
-          compileFileAndRestartIfFirst(path)
+          compilations
+            .compileFile(path)
             .map(_ => DidFocusResult.Compiled)
         case _ if userConfig.buildOnFocus && path.isWorksheet =>
           compilations
@@ -1161,29 +1160,20 @@ abstract class MetalsLspService(
   }
 
   /**
-   * Compile the file and, if its target was not compiled before on the current
-   * build server connection, restart the presentation compiler. The build server
-   * (e.g. Bloop) might populate the classes directory of a new connection during
-   * that compilation without sending `build/taskFinish` if it's a no-op, so the
-   * presentation compiler created in the meantime wouldn't see the classes.
+   * Restart the presentation compilers that might have been created before the
+   * targets were first compiled on the current build server connection. The build
+   * server (e.g. Bloop) might populate the classes directory of a new connection
+   * during that compilation without sending `build/taskFinish` if it's a no-op,
+   * so those presentation compilers wouldn't see the classes.
    */
-  private def compileFileAndRestartIfFirst(
-      path: AbsolutePath,
-      assumeDidNotChange: Boolean = false,
-  ): Future[b.CompileResult] = {
-    val firstCompile = buildTargets
-      .inverseSources(path)
-      .filterNot(compilations.wasCompiledOnCurrentConnection)
-    compilations
-      .compileFile(path, assumeDidNotChange = assumeDidNotChange)
-      .flatMap { result =>
-        firstCompile match {
-          case Some(target) if result.getStatusCode == b.StatusCode.OK =>
-            compilers.restartPresentationCompilers(target)
-            compilers.didFocus(path).map(_ => result)
-          case _ => Future.successful(result)
-        }
-      }
+  private def onFirstSuccessfulCompilation(
+      targets: Seq[b.BuildTargetIdentifier]
+  ): Unit = {
+    val affected = targets.flatMap(buildTargets.allInverseDependencies).toSet
+    compilers.restartOnly(affected)
+    refreshDiagnostics(path =>
+      buildTargets.inverseSources(path).exists(affected.contains)
+    )
   }
 
   override def didChange(

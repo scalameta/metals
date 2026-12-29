@@ -799,10 +799,15 @@ class Compilers(
    * have loaded symbols from that target (either from sources or its classpath). In order to see
    * these changes the PC needs to be restarted.
    */
-  def restartPresentationCompilers(target: BuildTargetIdentifier): Unit = {
-    // Restart PC for all build targets that depend on this target
+  def restartPresentationCompilers(target: BuildTargetIdentifier): Unit =
+    restartOnly(buildTargets.allInverseDependencies(target))
+
+  /**
+   * Restart the PC for exactly these targets, without the ones depending on them.
+   */
+  def restartOnly(targets: collection.Set[BuildTargetIdentifier]): Unit = {
     for {
-      target <- buildTargets.allInverseDependencies(target)
+      target <- targets
       key <- List(
         PresentationCompilerKey.ScalaBuildTarget(target),
         PresentationCompilerKey.JavaBuildTarget(target),
