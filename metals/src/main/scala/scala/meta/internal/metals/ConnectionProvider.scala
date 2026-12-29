@@ -877,7 +877,7 @@ class ConnectionProvider(
         shutdownServer: Boolean,
         progress: TaskProgress,
     )(using CancelSwitch): Interruptable[BuildChange] = {
-      tables.buildTool.chooseBuildTool(buildTool.executableName): Unit
+      tables.buildTool.chooseBuildTool(buildTool.executableName)
       maybeChooseServer(buildTool.buildServerName, alreadySelected = false)
       for {
         _ <-

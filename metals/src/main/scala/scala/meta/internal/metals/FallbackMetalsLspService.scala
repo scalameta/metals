@@ -161,7 +161,7 @@ class FallbackMetalsLspService(
         buildTargets.buildServerOf(change.getTarget)
       }
       .flatMap(conn => scalaCli.servers.find(_ == conn))
-    importAfterScalaCliChanges(scalaCliAffectedServers): Unit
+    importAfterScalaCliChanges(scalaCliAffectedServers)
   }
 
   override protected def onInitialized(): Future[Unit] = Future.unit

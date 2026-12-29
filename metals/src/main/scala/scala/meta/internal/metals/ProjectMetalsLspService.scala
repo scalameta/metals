@@ -842,7 +842,7 @@ class ProjectMetalsLspService(
     }
     val mainConnectionChanges = groupedByServer.get(None)
 
-    importAfterScalaCliChanges(scalaCliAffectedServers): Unit
+    importAfterScalaCliChanges(scalaCliAffectedServers)
 
     if (mainConnectionChanges.nonEmpty) {
       bspSession match {

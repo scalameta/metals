@@ -491,14 +491,14 @@ class MbtWorkspaceSymbolProvider(
    *  array for workspace symbol search.
    */
   def updateDocumentKeys(): Unit = {
-    updateDocumentsKeys(documents): Unit
+    updateDocumentsKeys(documents)
   }
 
   def onDidDelete(file: AbsolutePath): Future[Unit] = {
     documents.remove(file) match {
       case None => Future.unit
       case Some(doc) =>
-        updateDocumentsKeys(documents): Unit
+        updateDocumentsKeys(documents)
         // Remove from package index
         for {
           pkg <- doc.semanticdbPackages
@@ -1118,7 +1118,7 @@ class MbtWorkspaceSymbolProvider(
     } else if (MbtIndexFilter.included(indexFilters, MbtFileCandidate(file))) {
       val old = documents.put(file, doc)
       if (old == None && updateDocumentKeys) {
-        updateDocumentsKeys(documents): Unit
+        updateDocumentsKeys(documents)
       }
       addDocumentToPackages(doc.semanticdbPackages, file)
 
@@ -1228,10 +1228,8 @@ class MbtWorkspaceSymbolProvider(
 
   private def updateDocumentsKeys(
       documentsIndex: TrieMap[AbsolutePath, IndexedDocument]
-  ): ParArray[AbsolutePath] = {
-    val newValue = ParArray.fromSpecific(documentsIndex.keysIterator)
-    documentsKeys = newValue
-    newValue
+  ): Unit = {
+    documentsKeys = ParArray.fromSpecific(documentsIndex.keysIterator)
   }
 
   private def normalizePackageName(packageName: String): String = {
@@ -1270,7 +1268,7 @@ class MbtWorkspaceSymbolProvider(
         s"mbt-v2: read index for ${result.size} files in ${timer}"
       )
     }
-    updateDocumentsKeys(result): Unit
+    updateDocumentsKeys(result)
     val indexDocumentsCount = documentsKeys.length.toString()
     metrics.recordEvent(
       Event

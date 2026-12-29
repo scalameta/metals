@@ -32,12 +32,12 @@ class ChosenBuildTool(conn: () => Connection) {
     }
   }
 
-  def chooseBuildTool(buildTool: String): Int = synchronized {
+  def chooseBuildTool(buildTool: String): Unit = synchronized {
     reset()
     currentTool.set(Some(buildTool))
     conn().update {
       "insert into chosen_build_tool values (?);"
-    } { stmt => stmt.setString(1, buildTool) }
+    } { stmt => stmt.setString(1, buildTool) }: Unit
   }
 
   def reset(): Unit = {

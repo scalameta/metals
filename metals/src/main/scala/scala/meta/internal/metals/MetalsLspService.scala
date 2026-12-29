@@ -2089,8 +2089,8 @@ abstract class MetalsLspService(
 
   protected def importAfterScalaCliChanges(
       servers: Iterable[ScalaCli]
-  ): Iterable[Unit] =
-    servers.map { server =>
+  ): Unit =
+    servers.foreach { server =>
       server
         .importBuild()
         .onComplete {
