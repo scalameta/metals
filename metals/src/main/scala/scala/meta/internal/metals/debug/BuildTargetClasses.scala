@@ -1300,25 +1300,25 @@ object BuildTargetClasses {
 
     private def appendValues[K, V](
         trie: TrieMap[K, Seq[V]]
-    )(key: K, values: Seq[V]) = {
+    )(key: K, values: Seq[V]): Unit = {
       trie.updateWith(key) {
         case None => Some(values)
         case Some(oldValues) => Some(oldValues ++ values)
-      }
+      }: Unit
     }
 
     def appendCandidateMainClasses(
         sourceFile: AbsolutePath,
         candidates: Seq[MainClassCandidate],
     ): Unit = {
-      appendValues(_candidateMainClasses)(sourceFile, candidates): Unit
+      appendValues(_candidateMainClasses)(sourceFile, candidates)
     }
 
     def appendCandidateTestClasses(
         sourceFile: AbsolutePath,
         candidates: Seq[TestClassCandidate],
     ): Unit = {
-      appendValues(_candidateTestClasses)(sourceFile, candidates): Unit
+      appendValues(_candidateTestClasses)(sourceFile, candidates)
     }
 
     def clearCandidateMainClasses(

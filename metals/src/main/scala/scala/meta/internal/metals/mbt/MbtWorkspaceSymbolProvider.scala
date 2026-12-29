@@ -420,7 +420,7 @@ class MbtWorkspaceSymbolProvider(
 
       val end = new l.WorkDoneProgressEnd()
       end.setMessage(s"done in $timer")
-      progress.endProgress(token): Unit
+      progress.endProgress(token)
       onIndexingDone()
     }
 

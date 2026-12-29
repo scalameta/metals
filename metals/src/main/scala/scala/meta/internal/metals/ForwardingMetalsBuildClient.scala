@@ -85,7 +85,7 @@ final class ForwardingMetalsBuildClient(
 
     def progressPercentage = taskProgress.percentage
 
-    def end(): Unit = workDoneProgress.endProgress(token): Unit
+    def end(): Unit = workDoneProgress.endProgress(token)
 
     def updateProgress(progress: Long, total: Long = 100): Unit = {
       val prev = taskProgress.percentage

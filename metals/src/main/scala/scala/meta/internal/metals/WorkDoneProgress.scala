@@ -39,7 +39,7 @@ abstract class BaseWorkDoneProgress extends ProgressBars {
       timeout: Option[ProgressTimeout] = None,
   ): (Task, Future[Token])
 
-  def endProgress(token: Future[Token]): Future[Unit]
+  def endProgress(token: Future[Token]): Unit
 
   def trackFuture[T](
       message: String,
@@ -70,8 +70,7 @@ object EmptyWorkDoneProgress extends BaseWorkDoneProgress {
   ): ProgressBars.ProgressBar = EmptyProgressBar
   override def end(progressBar: ProgressBars.ProgressBar): Unit = ()
   override def trackBlocking[T](message: String)(thunk: => T): T = thunk
-  override def endProgress(token: Future[Token]): Future[Unit] =
-    Future.successful(())
+  override def endProgress(token: Future[Token]): Unit = ()
   def startProgress(
       message: String,
       withProgress: Boolean,
@@ -274,14 +273,14 @@ class WorkDoneProgress(
 
   private def endTask(task: Task, token: Future[Token]): Unit = {
     task.wasFinished.set(true)
-    endProgress(token): Unit
+    endProgress(token)
     taskMap.remove(token): Unit
   }
 
   private def notifyProgress(token: Token, task: Task): Unit = {
     // make sure we don't update if a task was finished
     if (task.wasFinished.get()) {
-      endProgress(Future.successful(token)): Unit
+      endProgress(Future.successful(token))
       taskMap.remove(token): Unit
     } else {
       task.timedOut() match {
@@ -305,7 +304,7 @@ class WorkDoneProgress(
     }
   }
 
-  override def endProgress(token: Future[Token]): Future[Unit] =
+  override def endProgress(token: Future[Token]): Unit =
     token
       .map { token =>
         val task = taskMap.remove(token)
@@ -324,7 +323,7 @@ class WorkDoneProgress(
         // no such value in the task map, task already ended or cancelled
         case NonFatal(e) =>
           scribe.error("Could not end a progress task", e)
-      }
+      }: Unit
 
   def trackProgressFuture[T](
       message: String,
@@ -342,7 +341,7 @@ class WorkDoneProgress(
     val result = value(task.maybeProgress.get)
     result.onComplete { _ =>
       task.wasFinished.set(true)
-      endProgress(token): Unit
+      endProgress(token)
       metricName.foreach { name =>
         metrics.recordEvent(infra.Event.duration(name, task.timer.elapsed))
       }
@@ -362,7 +361,7 @@ class WorkDoneProgress(
 
     value.onComplete { _ =>
       task.wasFinished.set(true)
-      endProgress(token): Unit
+      endProgress(token)
       metricName.foreach { (name, metrics) =>
         metrics.recordEvent(infra.Event.duration(name, task.timer.elapsed))
       }
@@ -375,7 +374,7 @@ class WorkDoneProgress(
     try thunk
     finally {
       task.wasFinished.set(true)
-      endProgress(token): Unit
+      endProgress(token)
     }
   }
 
