@@ -71,8 +71,8 @@ object PathTrie {
 
       groupedNonEmptyPaths match {
         case Nil => Leaf
-        case singleGroup :: Nil =>
-          Single(singleGroup._1, construct(singleGroup._2), terminal)
+        case (segment, tails) :: Nil =>
+          Single(segment, construct(tails), terminal)
         case _ =>
           val children = groupedNonEmptyPaths.map {
             (topSegment, tailSegments) =>
