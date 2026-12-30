@@ -91,9 +91,8 @@ class ConnectionProvider(
   def withWillGenerateBspConfig[T](body: => Future[T]): Future[T] = {
     val uuid = UUID.randomUUID()
     willGenerateBspConfig_.updateAndGet(_ + uuid)
-    body.map { result =>
+    body.andThen { case _ =>
       willGenerateBspConfig_.updateAndGet(_ - uuid)
-      result
     }
   }
 
@@ -163,9 +162,9 @@ class ConnectionProvider(
     workDoneProgress.trackProgressFuture(
       "Sync",
       progress =>
-        connectBuildServer(progress).map(_ =>
+        connectBuildServer(progress).andThen { case _ =>
           buildServerPromise.trySuccess(())
-        ),
+        },
       metricName = Some("initialize_build_server"),
     )
   }
@@ -258,15 +257,27 @@ class ConnectionProvider(
         workDoneProgress.trackProgressFuture(
           "Sync",
           progress =>
-            for {
+            (for {
               _ <- session.workspaceReload()
               _ <- connect(new ImportBuildAndIndex(session), progress)
-            } yield (),
+            } yield ()).recover { case e @ OutOfMemory(_) =>
+              reportOutOfMemory(e)
+              throw e
+            },
           metricName = Some("reload_build_server"),
         )
       case _ =>
         fullConnect()
     }
+
+  private def reportOutOfMemory(error: Throwable): Unit = {
+    val params = Messages.ImportOutOfMemory.params(
+      namespaces = mbtBuild().getNamespaces.size(),
+      isBazel = buildTools.isBazel,
+    )
+    scribe.error(params.getMessage(), error)
+    languageClient.showMessage(params)
+  }
 
   private def isBspAvailable(buildTool: BuildTool) =
     buildTool.isBspGenerated(folder) || bspGlobalDirectories.exists(
@@ -290,7 +301,11 @@ class ConnectionProvider(
       runImport.flatMap { _ =>
         bspSession match {
           case Some(session) =>
-            connect(new ImportBuildAndIndex(session), progress)
+            connect(new ImportBuildAndIndex(session), progress).recover {
+              case e @ OutOfMemory(_) =>
+                reportOutOfMemory(e)
+                throw e
+            }
           case None =>
             connect(CreateSession(), progress)
         }
@@ -446,14 +461,22 @@ class ConnectionProvider(
               BuildChange.Reloaded
             }
             .recoverWith { case NonFatal(e) =>
-              scribe.error(s"Unable to reload workspace: ${e.getMessage()}")
               workspaceReload.persistChecksumStatus(
                 Status.Failed,
                 buildTool,
                 progress,
               )
-              languageClient.showMessage(Messages.ReloadProjectFailed)
-              Future.successful(BuildChange.Failed)
+              e match {
+                case OutOfMemory(_) =>
+                  reportOutOfMemory(e)
+                  Future.failed(e)
+                case _ =>
+                  scribe.error(
+                    s"Unable to reload workspace: ${e.getMessage()}"
+                  )
+                  languageClient.showMessage(Messages.ReloadProjectFailed)
+                  Future.successful(BuildChange.Failed)
+              }
             }
       }
     }
@@ -642,6 +665,20 @@ class ConnectionProvider(
           else Interruptable.successful(())
       } yield BuildChange.None
     }
+
+    /**
+     * Cleans up after a failed connection attempt. It has to be awaited before
+     * the next request is started, since `disconnect` would otherwise shut down
+     * the session created by that request. Problems with the cleanup are only
+     * logged, so that they don't hide the original failure.
+     */
+    private def disconnectAfterFailure()(using
+        CancelSwitch
+    ): Interruptable[Unit] =
+      disconnect(shutdownBuildServer = false).map(_ => ()).recover {
+        case NonFatal(e) =>
+          scribe.warn("Failed to disconnect from the build server", e)
+      }
 
     private def index(
         check: () => Unit,
@@ -860,16 +897,22 @@ class ConnectionProvider(
           initTreeView()
         }
       } yield result)
-        .recover { case NonFatal(e) =>
-          disconnect(false)
-          val message =
-            "Failed to connect with build server, no functionality will work."
-          val details = " See logs for more details."
-          languageClient.showMessage(
-            new MessageParams(MessageType.Error, message + details)
-          )
-          scribe.error(message, e)
-          BuildChange.Failed
+        .recoverWith {
+          case e @ OutOfMemory(_) =>
+            reportOutOfMemory(e)
+            buildServerPromise.trySuccess(())
+            disconnectAfterFailure().flatMap(_ =>
+              Future.failed(e).withInterrupt
+            )
+          case NonFatal(e) =>
+            val message =
+              "Failed to connect with build server, no functionality will work."
+            val details = " See logs for more details."
+            languageClient.showMessage(
+              new MessageParams(MessageType.Error, message + details)
+            )
+            scribe.error(message, e)
+            disconnectAfterFailure().map(_ => BuildChange.Failed)
         }
         .flatMap(compileAllOpenFiles(_).withInterrupt)
         .map { res =>

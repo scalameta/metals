@@ -10,11 +10,13 @@ import scala.concurrent.Future
 import scala.util.Success
 import scala.util.Try
 
+import scala.meta.internal.builds.BazelBuildTool
 import scala.meta.internal.builds.Digest.Status
 import scala.meta.internal.builds.WorkspaceLoadedStatus
 import scala.meta.internal.metals.Confirmation
 import scala.meta.internal.metals.Messages
 import scala.meta.internal.metals.MetalsEnrichments.*
+import scala.meta.internal.metals.OutOfMemory
 import scala.meta.internal.metals.Tables
 import scala.meta.internal.metals.clients.language.MetalsLanguageClient
 import scala.meta.internal.metals.config.UserConfiguration
@@ -55,26 +57,22 @@ final class MbtImport(
       Future
         .sequence(providers.map(runProvider))
         .map { results =>
-          val builds = results.collect {
-            case ProviderResult.Imported(Some(build)) => build
-          }
-          if (builds.nonEmpty) {
-            val merged = builds.foldLeft(MbtBuild.empty)(MbtBuild.merge)
-            writeOutput(merged)
-            WorkspaceLoadedStatus.Installed
-          } else if (results.contains(ProviderResult.Failed)) {
+          mergeResults(results)
+        }
+        .recover {
+          case ex @ OutOfMemory(_) =>
+            scribe.error("mbt-import: ran out of memory", ex)
+            languageClient.showMessage(
+              Messages.ImportOutOfMemory.params(
+                namespaces = 0,
+                isBazel = providers.exists(_.name == BazelBuildTool.name),
+              )
+            )
+            throw ex
+          case ex =>
+            scribe.error("mbt-import: unexpected error during extraction", ex)
             languageClient.showMessage(Messages.ImportProjectFailed)
             WorkspaceLoadedStatus.Failed(-1)
-          } else if (results.contains(ProviderResult.Cancelled)) {
-            WorkspaceLoadedStatus.Cancelled
-          } else {
-            WorkspaceLoadedStatus.Failed(-1)
-          }
-        }
-        .recover { case ex =>
-          scribe.error("mbt-import: unexpected error during extraction", ex)
-          languageClient.showMessage(Messages.ImportProjectFailed)
-          WorkspaceLoadedStatus.Failed(-1)
         }
         .andThen { _ => isImportInProcess.set(false) }
     } else {
@@ -85,6 +83,26 @@ final class MbtImport(
     }
   }
 
+  private def mergeResults(
+      results: List[ProviderResult]
+  ): WorkspaceLoadedStatus = {
+    val builds = results.collect { case ProviderResult.Imported(Some(build)) =>
+      build
+    }
+    if (builds.nonEmpty) {
+      val merged = builds.foldLeft(MbtBuild.empty)(MbtBuild.merge)
+      writeOutput(merged)
+      WorkspaceLoadedStatus.Installed
+    } else if (results.contains(ProviderResult.Failed)) {
+      languageClient.showMessage(Messages.ImportProjectFailed)
+      WorkspaceLoadedStatus.Failed(-1)
+    } else if (results.contains(ProviderResult.Cancelled)) {
+      WorkspaceLoadedStatus.Cancelled
+    } else {
+      WorkspaceLoadedStatus.Failed(-1)
+    }
+  }
+
   private def runProvider(
       provider: MbtImportProvider
   ): Future[ProviderResult] = {
@@ -92,7 +110,9 @@ final class MbtImport(
       .extract(workspace)
       .map { _ =>
         val maybeBuild =
-          Try(MbtBuild.fromFile(provider.outputPath(workspace).toNIO)).toOption
+          Try(
+            MbtBuild.fromFile(provider.outputPath(workspace).toNIO)
+          ).toOption
             .filter(!_.isEmpty)
         ProviderResult.Imported(maybeBuild)
       }
@@ -100,6 +120,7 @@ final class MbtImport(
         case _: CancellationException =>
           scribe.info(s"mbt-import: provider '${provider.name}' was cancelled")
           ProviderResult.Cancelled
+        case ex @ OutOfMemory(_) => throw ex
         case ex =>
           scribe.error(s"mbt-import: provider '${provider.name}' failed", ex)
           ProviderResult.Failed
