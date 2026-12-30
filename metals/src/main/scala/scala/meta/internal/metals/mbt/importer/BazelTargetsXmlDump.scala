@@ -112,7 +112,8 @@ class BazelTargetsXmlDump(xmlDump: String) {
       rule <- root \\ "rule"
       target = (rule \ "@name").text
       if target.nonEmpty && isImportRule(rule)
-    } yield target -> labelsFromRuleAttribute(rule, Some("jars")).toList
+    } yield target -> (labelsFromRuleAttribute(rule, Some("jars")) ++
+      labelsFromRuleAttribute(rule, Some("jar"))).toList
     targetLabels.toMap
   }
 
@@ -122,7 +123,7 @@ class BazelTargetsXmlDump(xmlDump: String) {
     val targetLabels = for {
       rule <- root \\ "rule"
       target = (rule \ "@name").text
-      if target.nonEmpty && isScalaImportRule(rule)
+      if target.nonEmpty && hasIdeSourcesJar(rule)
     } yield target -> labelsFromRuleAttribute(rule, Some("srcjar")).headOption
     targetLabels.toMap
   }
@@ -148,11 +149,13 @@ class BazelTargetsXmlDump(xmlDump: String) {
 
   private def isImportRule(rule: scala.xml.Node): Boolean = {
     val cls = (rule \ "@class").text
-    cls == "java_import" || cls == "scala_import"
+    cls == "java_import" || cls == "scala_import" || cls == "kt_jvm_import"
   }
 
-  private def isScalaImportRule(rule: scala.xml.Node): Boolean =
-    (rule \ "@class").text == "scala_import"
+  private def hasIdeSourcesJar(rule: scala.xml.Node): Boolean = {
+    val cls = (rule \ "@class").text
+    cls == "scala_import" || cls == "kt_jvm_import"
+  }
 
   private def isFilegroupRule(rule: scala.xml.Node): Boolean =
     (rule \ "@class").text == "filegroup"

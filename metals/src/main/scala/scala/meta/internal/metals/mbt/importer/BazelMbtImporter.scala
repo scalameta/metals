@@ -206,16 +206,16 @@ abstract class BazelMbtImporter(
     output.linesIterator.map(_.trim).filter(_.nonEmpty).toList
 
   private def isRunnableRule(ruleClass: String): Boolean =
-    ruleClass == "scala_binary" || ruleClass == "java_binary" || isTestRule(
-      ruleClass
-    )
+    ruleClass == "scala_binary" || ruleClass == "java_binary" ||
+      ruleClass == "kt_jvm_binary" || isTestRule(ruleClass)
 
   private def isScalaRule(ruleClass: String): Boolean =
     ruleClass.startsWith("scala_")
 
   // Try to include all the rules seen in the wild.
   private def isTestRule(ruleClass: String): Boolean =
-    ruleClass == "scala_test" || ruleClass == "java_test" || ruleClass == "scala_integration_test"
+    ruleClass == "scala_test" || ruleClass == "java_test" ||
+      ruleClass == "kt_jvm_test" || ruleClass == "scala_integration_test"
 
   private def classDirectoriesForRunTargets(
       bazelBin: Option[AbsolutePath],
