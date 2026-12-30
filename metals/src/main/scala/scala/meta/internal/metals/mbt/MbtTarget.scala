@@ -34,6 +34,7 @@ case class MbtTarget(
     mainClasses: Seq[MbtMainClass] = Nil,
     uncheckedSources: Seq[String] = Nil,
     testClasses: Seq[MbtTestClass] = Nil,
+    kotlincOptions: Seq[String] = Nil,
 ) {
 
   // mbt doesn't produce any classfiles
