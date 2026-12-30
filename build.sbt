@@ -1274,6 +1274,9 @@ lazy val `bill-compiler` = project
   .dependsOn(`bill-api`)
   .disablePlugins(ScalafixPlugin)
 
+lazy val kotlinPcClasspath =
+  taskKey[String]("Classpath of the Kotlin presentation compiler, for tests")
+
 lazy val unit = project
   .settings(scala213OnlyScalafix)
   .in(file("tests/unit"))
@@ -1313,7 +1316,11 @@ lazy val unit = project
         case (_, jars) =>
           "billCompilerClasspath" -> jars.map(_.data)
       },
+      kotlinPcClasspath,
     ),
+    kotlinPcClasspath := (`mtags-kotlin` / Compile / fullClasspath).value
+      .map(_.data)
+      .mkString(java.io.File.pathSeparator),
   )
   .dependsOn(mtest, metals, `bill-api`)
   .enablePlugins(BuildInfoPlugin)

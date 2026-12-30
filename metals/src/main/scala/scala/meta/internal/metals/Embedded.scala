@@ -10,11 +10,14 @@ import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.util.ServiceLoader
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.nowarn
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.ExecutionContext
 import scala.concurrent.ExecutionContextExecutor
+import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.duration.DurationInt
 import scala.util.Properties
 import scala.util.control.NonFatal
@@ -149,6 +152,58 @@ final class Embedded(
       classloader,
     )
   }
+
+  /**
+   * The Kotlin presentation compiler. Its jars (about 100 MB) are downloaded
+   * on first use, or earlier by `prefetchKotlinPresentationCompiler`. The
+   * `metals.kotlin-pc-classpath` property points to local jars instead, for
+   * tests.
+   */
+  def kotlinPresentationCompiler(): PresentationCompiler =
+    serviceLoader(
+      classOf[PresentationCompiler],
+      "scala.meta.internal.kpc.KotlinPresentationCompiler",
+      kotlinLoader.classLoader,
+    )
+
+  private val kotlinPrefetch = new AtomicReference[Future[Unit]]()
+
+  /**
+   * Starts the Kotlin download in the background, once. After a failed
+   * download, `KotlinLoader` decides when to download again.
+   */
+  def prefetchKotlinPresentationCompiler()(implicit
+      ec: ExecutionContext
+  ): Unit = {
+    if (kotlinPrefetch.get() == null) {
+      val started = Promise[Unit]()
+      if (kotlinPrefetch.compareAndSet(null, started.future)) {
+        started.completeWith(Future(kotlinLoader.classLoader).ignoreValue)
+        started.future.failed.foreach(e =>
+          scribe.warn(s"Could not download Kotlin support: $e")
+        )
+      }
+    }
+  }
+
+  def kotlinPrefetchJob: Option[Future[Unit]] = Option(kotlinPrefetch.get())
+
+  private val kotlinLoader = new KotlinLoader(() =>
+    Option(System.getProperty("metals.kotlin-pc-classpath")) match {
+      case Some(classpath) =>
+        classpath.split(File.pathSeparator).toList.map(Paths.get(_))
+      case None =>
+        workDoneProgress.trackBlocking("Downloading Kotlin support") {
+          Embedded.downloadDependency(
+            Embedded.dependencyOf(
+              "org.scalameta",
+              "mtags-kotlin_2.13",
+              BuildInfo.metalsVersion,
+            )
+          )
+        }
+    }
+  )
 
   private def serviceLoader[T](
       cls: Class[T],
@@ -890,4 +945,44 @@ object Embedded {
     }
   }
 
+}
+
+/**
+ * Loads the jars of the Kotlin presentation compiler once. After a failed
+ * download, it rethrows the failure, and the first call 5 minutes or more
+ * after the failure downloads again. The download locks only this loader, and
+ * the lazy vals of `Embedded` stay available.
+ */
+final class KotlinLoader(
+    download: () => List[Path],
+    nanoTime: () => Long = () => System.nanoTime(),
+) {
+  private var loaded: Option[URLClassLoader] = None
+  private var failure: Option[(Long, Throwable)] = None
+
+  def classLoader: URLClassLoader = synchronized {
+    loaded.getOrElse {
+      for (
+        (time, e) <- failure if nanoTime() - time < KotlinLoader.retryAfterNanos
+      )
+        throw e
+      try {
+        val jars = download()
+        val classLoader = new URLClassLoader(
+          jars.map(_.toUri.toURL).toArray,
+          new PresentationCompilerClassLoader(classOf[Embedded].getClassLoader),
+        )
+        loaded = Some(classLoader)
+        classLoader
+      } catch {
+        case NonFatal(e) =>
+          failure = Some((nanoTime(), e))
+          throw e
+      }
+    }
+  }
+}
+
+object KotlinLoader {
+  val retryAfterNanos: Long = 5.minutes.toNanos
 }
