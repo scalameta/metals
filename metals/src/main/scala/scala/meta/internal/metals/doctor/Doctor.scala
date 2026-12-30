@@ -190,7 +190,8 @@ final class Doctor(
    *         not explict and won't get the option to reset the choice, since no choice
    *         exists. (Message, Explict Choice)
    */
-  private def selectedBuildServerMessage(): (String, Boolean) = {
+  private def selectedBuildServerMessage()
+      : (message: String, explicitChoice: Boolean) = {
     serviceInfo match {
       case FallbackService =>
         (s"Using scala-cli for fallback service.", false)
@@ -238,7 +239,7 @@ final class Doctor(
     val targetIds = allTargetIds()
     val buildToolHeading = selectedBuildToolMessage().map(_._1)
 
-    val (buildServerHeading, _) = selectedBuildServerMessage()
+    val buildServerHeading = selectedBuildServerMessage().message
     val importBuildHeading = selectedImportBuildMessage()
     val header =
       DoctorFolderHeader(

@@ -60,7 +60,11 @@ class GotoTestProvider(
           container = Symbol(candidateSymbol).owner.value
             .replace('/', '.')
             .stripSuffix(".")
-        } yield (candidateSymbol, loc, container)).distinctBy(_._2.getUri())
+        } yield (
+          name = candidateSymbol,
+          location = loc,
+          container = container,
+        )).distinctBy(_.location.getUri())
 
         val finalResults =
           if (results.nonEmpty) results
@@ -94,7 +98,7 @@ class GotoTestProvider(
   private def searchByClassName(
       candidateSymbols: List[String],
       path: AbsolutePath,
-  ): List[(String, Location, String)] = {
+  ): List[(name: String, location: Location, container: String)] = {
     val wantedKinds =
       Set(SymbolKind.Interface, SymbolKind.Class, SymbolKind.Object)
     val candidateNames = candidateSymbols.map(Symbol(_).displayName).distinct
@@ -104,8 +108,12 @@ class GotoTestProvider(
       if candidateNames.contains(info.getName())
       if wantedKinds.contains(info.getKind())
       container = Option(info.getContainerName()).getOrElse("")
-    } yield (info.getName(), info.getLocation(), container))
-      .distinctBy(_._2.getUri())
+    } yield (
+      name = info.getName(),
+      location = info.getLocation(),
+      container = container,
+    ))
+      .distinctBy(_.location.getUri())
   }
 
   private def gotoLocation(location: Location): Future[Unit] =
@@ -114,7 +122,7 @@ class GotoTestProvider(
       .map(_ => ())
 
   private def showQuickPick(
-      results: List[(String, Location, String)]
+      results: List[(name: String, location: Location, container: String)]
   ): Unit = {
     val items = results.map { (name, loc, container) =>
       scribe.info(s"quick pick item: $name, $container")
@@ -131,7 +139,7 @@ class GotoTestProvider(
       .foreach {
         case Some(result) =>
           results
-            .find(_._2.getUri() == result.itemId)
+            .find(_.location.getUri() == result.itemId)
             .foreach { (_, loc, _) => gotoLocation(loc) }
         case None => // cancelled
       }

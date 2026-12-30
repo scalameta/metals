@@ -212,7 +212,9 @@ case class BazelQuery(
       }
   }
 
-  private def prepareQueryArgs(query: String): (List[String], Option[Path]) = {
+  private def prepareQueryArgs(
+      query: String
+  ): (args: List[String], file: Option[Path]) = {
     if (query.length() <= queryStringMaxLength) (List(query), None)
     else {
       val queryFile = Files.createTempFile("metals-bazel-query-", ".txt")
