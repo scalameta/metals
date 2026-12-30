@@ -70,7 +70,6 @@ class StandaloneMcpService(
   private val mcpClient = new ConfiguredLanguageClient(
     new McpLanguageClient(workspace),
     clientConfig,
-    None,
   )
 
   private val statusBar: StatusBar = new StatusBar(mcpClient, time)

@@ -116,8 +116,6 @@ class BuildServerConnection private[metals] (
   private def capabilities: BuildServerCapabilities =
     initialConnection.capabilities
 
-  initialConnection.setReconnect(() => reconnect().ignoreValue)
-
   def isBloop: Boolean = name == BloopServers.name
 
   def isSbt: Boolean = name == SbtBuildTool.name
@@ -533,6 +531,8 @@ class BuildServerConnection private[metals] (
   }
 
   private val cancelled = new AtomicBoolean(false)
+
+  initialConnection.setReconnect(() => reconnect().ignoreValue)
 
   override def cancel(): Unit = {
     if (cancelled.compareAndSet(false, true)) {
