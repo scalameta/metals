@@ -26,6 +26,8 @@ class ToplevelLibrarySuite extends BaseSuite {
     "/scala/collection/Iterator.scala", "/scala/collection/Map.scala",
     "/scala/collection/immutable/LazyListIterable.scala",
     "/scala/util/Try.scala", "/dotty/tools/dotc/ast/Desugar.scala",
+    "/scala/Tuple.scala", "/scala/NamedTuple.scala",
+    "/scala/runtime/Tuples.scala",
   )
 
   val scala2ExclusionList: Set[String] = Set(

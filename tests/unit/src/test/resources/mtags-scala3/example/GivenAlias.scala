@@ -5,7 +5,7 @@ given /*example.GivenAlias$package.given_String.*/String = "str"
 given /*example.GivenAlias$package.given_Double().*/(using i/*example.GivenAlias$package.given_Double().(i)*/: Int): Double = 4.0
 given /*example.GivenAlias$package.given_List_T().*/[T/*example.GivenAlias$package.given_List_T().[T]*/]: List[T] = Nil
 given given_Char/*example.GivenAlias$package.given_Char.*/: Char = '?'
-given `given_Float`/*example.GivenAlias$package.given_Float.*/: Float = 3.0
+given `given_Float`/*example.GivenAlias$package.given_Float.*/: Float = 3.0f
 given `* *`/*example.GivenAlias$package.`* *`.*/ : Long = 5
 
 def method/*example.GivenAlias$package.method().*/(using /*example.GivenAlias$package.method().(``)*/Int) = ""

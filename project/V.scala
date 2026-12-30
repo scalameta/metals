@@ -7,7 +7,7 @@ object V {
 
   val scala213 = "2.13.18"
 
-  val scala3 = "3.9.0"
+  val scala3 = "3.10.1"
 
   val scala3ForSBT2 = "3.8.4"
 
@@ -74,7 +74,7 @@ object V {
 
   val scalaCli = "1.14.0"
 
-  val scalafix = "0.14.8"
+  val scalafix = "0.14.10"
 
   val scalafmt = "3.11.5"
 

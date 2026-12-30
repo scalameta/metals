@@ -5,7 +5,7 @@
 /*example. (Constant):5*/given (using i: Int): Double = 4.0
 /*example. (Constant):6*/given [T]: List[T] = Nil
 /*example.given_Char(Constant):7*/given given_Char: Char = '?'
-/*example.given_Float(Constant):8*/given `given_Float`: Float = 3.0
+/*example.given_Float(Constant):8*/given `given_Float`: Float = 3.0f
 /*example.* *(Constant):9*/given `* *` : Long = 5
 
 /*example.method(Method):11*/def method(using Int) = ""

@@ -705,11 +705,16 @@ case class ScalafixProvider(
   ): Future[Option[Path]] = {
     val isScala3 = scalaVersion.startsWith("3")
     val isScala3Dialect = isScala3 || isScalaSource
+    // matches the version itself, but not e.g. 3.10.1 for "3.1"
+    def isVersion(version: String) =
+      scalaVersion == version ||
+        scalaVersion.startsWith(s"$version.") ||
+        scalaVersion.startsWith(s"$version-")
     val canRemoveUnused = !isScala3 ||
       // https://github.com/scala/scala3/pull/17835
       // https://github.com/scala/scala3/pull/20315
       Seq("3.0", "3.1", "3.2", "3.3.0", "3.3.1", "3.3.2", "3.3.3")
-        .forall(v => !scalaVersion.startsWith(v))
+        .forall(v => !isVersion(v))
     val confFile = scalafixConf(isScala3Dialect, canRemoveUnused)
     confFile match {
       case Some(path)
