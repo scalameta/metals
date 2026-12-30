@@ -144,6 +144,12 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       if (isAnnotation) {
         annotationTypeLevel++;
       }
+      // Blank final fields get a default value, so initializers can't assign them again.
+      for (JCTree def : classDecl.defs) {
+        if (def instanceof JCBlock initializer) {
+          initializer.stats = List.nil();
+        }
+      }
       try {
         super.visitClassDef(classDecl);
       } finally {
@@ -166,9 +172,6 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
 
     @Override
     public void visitBlock(JCBlock block) {
-      if ((block.flags & Flags.STATIC) != 0) {
-        block.stats = List.nil();
-      }
       executableLevel++;
       try {
         super.visitBlock(block);

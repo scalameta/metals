@@ -294,11 +294,14 @@ class HeaderCompilerSuite extends munit.FunSuite {
       Runtime.version().feature() >= 25,
       "statements before super(...) require Java 25",
     )
+    // Without Base(), dropping an explicit super(int) can't go unnoticed.
+    val noArgConstructor =
+      if (members.contains("super()")) "public Base() {}" else ""
     val layout =
       s"""|/example/Base.java
           |package example;
           |public class Base {
-          |  public Base() {}
+          |  $noArgConstructor
           |  public Base(int value) {}
           |}
           |/example/Derived.java
@@ -307,6 +310,28 @@ class HeaderCompilerSuite extends munit.FunSuite {
           |$members
           |}
           |""".stripMargin
+    assertEquals(compileFiles(layout), Nil)
+    assertEquals(
+      compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler")),
+      Nil,
+    )
+  }
+
+  test("anonymous-class-initializer-in-constructor-call") {
+    val layout = """|/example/Base.java
+                    |package example;
+                    |public class Base { public Base(Object value) {} }
+                    |/example/Derived.java
+                    |package example;
+                    |public class Derived extends Base {
+                    |  public Derived() {
+                    |    super(new Object() {
+                    |      final int x;
+                    |      { x = 1; }
+                    |    });
+                    |  }
+                    |}
+                    |""".stripMargin
     assertEquals(compileFiles(layout), Nil)
     assertEquals(
       compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler")),
@@ -399,8 +424,12 @@ class HeaderCompilerSuite extends munit.FunSuite {
                     |public class Example {
                     |  final int A = 1;
                     |  final int B = 2;
-                    |  {
-                    |    switch (0) {
+                    |}
+                    |/example/Caller.java
+                    |package example;
+                    |public class Caller extends Example {
+                    |  void run(int value) {
+                    |    switch (value) {
                     |      case A: break;
                     |      case B: break;
                     |    }
@@ -409,7 +438,10 @@ class HeaderCompilerSuite extends munit.FunSuite {
                     |""".stripMargin
     assertEquals(compileFiles(layout), Nil)
     assertEquals(
-      compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler")),
+      compileFiles(
+        layout,
+        options = List("-Xplugin:MetalsHeaderCompiler -keep-bodies:Caller.java"),
+      ),
       Nil,
     )
   }
