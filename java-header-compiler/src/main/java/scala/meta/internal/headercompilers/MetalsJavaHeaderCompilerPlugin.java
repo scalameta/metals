@@ -133,6 +133,8 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
 
     @Override
     public void visitClassDef(JCClassDecl classDecl) {
+      int previousExecutableLevel = executableLevel;
+      executableLevel = 0;
       boolean isAnnotation = (classDecl.mods.flags & Flags.ANNOTATION) != 0;
       boolean previousInterfaceContext = interfaceContext;
       interfaceContext = (classDecl.mods.flags & Flags.INTERFACE) != 0;
@@ -142,9 +144,16 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       if (isAnnotation) {
         annotationTypeLevel++;
       }
+      // Blank final fields get a default value, so initializers can't assign them again.
+      for (JCTree def : classDecl.defs) {
+        if (def instanceof JCBlock initializer) {
+          initializer.stats = List.nil();
+        }
+      }
       try {
         super.visitClassDef(classDecl);
       } finally {
+        executableLevel = previousExecutableLevel;
         if (isAnnotation) {
           annotationTypeLevel--;
         }
@@ -163,15 +172,72 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
 
     @Override
     public void visitBlock(JCBlock block) {
-      if ((block.flags & Flags.STATIC) != 0) {
-        block.stats = List.nil();
-      }
       executableLevel++;
       try {
         super.visitBlock(block);
       } finally {
         executableLevel--;
       }
+    }
+
+    /**
+     * Returns the explicit this(...) or super(...) invocation preceded by the local declarations
+     * its arguments may refer to, or an empty list if there is none. Other statements are dropped,
+     * so blank locals get a default value. They also stop being final, because a retained
+     * expression may still assign them. An if statement with a throwing branch is kept without its
+     * bodies, as its condition may declare pattern variables for the rest of the constructor.
+     */
+    private List<JCStatement> constructorPrologue(List<JCStatement> statements) {
+      List<JCStatement> reversed = List.nil();
+      for (JCStatement statement : statements) {
+        if (isConstructorCall(statement)) {
+          return reversed.prepend(statement).reverse();
+        }
+        if (statement instanceof JCVariableDecl local) {
+          if (local.init == null) {
+            local.init = getDefaultValue(local.vartype, getTypeKindFromTree(local.vartype));
+            local.mods.flags &= ~Flags.FINAL;
+          }
+          reversed = reversed.prepend(local);
+        } else if (statement instanceof JCClassDecl) {
+          reversed = reversed.prepend(statement);
+        } else if (statement instanceof JCIf conditional
+            && (endsWithThrow(conditional.thenpart) || endsWithThrow(conditional.elsepart))) {
+          conditional.thenpart = pruneBranch(conditional.thenpart);
+          conditional.elsepart = pruneBranch(conditional.elsepart);
+          reversed = reversed.prepend(conditional);
+        }
+      }
+      return List.nil();
+    }
+
+    private boolean endsWithThrow(JCStatement branch) {
+      return branch instanceof JCThrow
+          || (branch instanceof JCBlock block && block.stats.last() instanceof JCThrow);
+    }
+
+    private JCStatement pruneBranch(JCStatement branch) {
+      if (branch == null) {
+        return null;
+      }
+      return endsWithThrow(branch)
+          ? treeMaker.Throw(treeMaker.Literal(TypeTag.BOT, null))
+          : treeMaker.Block(0, List.nil());
+    }
+
+    // Not using TreeInfo.isSelfCall, which newer JDKs removed, or its replacement
+    // TreeInfo.isConstructorCall, which older JDKs don't have. The plugin runs
+    // inside the javac of whichever JDK the user has.
+    private boolean isConstructorCall(JCStatement statement) {
+      if (!(statement instanceof JCExpressionStatement)) {
+        return false;
+      }
+      JCExpression expression = ((JCExpressionStatement) statement).expr;
+      if (!(expression instanceof JCMethodInvocation)) {
+        return false;
+      }
+      Name name = TreeInfo.name(((JCMethodInvocation) expression).meth);
+      return name != null && (name.contentEquals("this") || name.contentEquals("super"));
     }
 
     @Override
@@ -181,16 +247,14 @@ public class MetalsJavaHeaderCompilerPlugin implements Plugin {
       if (isConstructor) {
         // Dropping an explicit this(...) or super(...) invents an implicit
         // super(), which can make a valid dependency fail attribution and stop
-        // flow analysis before javac reports errors in kept callers. Keep only
-        // that invocation, including its arguments and original positions.
+        // flow analysis before javac reports errors in kept callers. Keep that
+        // invocation, including its arguments and original positions, and any
+        // local declarations before it (allowed since Java 25), because the
+        // arguments may refer to them.
         if (methodDecl.body == null) {
           methodDecl.body = treeMaker.Block(0, List.nil());
         } else {
-          List<JCStatement> statements = methodDecl.body.stats;
-          methodDecl.body.stats =
-              statements.nonEmpty() && TreeInfo.isSelfCall(statements.head)
-                  ? List.of(statements.head)
-                  : List.nil();
+          methodDecl.body.stats = constructorPrologue(methodDecl.body.stats);
         }
         executableLevel++;
         try {
