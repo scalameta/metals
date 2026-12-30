@@ -226,10 +226,11 @@ abstract class BuildServerConnectionFactory(
         (
           gson.toJsonTree(
             BspExtraBuildParams(
-              BuildInfo.javaSemanticdbVersion,
+              BuildInfo.metalsVersion,
               BuildInfo.scalametaVersion,
               BuildInfo.supportedScalaVersions.asJava,
               config.enableBestEffort || userConfiguration().enableBestEffort,
+              "org.scalameta",
             )
           ),
           "bloop-data-kind",

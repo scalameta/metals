@@ -7,7 +7,7 @@ object SuperMethodProvider {
   def findSuperForMethodOrField(
       methodSymbolInformation: SymbolInformation
   ): Option[String] =
-    methodSymbolInformation.overriddenSymbols.headOption.filter(isNonStopSymbol)
+    methodSymbolInformation.overriddenSymbols.find(isNonStopSymbol)
 
   def getSuperMethodHierarchy(
       overriddenSymbols: Seq[String]

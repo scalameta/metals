@@ -609,9 +609,9 @@ object Embedded {
   def downloadSemanticdbJavac(): List[Path] = {
     downloadDependency(
       dependencyOf(
-        "com.sourcegraph",
+        "org.scalameta",
         "semanticdb-javac",
-        BuildInfo.javaSemanticdbVersion,
+        BuildInfo.metalsVersion,
       ),
       None,
     )

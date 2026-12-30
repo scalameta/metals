@@ -669,6 +669,7 @@ object BuildServerConnection {
       semanticdbVersion: String,
       supportedScalaVersions: java.util.List[String],
       enableBestEffortMode: Boolean,
+      javaSemanticdbOrganization: String,
   )
 
   final case class InitializeBuildData(

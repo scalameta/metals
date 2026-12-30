@@ -4,6 +4,7 @@ import java.net.URI
 import java.nio.charset.StandardCharsets
 
 import scala.meta.internal.io.FileIO
+import scala.meta.internal.jdk.CollectionConverters._
 import scala.meta.internal.metals.CompilerVirtualFileParams
 import scala.meta.internal.metals.JdkSources
 import scala.meta.internal.{semanticdb => s}
@@ -89,6 +90,56 @@ class SemanticdbSuite extends BaseJavaSemanticdbSuite {
       }
     }
     assert(isFound, "java/lang/String.java not found")
+  }
+
+  test("overridden-symbols-order") {
+    val code =
+      """|package overrides;
+         |
+         |interface Contract { void run(); }
+         |interface OtherContract { void run(); }
+         |interface HasHash { int hashCode(); }
+         |class Parent implements Contract {
+         |  @Override public void run() {}
+         |}
+         |class Child extends Parent implements OtherContract, HasHash {
+         |  @Override public void run() {}
+         |  @Override public int hashCode() { return 1; }
+         |}
+         |class Hashed implements HasHash {
+         |  @Override public int hashCode() { return 1; }
+         |}
+         |""".stripMargin
+    val doc = textDocument(code, URI.create("file:///Overrides.java"))
+    def overridden(symbol: String): List[String] =
+      doc.getSymbolsList.asScala
+        .find(_.getSymbol == symbol)
+        .map(_.getOverriddenSymbolsList.asScala.toList)
+        .getOrElse(fail(s"missing symbol $symbol"))
+
+    assertEquals(
+      overridden("overrides/Child#run()."),
+      List(
+        "overrides/Parent#run().",
+        "overrides/OtherContract#run().",
+        "overrides/Contract#run().",
+      ),
+    )
+    assertEquals(
+      overridden("overrides/Child#hashCode()."),
+      List(
+        "overrides/HasHash#hashCode().",
+        "java/lang/Object#hashCode().",
+      ),
+    )
+    // Object and HasHash are both direct supertypes, superclass goes first
+    assertEquals(
+      overridden("overrides/Hashed#hashCode()."),
+      List(
+        "java/lang/Object#hashCode().",
+        "overrides/HasHash#hashCode().",
+      ),
+    )
   }
 
   test("scalameta-proto-compatibility") {
