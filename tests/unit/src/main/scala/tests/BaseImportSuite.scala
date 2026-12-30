@@ -9,8 +9,8 @@ import munit.Location
 
 abstract class BaseImportSuite(
     suiteName: String,
-    initializer: BuildServerInitializer = BloopImportInitializer,
-) extends BaseLspSuite(suiteName, initializer) {
+    buildServerInitializer: BuildServerInitializer = BloopImportInitializer,
+) extends BaseLspSuite(suiteName, buildServerInitializer) {
 
   def buildTool: BuildTool
 
