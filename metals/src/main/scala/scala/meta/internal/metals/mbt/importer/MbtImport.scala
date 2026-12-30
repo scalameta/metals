@@ -56,8 +56,8 @@ final class MbtImport(
     } else if (isImportInProcess.compareAndSet(false, true)) {
       Future
         .sequence(providers.map(runProvider))
-        .flatMap { results =>
-          OutOfMemory.future(mergeResults(results))
+        .map { results =>
+          mergeResults(results)
         }
         .recover {
           case ex @ OutOfMemory(_) =>
@@ -108,21 +108,18 @@ final class MbtImport(
   ): Future[ProviderResult] = {
     provider
       .extract(workspace)
-      .flatMap { _ =>
-        OutOfMemory.future {
-          val maybeBuild =
-            Try(
-              MbtBuild.fromFile(provider.outputPath(workspace).toNIO)
-            ).toOption
-              .filter(!_.isEmpty)
-          ProviderResult.Imported(maybeBuild)
-        }
+      .map { _ =>
+        val maybeBuild =
+          Try(
+            MbtBuild.fromFile(provider.outputPath(workspace).toNIO)
+          ).toOption
+            .filter(!_.isEmpty)
+        ProviderResult.Imported(maybeBuild)
       }
       .recover {
         case _: CancellationException =>
           scribe.info(s"mbt-import: provider '${provider.name}' was cancelled")
           ProviderResult.Cancelled
-        // reported once for all the providers
         case ex @ OutOfMemory(_) => throw ex
         case ex =>
           scribe.error(s"mbt-import: provider '${provider.name}' failed", ex)

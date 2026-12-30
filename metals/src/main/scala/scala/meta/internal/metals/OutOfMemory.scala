@@ -1,10 +1,6 @@
 package scala.meta.internal.metals
 
 import scala.annotation.tailrec
-import scala.concurrent.ExecutionContext
-import scala.concurrent.Future
-import scala.concurrent.Promise
-import scala.util.control.NonFatal
 
 /**
  * Helpers for reporting an `OutOfMemoryError` to the user. The error must never
@@ -26,22 +22,4 @@ object OutOfMemory {
     loop(error, 0)
   }
 
-  /**
-   * Like `Future.apply`, but the future also fails when the body throws an
-   * `OutOfMemoryError`, while a standard one would never be completed. The
-   * error is still thrown further on the executing thread.
-   */
-  def future[T](body: => T)(using ec: ExecutionContext): Future[T] = {
-    val promise = Promise[T]()
-    ec.execute { () =>
-      try promise.success(body)
-      catch {
-        case NonFatal(e) => promise.failure(e)
-        case oom: OutOfMemoryError =>
-          promise.failure(oom)
-          throw oom
-      }
-    }
-    promise.future
-  }
 }
