@@ -694,6 +694,77 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
   )
 
   check(
+    "nested-wildcard-imports",
+    """|package a
+       |import java.util._
+       |trait Foo {
+       |  def outer: Set[String]
+       |  import scala.collection.immutable._
+       |  def inner: Set[String]
+       |  def onlyOuter: Iterator[String]
+       |}
+       |trait Explicit {
+       |  import java.util.Set
+       |  import scala.collection.immutable._
+       |  def explicit: Set[String]
+       |}
+       |trait Defined {
+       |  trait Set[T]
+       |  import scala.collection.immutable._
+       |  def defined: Set[String]
+       |}
+       |trait TypeParam[Set] {
+       |  import scala.collection.immutable._
+       |  def param: Set
+       |}
+       |""".stripMargin,
+    """|// a.Foo (a/Foo#)
+       |package a;
+       |
+       |import java.util.*;
+       |import scala.collection.immutable.*;
+       |
+       |public interface Foo {
+       |  public abstract java.util.Set<java.lang.String> outer();
+       |  public abstract scala.collection.immutable.Set<java.lang.String> inner();
+       |  public abstract java.util.Iterator<java.lang.String> onlyOuter();
+       |}
+       |
+       |// a.Explicit (a/Explicit#)
+       |package a;
+       |
+       |import java.util.*;
+       |import scala.collection.immutable.*;
+       |
+       |public interface Explicit {
+       |  public abstract java.util.Set<java.lang.String> explicit();
+       |}
+       |
+       |// a.Defined (a/Defined#)
+       |package a;
+       |
+       |import java.util.*;
+       |import scala.collection.immutable.*;
+       |
+       |public interface Defined {
+       |  public abstract Set<java.lang.String> defined();
+       |  public interface Set<T> {
+       |  }
+       |}
+       |
+       |// a.TypeParam (a/TypeParam#)
+       |package a;
+       |
+       |import java.util.*;
+       |import scala.collection.immutable.*;
+       |
+       |public interface TypeParam<Set> {
+       |  public abstract Set param();
+       |}
+       |""".stripMargin,
+  )
+
+  check(
     "hidden-wildcard-imports",
     """|import java.util.{List => _, Set => JSet, _}
        |trait Foo {
@@ -762,6 +833,138 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
         )
       else always :+ "Private copy(int x)"
     assertNoDiff(obtained.mkString("\n"), expected.mkString("\n"))
+  }
+
+  test("enums") {
+    val outlines = ScalaJavaOutlineGenerator
+      .generate(
+        "A.scala",
+        """|package a
+           |enum Planet(val mass: Double) extends Named {
+           |  case Earth extends Planet(1.0)
+           |  case Mars, Venus
+           |  def twice: Double = mass * 2
+           |}
+           |object Planet {
+           |  def first: Planet = Earth
+           |}
+           |enum Opt[+T] {
+           |  case Full(x: T)
+           |  case Empty
+           |}
+           |enum Level extends java.lang.Enum[Level] {
+           |  case Low, High
+           |  def next: Level = High
+           |}
+           |object Holder {
+           |  enum Nested { case A }
+           |}
+           |""".stripMargin,
+        "3.3.6",
+      )
+      .getOrElse(Nil)
+    val origins = for {
+      outline <- outlines
+      lines = outline.text.linesIterator.toVector
+      (line, position) <- outline.origins
+      if lines(line).endsWith("= null;") || lines(line).endsWith(",")
+    } yield position.text
+    assertEquals(
+      origins.toSet,
+      Set("Planet", "Earth", "Mars", "Venus", "Opt", "Full", "Empty") ++
+        Set("Level", "Low", "High", "Holder", "Nested", "A"),
+    )
+    // Methods of `Object`, see `objectMethods`
+    val ignored = Set("toString", "hashCode", "equals", "getClass") ++
+      Set("notify", "notifyAll", "wait")
+    assertNoDiff(
+      outlines
+        .flatMap(_.text.linesIterator)
+        .filterNot(line =>
+          line.isEmpty || ignored.exists(name => line.contains(s" $name("))
+        )
+        .mkString("\n"),
+      """|package a;
+         |public abstract class Planet extends Named implements Named, scala.reflect.Enum {
+         |  private Planet(double mass) {}
+         |  public double mass() { throw null; }
+         |  public double twice() { throw null; }
+         |  public static Planet[] values() { throw null; }
+         |  public static Planet valueOf(java.lang.String x$1) { throw null; }
+         |  public static Planet fromOrdinal(int ordinal) { throw null; }
+         |  public static Planet first() { throw null; }
+         |}
+         |package a;
+         |public final class Planet$ {
+         |  public static final Planet$ MODULE$ = null;
+         |  public static final Planet Earth = null;
+         |  public static final Planet Mars = null;
+         |  public static final Planet Venus = null;
+         |  public Planet[] values() { throw null; }
+         |  public Planet valueOf(java.lang.String x$1) { throw null; }
+         |  public Planet fromOrdinal(int ordinal) { throw null; }
+         |  public Planet first() { throw null; }
+         |}
+         |package a;
+         |public abstract class Opt<T> implements scala.reflect.Enum {
+         |  private Opt() {}
+         |  public static Opt<?> fromOrdinal(int ordinal) { throw null; }
+         |  public static class Full<T> extends Opt<T> implements Opt<T>, scala.Product, java.io.Serializable {
+         |    private Full(T x) {}
+         |    public T x() { throw null; }
+         |    public <T> Full<T> copy(T x) { throw null; }
+         |    public static <T> Full<T> apply(T x) { throw null; }
+         |  }
+         |  public static final class Full$ {
+         |    public static final Full$ MODULE$ = null;
+         |    public <T> Full<T> apply(T x) { throw null; }
+         |  }
+         |}
+         |package a;
+         |public final class Opt$ {
+         |  public static final Opt$ MODULE$ = null;
+         |  public static final Opt<scala.runtime.Nothing$> Empty = null;
+         |  public Opt<?> fromOrdinal(int ordinal) { throw null; }
+         |}
+         |package a;
+         |public enum Level implements scala.reflect.Enum {
+         |  Low,
+         |  High,
+         |  ;
+         |  public Level next() { throw null; }
+         |  public static Level fromOrdinal(int ordinal) { throw null; }
+         |}
+         |package a;
+         |public final class Level$ {
+         |  public static final Level$ MODULE$ = null;
+         |  public static final Level Low = null;
+         |  public static final Level High = null;
+         |  public Level[] values() { throw null; }
+         |  public Level valueOf(java.lang.String x$1) { throw null; }
+         |  public Level fromOrdinal(int ordinal) { throw null; }
+         |}
+         |package a;
+         |public final class Holder {
+         |  public static abstract class Nested implements scala.reflect.Enum {
+         |    private Nested() {}
+         |    public static Nested[] values() { throw null; }
+         |    public static Nested valueOf(java.lang.String x$1) { throw null; }
+         |    public static Nested fromOrdinal(int ordinal) { throw null; }
+         |  }
+         |  public static final class Nested$ {
+         |    public static final Nested$ MODULE$ = null;
+         |    public static final Nested A = null;
+         |    public Nested[] values() { throw null; }
+         |    public Nested valueOf(java.lang.String x$1) { throw null; }
+         |    public Nested fromOrdinal(int ordinal) { throw null; }
+         |  }
+         |}
+         |package a;
+         |public final class Holder$ {
+         |  public static final Holder$ MODULE$ = null;
+         |}
+         |""".stripMargin,
+    )
   }
 
   test("parse-error") {

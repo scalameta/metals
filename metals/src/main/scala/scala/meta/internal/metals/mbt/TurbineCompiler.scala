@@ -53,12 +53,13 @@ object TurbineCompiler {
       toSourceFile: T => Seq[SourceFile],
       classpath: Seq[Path],
       progressBars: ProgressBars,
+      scalaClasses: () => Iterable[ScalaHeaderClass] = () => Nil,
   )(using ReportContext): TurbineCompileResult = {
     val bar =
       progressBars.start(new ProgressBars.StartProgressBarParams("Outlining"))
     try {
       val units = parseInputs(toParse, toSourceFile)
-      compileClassfilesInternal(units, classpath)
+      compileClassfilesInternal(units, classpath, scalaClasses())
     } catch {
       case NonFatal(e) =>
         PcQueryContext(None, () => classpath.mkString("\n"))
@@ -91,6 +92,7 @@ object TurbineCompiler {
   private def compileClassfilesInternal(
       units: ImmutableList[Tree.CompUnit],
       classpath: Seq[Path],
+      scalaClasses: Iterable[ScalaHeaderClass],
   ): TurbineCompileResult = {
     val log = new TurbineLog()
     val boundClasspath =
@@ -98,7 +100,7 @@ object TurbineCompiler {
     val result = Binder.bind(
       log,
       units,
-      boundClasspath,
+      new ScalaHeaderClassPath(boundClasspath, scalaClasses),
       Processing.ProcessorInfo.empty(),
       JimageClassBinder.bindDefault(),
       Optional.empty(),
@@ -134,6 +136,7 @@ class TurbineCompiler[T](
     turbineRecompileDelay: () => TurbineRecompileDelayConfig,
     listProtoJavaOutlinesForPackage: String => Iterator[JavaFileObject],
     listScalaJavaOutlinesForPackage: String => List[VirtualTextDocument],
+    scalaClasses: () => Iterable[ScalaHeaderClass],
     sleeper: Sleeper,
     onIndexingDone: () => Unit,
     onNewProjectClasspath: ClassPath => Unit,
@@ -222,6 +225,7 @@ class TurbineCompiler[T](
         parseUnit,
         classpath(),
         progressBars,
+        scalaClasses,
       )
       cleanup()
       // Clear deleted binary names after recompile - they are no longer in the compiled output

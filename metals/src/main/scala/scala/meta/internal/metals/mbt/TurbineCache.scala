@@ -46,7 +46,8 @@ class TurbineCache(
     time: Time,
 ) {
   private val cachePath = workspace.resolve(Directories.turbineCache)
-  private val CacheKeyEntry = "META-INF/turbine-cache-key"
+  // Change the version if the same sources are compiled to different headers.
+  private val CacheKeyEntry = "META-INF/turbine-cache-key-v2"
 
   // we need to always compile on start
   private def isCacheEnabled: Boolean = {

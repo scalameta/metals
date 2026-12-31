@@ -9,9 +9,11 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util as ju
 import java.util.Comparator
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentSkipListSet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import javax.tools.JavaFileManager
 import javax.tools.JavaFileObject
 import javax.tools.StandardJavaFileManager
@@ -158,9 +160,38 @@ class MbtWorkspaceSymbolProvider(
       if outline.pkg == pkg
     } yield outline
 
+  /** All the Scala classes in the workspace. Doesn't need to parse any files. */
+  private def scalaHeaderClasses: Iterable[ScalaHeaderClass] =
+    documentsKeys
+      .flatMap(path => documents.get(path).toList.flatMap(scalaHeaderClasses))
+      .seq
+
+  private def scalaHeaderClasses(doc: IndexedDocument): Set[ScalaHeaderClass] =
+    if (doc.language.isScala) ScalaHeaderClass.fromSymbols(doc.symbols)
+    else Set.empty
+
   // Kept outside of `IndexedDocument`, which is replaced on every reindex.
+  // The revision says how recent the text was that the outlines come from.
   private val lastGoodScalaOutlines =
-    TrieMap.empty[AbsolutePath, Seq[VirtualTextDocument]]
+    new ConcurrentHashMap[AbsolutePath, (Long, Seq[VirtualTextDocument])]
+  private val scalaOutlinesRevision = new AtomicLong(0)
+
+  /**
+   * Generations for the same file can overlap, so an older one that finishes
+   * last must not replace newer outlines or bring back a deleted file.
+   */
+  private def updateLastGoodScalaOutlines(
+      file: AbsolutePath,
+      revision: Long,
+      outlines: Seq[VirtualTextDocument],
+  ): Unit =
+    lastGoodScalaOutlines.compute(
+      file,
+      (_, last) =>
+        if (!documents.contains(file)) null
+        else if (last != null && last._1 > revision) last
+        else (revision, outlines),
+    )
 
   /**
    * If the current text has syntax errors, falls back to the last outlines that
@@ -171,7 +202,12 @@ class MbtWorkspaceSymbolProvider(
       doc: IndexedDocument
   ): Seq[VirtualTextDocument] = {
     val file = doc.file
-    def generate(input: Input.VirtualFile): Option[Seq[VirtualTextDocument]] =
+    // Taken before reading the text, so that later reads have a higher revision
+    val currentRevision = scalaOutlinesRevision.incrementAndGet()
+    def generate(
+        input: Input.VirtualFile,
+        revision: Long,
+    ): Option[Seq[VirtualTextDocument]] =
       for {
         outlines <- ScalaJavaOutlineGenerator.generate(
           input.path,
@@ -189,19 +225,23 @@ class MbtWorkspaceSymbolProvider(
             outline.origins.map((line, pos) => line -> pos.toLsp),
           )
         )
-        lastGoodScalaOutlines.put(file, documents)
+        updateLastGoodScalaOutlines(file, revision, documents)
         documents
       }
     def fromDisk =
       for {
         _ <- buffers.get(file)
         text <- file.readTextOpt
-        outlines <- generate(Input.VirtualFile(file.toURI.toString(), text))
+        // The saved version is older than anything that was in the buffer
+        outlines <- generate(
+          Input.VirtualFile(file.toURI.toString(), text),
+          revision = 0,
+        )
       } yield outlines
 
     toInput(file).toList.flatMap(input =>
-      generate(input)
-        .orElse(lastGoodScalaOutlines.get(file))
+      generate(input, currentRevision)
+        .orElse(Option(lastGoodScalaOutlines.get(file)).map(_._2))
         .orElse(fromDisk)
         .getOrElse(Nil)
     )
@@ -325,6 +365,7 @@ class MbtWorkspaceSymbolProvider(
           documents,
         ),
       listScalaJavaOutlinesForPackage = scalaJavaOutlines,
+      scalaClasses = () => scalaHeaderClasses,
       sleeper = sleeper,
       onIndexingDone = onIndexingDone,
       onNewProjectClasspath = classpath =>
@@ -598,8 +639,10 @@ class MbtWorkspaceSymbolProvider(
   }
 
   def onDidDelete(file: AbsolutePath): Future[Unit] = {
+    val removed = documents.remove(file)
+    // Has to come after removing the document, see updateLastGoodScalaOutlines
     lastGoodScalaOutlines.remove(file)
-    documents.remove(file) match {
+    removed match {
       case None => Future.unit
       case Some(doc) =>
         updateDocumentsKeys(documents)
@@ -1252,6 +1295,17 @@ class MbtWorkspaceSymbolProvider(
         // cache was cleared.
         old.foreach(invalidateCompiledProtoJavaOutlines(file, _))
         Future.unit
+      } else if (
+        updateDocumentKeys &&
+        doc.language.isScala &&
+        userConfig().javaSymbolLoader.isTurbineClasspath &&
+        !scalaHeaderClasses(doc).subsetOf(
+          old.fold(Set.empty[ScalaHeaderClass])(scalaHeaderClasses)
+        )
+      ) {
+        // Headers contain only the names of Scala classes, so changes to their
+        // members don't matter. Until now new classes were `Object` there.
+        turbineCompiler.scheduleCompile().ignoreValue
       } else {
         Future.unit
       }

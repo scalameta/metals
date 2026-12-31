@@ -983,6 +983,244 @@ class JavaPCDiagnosticsSuite extends BaseJavaPCSuite("java-pc-diagnostics") {
     } yield ()
   }
 
+  // `Service` isn't opened, so Turbine compiles it to a header, which should
+  // have the Scala types instead of `Object`.
+  test("java-uses-java-with-scala-signatures") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Foo.scala
+            |package example
+            |
+            |trait Named { def name: String }
+            |class Foo extends Named {
+            |  def name: String = ""
+            |  class Member {
+            |    def size: Int = 1
+            |  }
+            |}
+            |class Box[T](val value: T)
+            |object Outer {
+            |  def size: Int = 1
+            |}
+            |/a/src/main/java/service/Service.java
+            |package service;
+            |
+            |import example.*;
+            |
+            |public class Service extends Foo {
+            |  public Foo foo() { return null; }
+            |  public Box<Foo> box() { return null; }
+            |  public Foo.Member member() { return null; }
+            |  public Outer$$ module() { return null; }
+            |  public Foo[] array(Named named) { return null; }
+            |}
+            |/$main
+            |package example;
+            |
+            |import service.Service;
+            |
+            |public class Main {
+            |  static void ok(Service s) {
+            |    String name = s.foo().name();
+            |    String boxed = s.box().value().name();
+            |    int member = s.member().size();
+            |    int module = s.module().size();
+            |    Named first = s.array(s)[0];
+            |    String inherited = s.name();
+            |  }
+            |  static void errors(Service s) {
+            |    int name = s.foo().name();
+            |    s.array("");
+            |  }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:15:28: error: incompatible types: java.lang.String cannot be converted to int
+           |    int name = s.foo().name();
+           |                           ^^
+           |a/src/main/java/example/Main.java:16:13: error: incompatible types: java.lang.String cannot be converted to example.Named
+           |    s.array("");
+           |            ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // Not available in headers, but it's fine if the values are only passed around
+  test("java-uses-java-with-unsupported-scala-classes") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Outer.scala
+            |package example
+            |
+            |object Outer { class Inner }
+            |/a/src/main/java/example/Service.java
+            |package example;
+            |
+            |public class Service {
+            |  public Outer.Inner inner() { return null; }
+            |  public int take(Outer.Inner inner) { return 1; }
+            |  public int other() { return 1; }
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  static int take(Service s) { return s.take(s.inner()); }
+            |  static int create(Service s) { return s.take(new Outer.Inner()); }
+            |  static int other(Service s) { return s.other(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiagnostics()
+    } yield ()
+  }
+
+  test("java-uses-java-with-new-scala-class".tag(TurbineClasspath)) {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    val foo = "a/src/main/scala/example/Foo.scala"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$foo
+            |package example
+            |
+            |class Foo
+            |/a/src/main/java/example/Service.java
+            |package example;
+            |
+            |public class Service {
+            |  public Added added() { return null; }
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  static String name(Service s) { return s.added().name(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(foo)
+      _ <- server.didChange(foo)(
+        _ + "\nclass Added { def name: String = \"\" }\n"
+      )
+      _ <- server.didSave(foo)
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiagnostics()
+    } yield ()
+  }
+
+  test("java-uses-scala-enum") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": { "scalaVersion": "${BuildInfo.scala3}" }
+            |}
+            |/a/src/main/scala/example/Color.scala
+            |package example
+            |
+            |enum Color(val code: Int) {
+            |  case Red extends Color(1)
+            |  case Green extends Color(2)
+            |  def next: Color = Color.Green
+            |}
+            |object Color {
+            |  def default: Color = Red
+            |  def first: Color = Red
+            |}
+            |enum Shape {
+            |  case Circle(radius: Int)
+            |  case Empty
+            |}
+            |enum Level extends java.lang.Enum[Level] {
+            |  case Low, High
+            |}
+            |/a/src/main/java/example/Service.java
+            |package example;
+            |
+            |public class Service {
+            |  public Color color() { return null; }
+            |  public Level level() { return null; }
+            |  public Shape shape(Color color) { return null; }
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  static int ok(Service s) {
+            |    Color red = Color$$.Red;
+            |    Color[] all = Color.values();
+            |    int code = Color.first().next().code() + s.color().ordinal();
+            |    Shape circle = Shape.Circle.apply(1);
+            |    int radius = Shape.Circle.apply(1).radius();
+            |    Shape shape = s.shape(Color.valueOf("Red"));
+            |    switch (s.level()) {
+            |      case Low: return 1;
+            |      default: return Level.High.compareTo(Level.Low);
+            |    }
+            |  }
+            |  static void errors(Service s) {
+            |    int color = s.color();
+            |    int red = Color$$.Red;
+            |    Object circle = new Shape.Circle(1);
+            |    Shape[] shapes = Shape.values();
+            |  }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:17:24: error: incompatible types: example.Color cannot be converted to int
+           |    int color = s.color();
+           |                       ^^
+           |a/src/main/java/example/Main.java:18:21: error: incompatible types: example.Color cannot be converted to int
+           |    int red = Color$.Red;
+           |                    ^^^^
+           |a/src/main/java/example/Main.java:19:21: error: Circle(int) has private access in example.Shape.Circle
+           |    Object circle = new Shape.Circle(1);
+           |                    ^^^^^^^^^^^^^^^^^^^
+           |a/src/main/java/example/Main.java:20:27: error: cannot find symbol
+           |  symbol:   method values()
+           |  location: class example.Shape
+           |    Shape[] shapes = Shape.values();
+           |                          ^^^^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
   // The inferred type is only known from the classfile, not from the outline.
   test("scala-classfile-over-outline".tag(JavacSourcepath)) {
     cleanWorkspace()

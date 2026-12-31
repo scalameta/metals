@@ -55,7 +55,7 @@ case class IndexedDocument(
       case None =>
         val computed = compute()
         computedJavaOutlines.compareAndSet(null, computed)
-        computed
+        Option(computedJavaOutlines.get()).getOrElse(computed)
   }
 
   def clearJavaOutlinesCache(): Unit = {

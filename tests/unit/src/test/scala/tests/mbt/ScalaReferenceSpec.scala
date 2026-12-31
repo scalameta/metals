@@ -980,40 +980,26 @@ trait ScalaReferenceSpec { this: BaseMbtReferenceSuite =>
       _ <- server
         .assertReferencesSubquery(
           scalaFile,
-          "def hel@@lo()", {
-            if (withMbt) // bug with pure mbt implementation
-              """|a/src/main/scala/a/ScalaUtils.scala:3:7: reference
-                 |  def hello(): String = "Hello from Scala"
-                 |      ^^^^^
-                 |""".stripMargin
-            else
-              """|a/src/main/java/a/JavaUser.java:4:35: reference
-                 |    System.out.println(ScalaUtils.hello());
-                 |                                  ^^^^^
-                 |a/src/main/scala/a/ScalaUtils.scala:3:7: reference
-                 |  def hello(): String = "Hello from Scala"
-                 |      ^^^^^
-                 |""".stripMargin
-
-          },
+          "def hel@@lo()",
+          """|a/src/main/java/a/JavaUser.java:4:35: reference
+             |    System.out.println(ScalaUtils.hello());
+             |                                  ^^^^^
+             |a/src/main/scala/a/ScalaUtils.scala:3:7: reference
+             |  def hello(): String = "Hello from Scala"
+             |      ^^^^^
+             |""".stripMargin,
         )
       // references to Scala val from Java
       _ <- server.assertReferencesSubquery(
         scalaFile,
         "val cou@@nt",
-        if (withMbt)
-          """|a/src/main/scala/a/ScalaUtils.scala:4:7: reference
-             |  val count: Int = 10
-             |      ^^^^^
-             |""".stripMargin
-        else
-          """|a/src/main/java/a/JavaUser.java:5:35: reference
-             |    System.out.println(ScalaUtils.count());
-             |                                  ^^^^^
-             |a/src/main/scala/a/ScalaUtils.scala:4:7: reference
-             |  val count: Int = 10
-             |      ^^^^^
-             |""".stripMargin,
+        """|a/src/main/java/a/JavaUser.java:5:35: reference
+           |    System.out.println(ScalaUtils.count());
+           |                                  ^^^^^
+           |a/src/main/scala/a/ScalaUtils.scala:4:7: reference
+           |  val count: Int = 10
+           |      ^^^^^
+           |""".stripMargin,
       )
     } yield ()
   }

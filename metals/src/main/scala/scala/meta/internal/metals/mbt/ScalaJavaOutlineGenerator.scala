@@ -20,7 +20,8 @@ import scala.meta.io.AbsolutePath
  *  - an object `Foo` becomes a module class `Foo$` with a `MODULE$` field,
  *    and a mirror class `Foo` with static forwarders,
  *  - `val`/`var`/`def` members become methods, case class parameters become
- *    accessors.
+ *    accessors,
+ *  - an enum becomes an abstract class and an object, see `Generator.desugarEnums`.
  *
  * Types are translated syntactically since there is no typer available, so
  * the result is best-effort. Types that are not known are emitted as names that
@@ -216,6 +217,22 @@ object ScalaJavaOutlineGenerator {
   private def isCase(c: Defn.Class): Boolean =
     c.mods.exists(_.is[Mod.Case])
 
+  // Marks a class that comes from an enum or one of its cases. It can't clash with
+  // an annotation, since `enum` is a keyword.
+  private val EnumMod = Mod.Annot(
+    Init(Type.Name("enum"), Name.Anonymous(), Seq.empty[Term.ArgClause])
+  )
+
+  private def isEnum(c: Defn.Class): Boolean =
+    c.mods.exists {
+      case Mod.Annot(init) =>
+        init.tpe match {
+          case Type.Name("enum") => true
+          case _ => false
+        }
+      case _ => false
+    }
+
   /** Where a type is used, which affects how primitives and `Unit` are emitted. */
   private sealed trait TypePosition
   private case object ValuePosition extends TypePosition
@@ -228,6 +245,8 @@ object ScalaJavaOutlineGenerator {
    * @param seqPackage see `ScalaJavaOutlineGenerator.seqPackage`.
    * @param isScala3 if the source is compiled with Scala 3.
    * @param types maps a simple type name to how it should be written in Java.
+   * @param wildcardTypes same as `types`, but for names from wildcard imports,
+   *                      which have a lower precedence.
    * @param wildcards packages with all their members imported.
    */
   private final case class Scope(
@@ -235,6 +254,7 @@ object ScalaJavaOutlineGenerator {
       isScala3: Boolean,
       pkg: String = "",
       types: Map[String, String] = Map.empty,
+      wildcardTypes: Map[String, String] = Map.empty,
       wildcards: List[String] = Nil,
   ) {
     def enterPackage(ref: Term): Scope =
@@ -247,6 +267,7 @@ object ScalaJavaOutlineGenerator {
       val names = stats.collect {
         case t: Defn.Trait => t.name.value
         case c: Defn.Class => c.name.value
+        case e: Defn.Enum => e.name.value
       }
       copy(types = types ++ names.map(n => n -> (prefix + n)))
     }
@@ -271,15 +292,19 @@ object ScalaJavaOutlineGenerator {
         case (scope, Importee.Rename(from, to)) =>
           scope.withType(to.value, s"$prefix.${from.value}")
         case (scope, _: Importee.Wildcard) =>
-          // Other imports and definitions take precedence over wildcards.
-          val shadowed = shadowedTypes(prefix) -- hidden -- scope.types.keySet
+          // Replaces names from the wildcard imports in outer scopes.
+          val shadowed = shadowedTypes(prefix) -- hidden
           scope.copy(
-            types = scope.types ++ shadowed.map(n => n -> s"$prefix.$n"),
+            wildcardTypes =
+              scope.wildcardTypes ++ shadowed.map(n => n -> s"$prefix.$n"),
             wildcards = scope.wildcards :+ prefix,
           )
         case (scope, _) => scope
       }
     }
+
+    def lookup(name: String): Option[String] =
+      types.get(name).orElse(wildcardTypes.get(name))
 
     private def withType(name: String, javaName: String): Scope =
       copy(types = types + (name -> javaName))
@@ -288,7 +313,7 @@ object ScalaJavaOutlineGenerator {
     def path(ref: Term): String = ref match {
       case Term.Select(Term.Name("_root_"), name) => name.value
       case Term.Select(qual, name) => s"${path(qual)}.${name.value}"
-      case Term.Name(name) => types.getOrElse(name, name)
+      case Term.Name(name) => lookup(name).getOrElse(name)
       case _ => UnknownType
     }
   }
@@ -378,15 +403,16 @@ object ScalaJavaOutlineGenerator {
     }
 
     /**
-     * Definitions are visible in all of `stats`, but imports only after them.
+     * Definitions are visible everywhere, but imports only after them.
      *
      * @param prefix see `Scope.define`.
      */
     private def withScopes(
-        stats: List[Stat],
+        definitions: List[Stat],
         outer: Scope,
         prefix: String = "",
     ): List[Scoped[Stat]] = {
+      val stats = desugarEnums(definitions)
       val scopes = stats.scanLeft(outer.define(stats, prefix)) {
         case (scope, i: Import) =>
           i.importers.foldLeft(scope)(_.withImport(_)).define(stats, prefix)
@@ -394,6 +420,120 @@ object ScalaJavaOutlineGenerator {
       }
       stats.zip(scopes).map { case (stat, scope) => Scoped(stat, scope) }
     }
+
+    /**
+     * Replaces enums with the definitions that they are compiled to, which are
+     * marked with `EnumMod`:
+     *  - an abstract class with the members,
+     *  - a companion object with the cases. The ones with parameters are case
+     *    classes and the other ones are static fields, see `enumFields`.
+     */
+    private def desugarEnums(stats: List[Stat]): List[Stat] = {
+      val cases = stats.collect { case e: Defn.Enum =>
+        e.name.value -> enumCases(e)
+      }.toMap
+      val objects = stats.collect { case o: Defn.Object => o.name.value }.toSet
+      stats.flatMap {
+        case e: Defn.Enum =>
+          val name = e.name.value
+          val members = e.templ.body.stats.filterNot(isEnumCase)
+          val enumClass = Defn.Class(
+            EnumMod :: Mod.Abstract() :: e.mods,
+            e.name,
+            e.tparamClause,
+            e.ctor,
+            withStats(e.templ, members),
+          )
+          val companion = Option.when(!objects.contains(name))(
+            Defn.Object(
+              e.mods,
+              Term.Name(e.name.origin, name),
+              Template(None, Nil, Template.Body(None, cases(name)), Nil),
+            )
+          )
+          enumClass :: companion.toList
+        case o: Defn.Object if cases.contains(o.name.value) =>
+          val stats = o.templ.body.stats ++ cases(o.name.value)
+          List(o.copy(templ = withStats(o.templ, stats)))
+        case c: Defn.EnumCase if isClassCase(c) =>
+          List(
+            Defn.Class(
+              EnumMod :: Mod.Case() :: c.mods,
+              Type.Name(c.name.origin, c.name.value),
+              c.tparamClause,
+              c.ctor,
+              Template(None, c.inits, Template.Body(None, Nil), Nil),
+            )
+          )
+        case stat => List(stat)
+      }
+    }
+
+    private def withStats(templ: Template, stats: List[Stat]): Template =
+      Template(None, templ.inits, Template.Body(None, stats), Nil)
+
+    private def isEnumCase(stat: Stat): Boolean =
+      stat.is[Defn.EnumCase] || stat.is[Defn.RepeatedEnumCase]
+
+    private def isClassCase(c: Defn.EnumCase): Boolean =
+      c.ctor.paramClauses.nonEmpty
+
+    /** Cases of an enum, with the parent and the type parameters filled in. */
+    private def enumCases(e: Defn.Enum): List[Defn.EnumCase] = {
+      val tparams = e.tparamClause.values
+      def parent(args: List[Type]) = {
+        val tpe =
+          if (args.isEmpty) Type.Name(e.name.value)
+          else Type.Apply(Type.Name(e.name.value), Type.ArgClause(args))
+        List(Init(tpe, Name.Anonymous(), Seq.empty[Term.ArgClause]))
+      }
+      // Type parameters are as specific as possible if there are no parameters.
+      val singletonParent = parent(
+        tparams.map(tparam =>
+          if (tparam.mods.exists(_.is[Mod.Covariant])) Type.Name("Nothing")
+          else Type.Name("Any")
+        )
+      )
+      e.templ.body.stats.flatMap {
+        case c: Defn.EnumCase if c.inits.nonEmpty => List(c)
+        case c: Defn.EnumCase
+            if isClassCase(c) && c.tparamClause.values.isEmpty =>
+          val inits = parent(tparams.map(t => Type.Name(t.name.value)))
+          List(Defn.EnumCase(c.mods, c.name, e.tparamClause, c.ctor, inits))
+        case c: Defn.EnumCase =>
+          List(
+            Defn.EnumCase(
+              c.mods,
+              c.name,
+              c.tparamClause,
+              c.ctor,
+              singletonParent,
+            )
+          )
+        case c: Defn.RepeatedEnumCase =>
+          c.cases.map(name =>
+            Defn.EnumCase(
+              c.mods,
+              name,
+              Type.ParamClause(Nil),
+              Ctor.Primary(Nil, Name.Anonymous(), Seq.empty[Term.ParamClause]),
+              singletonParent,
+            )
+          )
+        case _ => Nil
+      }
+    }
+
+    /** Enum cases without parameters, which are fields and not methods in Java. */
+    private def enumFields(
+        companion: Option[Scoped[Defn.Object]]
+    ): List[(Name, String)] =
+      for {
+        Scoped(o, scope) <- companion.toList
+        case c: Defn.EnumCase <- o.templ.body.stats
+        if !isClassCase(c) && isValidJavaName(c.name.value)
+        parent <- c.inits.headOption
+      } yield c.name -> javaType(parent.tpe, scope, TypeArgPosition)
 
     /** Includes nested imports, since Java has them only at the top of a file. */
     private def wildcards(definition: Scoped[Stat]): List[String] = {
@@ -429,8 +569,10 @@ object ScalaJavaOutlineGenerator {
         case Scoped(o: Defn.Object, scope) if isVisible(o.name, o.mods) =>
           o.name.value -> Scoped(o, scope)
       }.toMap
-      // Only top-level classes get static forwarders from their companion.
-      def forwarded(name: String) = objects.get(name).filter(_ => isTopLevel)
+      // In Scala 2 only top-level classes get forwarders from their companion.
+      val hasForwarders =
+        isTopLevel || isStatic && stats.exists(_.scope.isScala3)
+      def forwarded(name: String) = objects.get(name).filter(_ => hasForwarders)
       val classNames = stats.collect {
         case Scoped(c: Defn.Class, _) => c.name.value
         case Scoped(t: Defn.Trait, _) => t.name.value
@@ -450,7 +592,7 @@ object ScalaJavaOutlineGenerator {
               modifiers,
             )
           )
-          classClass(c, forwarded(name), scope, isTopLevel, modifiers) ::
+          classClass(c, forwarded(name), scope, hasForwarders, modifiers) ::
             module.toList
         case Scoped(t: Defn.Trait, scope) if isVisible(t.name, t.mods) =>
           val name = t.name.value
@@ -482,7 +624,7 @@ object ScalaJavaOutlineGenerator {
         c: Defn.Class,
         companion: Option[Scoped[Defn.Object]],
         outer: Scope,
-        isTopLevel: Boolean,
+        hasForwarders: Boolean,
         modifiers: String,
     ): JavaClass = {
       val name = c.name.value
@@ -491,8 +633,14 @@ object ScalaJavaOutlineGenerator {
       val scope = classScope.define(c.templ.body.stats)
       val members = withScopes(c.templ.body.stats, classScope)
       val superTypes = parents(c.templ.inits, scope)
-      val caseClassParents =
-        if (isCase(c)) List("scala.Product", "java.io.Serializable") else Nil
+      // The compiler marks it as an enum also for javac, for example in `switch`.
+      val isJavaEnum = isEnum(c) && !isCase(c) && superTypes.headOption.exists(
+        parent => parent.stripPrefix("java.lang.").startsWith("Enum<")
+      )
+      val syntheticParents =
+        if (isCase(c)) List("scala.Product", "java.io.Serializable")
+        else if (isEnum(c)) List("scala.reflect.Enum")
+        else Nil
       val abstractModifier =
         if (c.mods.exists(_.isInstanceOf[Mod.Abstract])) " abstract" else ""
 
@@ -504,7 +652,8 @@ object ScalaJavaOutlineGenerator {
         for {
           (origin, mods, clauses, scope) <-
             (c.name, c.ctor.mods, c.ctor.paramClauses, scope) :: secondary
-          visibility = if (isPrivate(mods)) "private" else "public"
+          // Only Scala can create instances of an enum or its cases.
+          visibility = if (isPrivate(mods) || isEnum(c)) "private" else "public"
         } yield Line(
           s"$visibility $name(${params(clauses.flatMap(_.values).toList, scope)})${throwsClause(mods, scope)} {}",
           origin,
@@ -520,24 +669,40 @@ object ScalaJavaOutlineGenerator {
           isStatic = false,
         )
       val static =
-        if (isTopLevel)
+        if (hasForwarders)
           forwarders(
             name,
             companion,
             Some(Scoped(c, outer)),
             methods.map(_.name).toSet ++ objectMembers ++
-              (if (isCase(c)) productMembers else Nil),
+              (if (isCase(c)) productMembers else Nil) ++
+              // Every enum in Java already has these methods.
+              (if (isJavaEnum) List("values", "valueOf") else Nil),
           ) ++ companion.toList.flatMap(nestedInModule)
         else Nil
-      JavaClass(
-        name,
-        c.name,
-        s"$modifiers$abstractModifier class $name${typeParams(tparams, scope)}" +
-          parentClauses(superTypes, caseClassParents),
-        constructors ++ methods.map(_.render("public")) ++
-          objectMethods(name, c.name, superTypes, methods) ++
-          nested.flatMap(_.lines) ++ static,
-      )
+      if (isJavaEnum) {
+        val constants = enumFields(companion).map((origin, _) =>
+          Line(s"${origin.value},", origin)
+        )
+        JavaClass(
+          name,
+          c.name,
+          s"$modifiers enum $name" +
+            list(" implements ", superTypes.drop(1) ++ syntheticParents),
+          constants ++ List(Line(";", None)) ++
+            methods.map(_.copy(isAbstract = false).render("public")) ++
+            nested.flatMap(_.lines) ++ static,
+        )
+      } else
+        JavaClass(
+          name,
+          c.name,
+          s"$modifiers$abstractModifier class $name${typeParams(tparams, scope)}" +
+            parentClauses(superTypes, syntheticParents),
+          constructors ++ methods.map(_.render("public")) ++
+            objectMethods(name, c.name, superTypes, methods) ++
+            nested.flatMap(_.lines) ++ static,
+        )
     }
 
     private def traitClass(
@@ -586,18 +751,25 @@ object ScalaJavaOutlineGenerator {
       val superTypes =
         obj.toList.flatMap(o => parents(o.tree.templ.inits, o.scope))
       val methods = moduleMethods(name.value, obj, companion)
+      val fields = enumFields(obj).map((origin, tpe) =>
+        Line(s"public static final $tpe ${origin.value} = null;", origin)
+      )
       JavaClass(
         className,
         name,
         s"$modifiers final class $className" +
           parentClauses(superTypes),
         Line(s"public static final $className MODULE$$ = null;", name) ::
+          fields :::
           methods.map(_.render("public")) :::
           objectMethods(className, name, superTypes, methods),
       )
     }
 
-    /** Methods of a module, with `apply` if it's a companion of a case class. */
+    /**
+     * Methods of a module, with the ones that are generated by the compiler for
+     * companions of case classes and enums.
+     */
     private def moduleMethods(
         name: String,
         obj: Option[Scoped[Defn.Object]],
@@ -611,9 +783,35 @@ object ScalaJavaOutlineGenerator {
       val synthetic = caseClass.map { case Scoped(c, outer) =>
         caseClassMethod("apply", c, outer)
       }
-      declared ++ synthetic.filterNot(m =>
+      val enumMethods = for {
+        c <- companion.toList
+        if isEnum(c.tree) && !isCase(c.tree)
+        method <- enumModuleMethods(c.tree, obj)
+      } yield method
+      enumMethods ++ declared ++ synthetic.filterNot(m =>
         declared.exists(d => d.name == m.name && d.params == m.params)
       )
+    }
+
+    private def enumModuleMethods(
+        c: Defn.Class,
+        companion: Option[Scoped[Defn.Object]],
+    ): List[Method] = {
+      val tpe =
+        c.name.value + list("<", c.tparamClause.values.map(_ => "?"), ">")
+      // Can't be listed if there are any cases with parameters.
+      val hasClassCases = companion.exists(_.tree.templ.body.stats.exists {
+        case c: Defn.EnumCase => isClassCase(c)
+        case _ => false
+      })
+      val listing =
+        if (hasClassCases) Nil
+        else
+          List(
+            Method("values", "", "", s"$tpe[]", c.name),
+            Method("valueOf", "", "java.lang.String x$1", tpe, c.name),
+          )
+      listing :+ Method("fromOrdinal", "", "int ordinal", tpe, c.name)
     }
 
     /** `apply` or `copy`, which have the same parameters as the constructor. */
@@ -977,8 +1175,8 @@ object ScalaJavaOutlineGenerator {
         scope: Scope,
         position: TypePosition,
     ): String =
-      scope.types
-        .get(name)
+      scope
+        .lookup(name)
         .orElse(builtinType(name, scope, position))
         .getOrElse(name)
 
