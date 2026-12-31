@@ -883,7 +883,7 @@ trait MetalsMcpTools extends Cancelable {
     asyncServer.addTool(createGenerateScalafixRuleTool()).subscribe()
     asyncServer.addTool(createRunScalafixRuleTool()).subscribe()
     asyncServer.addTool(createListScalafixRulesTool()).subscribe()
-    asyncServer.addTool(createGetSourceTool()).subscribe()
+    asyncServer.addTool(createGetSourceTool()).subscribe(): Unit
   }
 
   protected def buildCapabilities()

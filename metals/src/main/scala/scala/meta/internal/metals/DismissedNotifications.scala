@@ -85,13 +85,13 @@ final class DismissedNotifications(conn: () => Connection, time: Time) {
         stmt.setInt(1, id)
         stmt.setTimestamp(2, now)
         stmt.setTimestamp(3, whenExpire)
-      }
+      }: Unit
     }
 
     def reset(): Unit = {
       conn().update("delete from dismissed_notification where id = ?") { stmt =>
         stmt.setInt(1, id)
-      }
+      }: Unit
     }
 
     def whenExpires(): Option[Long] = {

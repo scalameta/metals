@@ -377,7 +377,7 @@ object BazelMbtBuildSupport {
           else uncheckedSources.distinct.sorted.asJava,
         testClasses = sortedTestClasses,
       ),
-    )
+    ): Unit
   }
 
   private def computeTestClasses(

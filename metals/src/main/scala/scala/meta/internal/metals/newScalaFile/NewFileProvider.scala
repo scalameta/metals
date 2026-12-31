@@ -78,7 +78,7 @@ class NewFileProvider(
 
           newlyCreatedFile.flatMap {
             case Some((path, cursorRange)) =>
-              onCreate(path)
+              onCreate(path): Unit
               openFile(path, cursorRange)
             case None => Future.unit
           }

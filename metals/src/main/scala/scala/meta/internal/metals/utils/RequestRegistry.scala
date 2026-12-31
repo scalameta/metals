@@ -86,7 +86,7 @@ class RequestRegistry(
         case _ =>
           val resultFuture = action()
           val cancelable = Cancelable { () =>
-            Try(resultFuture.cancel(true))
+            Try(resultFuture.cancel(true)): Unit
           }
           CancelableFuture(resultFuture.asScala, cancelable)
       }

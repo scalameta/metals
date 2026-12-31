@@ -733,6 +733,8 @@ lazy val metals = project
     Compile / run / fork := true,
     Compile / run / javaOptions ++= sharedJavaOptions,
     Compile / mainClass := Some("scala.meta.metals.Main"),
+    // report values that are thrown away by accident
+    Compile / scalacOptions ++= List("-Wvalue-discard", "-Wnonunit-statement"),
     // for Java formatting
     libraryDependencies ++= V.eclipseJdt,
     // As a general rule of thumb, we try to keep Scala dependencies to a minimum.

@@ -611,7 +611,7 @@ case class ScalafixProvider(
         }
 
         if (!isScala3 && isSource3)
-          list.add("-Xsource:3")
+          list.add("-Xsource:3"): Unit
 
         // We always compile with synthetics:on but scalafix will fail if we don't set it here
         list.add("-P:semanticdb:synthetics:on")
@@ -681,7 +681,7 @@ case class ScalafixProvider(
             )
           rc.incognito().create(() => report)
           if (shouldRetry) {
-            rulesClassloaderCache.remove(scalafixRulesKey)
+            rulesClassloaderCache.remove(scalafixRulesKey): Unit
             scalafixEvaluate(
               file,
               scalaTarget,
@@ -826,7 +826,7 @@ case class ScalafixProvider(
               } catch {
                 case e: ScalafixException
                     if e.getMessage().contains("Failed to fetch") =>
-                  Embedded.downloadScalafix(scalaVersion)
+                  Embedded.downloadScalafix(scalaVersion): Unit
                   Scalafix.fetchAndClassloadInstance(scalaVersion)
               }
           scalafix
@@ -857,7 +857,7 @@ case class ScalafixProvider(
       scalafixClassLoader: ClassLoader,
       isRepublished: Boolean,
   ): Future[URLClassLoader] = Future {
-    if (isRepublished) rulesClassloaderCache.remove(scalfixRulesKey)
+    if (isRepublished) rulesClassloaderCache.remove(scalfixRulesKey): Unit
     rulesClassloaderCache.getOrElseUpdate(
       scalfixRulesKey, {
         workDoneProgress.trackBlocking(

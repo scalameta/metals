@@ -121,7 +121,7 @@ class WorkspaceFolders(
       setupLogger()
       userConfigSync
         .initSyncUserConfiguration(List(service))
-        .map(_ => service.initialized())
+        .map(_ => service.initialized()): Unit
       service
     }
   }

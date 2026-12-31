@@ -85,14 +85,14 @@ final class InProcessEndpoint(
               throw oom
           }
         result.whenComplete { (_, _) =>
-          if (result.isCancelled()) response.cancel(true)
+          if (result.isCancelled()) response.cancel(true): Unit
         }
         response.whenComplete { (value, error) =>
           responseExecutor.execute { () =>
-            if (error == null) result.complete(value)
-            else result.completeExceptionally(unwrap(error))
+            if (error == null) result.complete(value): Unit
+            else result.completeExceptionally(unwrap(error)): Unit
           }
-        }
+        }: Unit
       }
     }
     result

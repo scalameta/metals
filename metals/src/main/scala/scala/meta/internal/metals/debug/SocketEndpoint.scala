@@ -28,7 +28,7 @@ private[debug] final class SocketEndpoint(socket: Socket)
   override def consume(message: Message): Unit = {
     message match {
       case msg: RequestMessage =>
-        ongoingRequests.put(msg.getId(), msg.getMethod())
+        ongoingRequests.put(msg.getId(), msg.getMethod()): Unit
       case _ =>
     }
     target.consume(message)
@@ -49,7 +49,7 @@ private[debug] final class SocketEndpoint(socket: Socket)
         val result = ongoingRequests.get(requestId).getOrElse {
           throw new RuntimeException(s"Unknown request $requestId")
         }
-        ongoingRequests.remove(requestId)
+        ongoingRequests.remove(requestId): Unit
         result
       }
     }

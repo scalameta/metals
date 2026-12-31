@@ -69,7 +69,7 @@ final class MutableMd5Fingerprints extends Md5Fingerprints {
       val text = FileIO.slurp(path, StandardCharsets.UTF_8)
       val currentMD5 = MD5.compute(text)
       if (md5 == currentMD5) {
-        add(path, text, Some(md5))
+        add(path, text, Some(md5)): Unit
         Some(text)
       } else None
     }

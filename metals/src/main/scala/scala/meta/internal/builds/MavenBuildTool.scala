@@ -40,9 +40,8 @@ case class MavenBuildTool(
     AbsolutePath(out)
   }
 
-  private def writeProperties(): AbsolutePath = {
-    val out = BuildTool.copyFromResource(tempDir, "maven-wrapper.properties")
-    AbsolutePath(out)
+  private def writeProperties(): Unit = {
+    BuildTool.copyFromResource(tempDir, "maven-wrapper.properties"): Unit
   }
 
   private lazy val bloopMavenPluginVersion = BuildInfo.mavenBloopVersion

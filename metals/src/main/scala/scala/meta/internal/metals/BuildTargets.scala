@@ -130,7 +130,7 @@ final class BuildTargets private (
 
   def resetActivePlatforms(): Unit = {
     activePlatforms.clear()
-    activePlatforms.add(ScalaPlatform.JVM)
+    activePlatforms.add(ScalaPlatform.JVM): Unit
   }
 
   def allTargetRoots: Iterator[AbsolutePath] =
@@ -267,7 +267,7 @@ final class BuildTargets private (
     while (!toVisit.isEmpty) {
       val next = toVisit.pop()
       if (!isVisited(next)) {
-        isVisited.add(next)
+        isVisited.add(next): Unit
         for {
           info <- info(next).iterator
           dependency <- info.getDependencies.asScala.iterator
@@ -766,7 +766,7 @@ final class BuildTargets private (
         case BuildTargets.DataSeq(list) =>
           BuildTargets.DataSeq(list.filterNot(_ == data))
       }
-    }
+    }: Unit
 
   def supportsPcRefs(id: BuildTargetIdentifier): Boolean = {
     def scalaVersionSupportsPcReferences(scalaVersion: String) =

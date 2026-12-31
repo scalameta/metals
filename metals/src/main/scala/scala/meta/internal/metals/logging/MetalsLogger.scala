@@ -53,7 +53,7 @@ object MetalsLogger {
         minimumLevel = Some(level),
         modifiers = List(MetalsFilter()),
       )
-      .replace()
+      .replace(): Unit
   }
 
   def redirectSystemOut(logfile: AbsolutePath): Unit = redirectSystemOut(
@@ -84,7 +84,7 @@ object MetalsLogger {
     logfiles.foreach(logfile =>
       Files.createDirectories(logfile.toNIO.getParent)
     )
-    configureWithFileHandlers(logfiles).replace()
+    configureWithFileHandlers(logfiles).replace(): Unit
   }
 
   private def configureWithFileHandlers(
@@ -110,7 +110,7 @@ object MetalsLogger {
         minimumLevel = Some(level),
         modifiers = List(MetalsFilter()),
       )
-      .replace()
+      .replace(): Unit
   }
 
   def setupLspLogger(
@@ -131,7 +131,7 @@ object MetalsLogger {
           minimumLevel = Some(logLevel(config.loglevel)),
           modifiers = List(MetalsFilter()),
         )
-        .replace()
+        .replace(): Unit
     }
   }
 
@@ -157,7 +157,7 @@ object MetalsLogger {
           StandardCopyOption.REPLACE_EXISTING,
           StandardCopyOption.ATOMIC_MOVE,
         )
-        limitKeptBackupLogs(workspaceFolder, config.maxLogBackups)
+        limitKeptBackupLogs(workspaceFolder, config.maxLogBackups): Unit
       }
     } catch {
       case NonFatal(t) =>

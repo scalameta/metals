@@ -53,7 +53,7 @@ final class ReferenceProvider(
   def addIdentifiers(file: AbsolutePath, set: Iterable[String]): Unit =
     buildTargets
       .inverseSources(file)
-      .map(id => identifierIndex.addIdentifiers(file, id, set))
+      .foreach(id => identifierIndex.addIdentifiers(file, id, set))
 
   def didChange(
       path: AbsolutePath,
@@ -67,7 +67,7 @@ final class ReferenceProvider(
         case Some(entry) if !entry.isStale => Some(entry.asStale)
         case optEntry => optEntry
       }
-    }
+    }: Unit
   }
 
   type SymbolName = String
@@ -85,7 +85,7 @@ final class ReferenceProvider(
     if (change != 0)
       workspaceMemberPriority.updateWith(symbol) { priority =>
         Some(priority.getOrElse(0) + change)
-      }
+      }: Unit
   }
 
   override def onDelete(file: AbsolutePath): Unit = {
@@ -96,7 +96,7 @@ final class ReferenceProvider(
             updateWorkspaceMemberPriority(symbol, -1)
         }
     }
-    index.remove(file.toNIO)
+    index.remove(file.toNIO): Unit
   }
 
   override def onChange(docs: TextDocuments, file: AbsolutePath): Unit = {
@@ -137,7 +137,7 @@ final class ReferenceProvider(
             -shift,
           )
       }
-    }
+    }: Unit
   }
 
   def referencesForWildcardImport(
@@ -240,7 +240,7 @@ final class ReferenceProvider(
                           .getOrElse("")
                       ),
                     )
-                  )
+                  ): Unit
               }
               ReferencesResult(occurrence.symbol, locations)
             }
@@ -734,9 +734,9 @@ class Lock {
   private val completedPromise = Promise[Unit]()
 
   def isCancelled = cancelPromise.isCompleted
-  def complete(): Unit = completedPromise.trySuccess(())
+  def complete(): Unit = completedPromise.trySuccess(()): Unit
   def cancelAndWaitUntilCompleted(): Future[Unit] = {
-    cancelPromise.trySuccess(())
+    cancelPromise.trySuccess(()): Unit
     completedPromise.future
   }
 }

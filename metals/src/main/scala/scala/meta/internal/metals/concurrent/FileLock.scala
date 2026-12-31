@@ -36,7 +36,7 @@ object FileLock {
             else if (lock.writeLock - 1 == 0) null
             else lock.copy(writeLock = lock.writeLock - 1)
           },
-        )
+        ): Unit
       }
     }
   }
@@ -59,7 +59,7 @@ object FileLock {
       try {
         f()
       } finally {
-        jarLocks.remove(dir)
+        jarLocks.remove(dir): Unit
       }
 
   }

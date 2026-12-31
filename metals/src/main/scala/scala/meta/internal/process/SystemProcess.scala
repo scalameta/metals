@@ -113,7 +113,7 @@ object SystemProcess {
       // `out` is caller-owned, so it is released by flushing
       given flushSink: Releasable[OutputStream] = _.flush()
       spawnReader(name)(
-        Using.resource(stream)(in => Using.resource(out)(in.transferTo))
+        Using.resource(stream)(in => Using.resource(out)(in.transferTo)): Unit
       )
     }
 
@@ -172,9 +172,9 @@ object SystemProcess {
 
   private def destroyTree(ps: Process, forcibly: Boolean): Unit = {
     ps.toHandle.descendants().forEach { handle =>
-      if (forcibly) handle.destroyForcibly() else handle.destroy()
+      if (forcibly) handle.destroyForcibly(): Unit else handle.destroy(): Unit
     }
-    if (forcibly) ps.destroyForcibly() else ps.destroy()
+    if (forcibly) ps.destroyForcibly(): Unit else ps.destroy(): Unit
   }
 
   val Failed: SystemProcess =

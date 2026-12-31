@@ -127,7 +127,7 @@ final class TestServer(
     val serverStarted = Promise[Unit]()
     val clientConnection = Future {
       scribe.debug(s"Firing up test server at $port. Waiting for client...")
-      serverStarted.trySuccess(())
+      serverStarted.trySuccess(()): Unit
       server.accept()
     }
 
@@ -147,7 +147,7 @@ final class TestServer(
             _ <- Try(is.close())
             _ <- Try(os.close())
             _ <- Try(socket.close())
-          } yield {
+          } {
             alreadyClosed = false
           }
           ()

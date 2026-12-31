@@ -92,7 +92,7 @@ class ModuleStatus(
       buildTarget <- serviceForPath(absPath).buildTargets.inverseSources(
         absPath
       )
-    } yield {
+    } {
       reports.compute(
         buildTarget,
         (_, oldReports) =>

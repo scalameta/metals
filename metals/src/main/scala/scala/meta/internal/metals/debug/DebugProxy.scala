@@ -107,23 +107,23 @@ private[debug] final class DebugProxy(
       workDoneProgress.trackFuture(
         "Initializing debugger",
         initialized.future,
-      )
+      ): Unit
       clientAdapter = ClientConfigurationAdapter.initialize(args, sourceMapper)
       server.send(request)
     case request @ LaunchRequest(debugMode) =>
       this.debugMode = debugMode
       server.send(request)
     case request @ DisconnectRequest(args) if args.getRestart() =>
-      initialized.trySuccess(())
+      initialized.trySuccess(()): Unit
       // set the status first, since the server can kill the connection
-      exitStatus.trySuccess(Restarted)
+      exitStatus.trySuccess(Restarted): Unit
       outputTerminated = true
       server.send(request)
     case request @ DisconnectRequest(_) =>
-      initialized.trySuccess(())
+      initialized.trySuccess(()): Unit
       server.send(request)
     case request @ TerminateRequest(_) =>
-      initialized.trySuccess(())
+      initialized.trySuccess(()): Unit
       server.send(request)
     case request @ SetBreakpointRequest(_) if debugMode == DebugMode.Disabled =>
       // ignore breakpoints when not debugging
@@ -205,7 +205,7 @@ private[debug] final class DebugProxy(
           5,
           TimeUnit.SECONDS,
           Some("completing the completions request"),
-        )
+        ): Unit
 
     case HotCodeReplace(req) =>
       scribe.info("Hot code replace triggered")
@@ -283,7 +283,7 @@ private[debug] final class DebugProxy(
       }
       client.consume(response)
     case message @ ErrorOutputNotification(output) =>
-      initialized.trySuccess(())
+      initialized.trySuccess(()): Unit
       client.consume(addStackTraceFileLocation(message, output))
     case message @ OutputNotification(output) if stripColor =>
       val raw = output.getOutput()
@@ -297,7 +297,7 @@ private[debug] final class DebugProxy(
       message.setParams(modifyLocationInTests(testResult).toJson)
       client.consume(message)
     case message =>
-      initialized.trySuccess(())
+      initialized.trySuccess(()): Unit
       client.consume(message)
   }
 
@@ -359,9 +359,9 @@ private[debug] final class DebugProxy(
 
   def cancel(): Unit = {
     if (cancelled.compareAndSet(false, true)) {
-      initialized.trySuccess(())
+      initialized.trySuccess(()): Unit
       scribe.info(s"Canceling debug proxy for [$sessionName]")
-      exitStatus.trySuccess(Terminated)
+      exitStatus.trySuccess(Terminated): Unit
       Cancelable.cancelAll(List(client, server))
     }
   }

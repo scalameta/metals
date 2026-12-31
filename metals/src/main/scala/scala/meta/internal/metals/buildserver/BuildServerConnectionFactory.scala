@@ -122,9 +122,9 @@ abstract class BuildServerConnectionFactory(
       // since the `buildTarget/compile` request with empty targets results in an error
       val ping: () => Unit =
         if (serverName == BloopServers.name || ScalaCli.names(serverName))
-          () => server.workspaceBuildTargets()
+          () => server.workspaceBuildTargets(): Unit
         else
-          () => server.buildTargetCompile(new CompileParams(Nil.asJava))
+          () => server.buildTargetCompile(new CompileParams(Nil.asJava)): Unit
 
       val optServerLivenessMonitor =
         for {
@@ -170,7 +170,7 @@ abstract class BuildServerConnectionFactory(
         .wrapMessages(wrapper(_))
         .create()
     val listening = launcher.startListening()
-    val stopListening = Cancelable(() => listening.cancel(false))
+    val stopListening = Cancelable(() => listening.cancel(false): Unit)
     (launcher.getRemoteProxy, stopListening, requestMonitorOpt)
   }
 

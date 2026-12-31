@@ -10,7 +10,7 @@ object StringCase {
       m.appendReplacement(
         sb,
         s"${m.group().charAt(1).toUpper}${m.group().substring(2)}",
-      )
+      ): Unit
     }
     m.appendTail(sb)
     sb.toString
@@ -20,7 +20,7 @@ object StringCase {
     val m = Camel.pattern.matcher(camel)
     val sb = new StringBuffer
     while (m.find()) {
-      m.appendReplacement(sb, "-" + m.group().toLowerCase())
+      m.appendReplacement(sb, "-" + m.group().toLowerCase()): Unit
     }
     m.appendTail(sb)
     sb.toString

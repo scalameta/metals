@@ -226,8 +226,8 @@ trait CommonMtagsEnrichments {
       }
     }
 
-    def createDirectories(): Path =
-      Files.createDirectories(path.dealias)
+    def createDirectories(): Unit =
+      Files.createDirectories(path.dealias): Unit
 
     def writeText(text: String): Unit = {
       path.getParent.createDirectories()

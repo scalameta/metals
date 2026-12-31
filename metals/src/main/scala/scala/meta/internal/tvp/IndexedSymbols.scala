@@ -55,7 +55,7 @@ class IndexedSymbols(
   ]
 
   def onChange(in: AbsolutePath): Unit = {
-    workspaceCache.remove(in)
+    workspaceCache.remove(in): Unit
   }
 
   def reset(): Unit = {
@@ -218,7 +218,7 @@ class IndexedSymbols(
               jarSymbols.put(
                 toplevel.definitionSymbol.value,
                 Right(children),
-              )
+              ): Unit
               children
 
             /* If this is further down we don't need to resolve it yet as
@@ -243,7 +243,7 @@ class IndexedSymbols(
             jarSymbols.put(
               toplevelOnly.definitionSymbol.value,
               Right(allSymbols),
-            )
+            ): Unit
             allSymbols.iterator
           case Some(Right(calculated)) =>
             calculated.iterator

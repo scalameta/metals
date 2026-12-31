@@ -144,7 +144,7 @@ object GitVCS {
               FileVisitResult.CONTINUE
             }
           },
-        )
+        ): Unit
       }
     }
     result.result()
@@ -252,7 +252,7 @@ object GitVCS {
             Files.write(
               jarMetaFile.toNIO,
               currentMeta.getBytes(StandardCharsets.UTF_8),
-            )
+            ): Unit
           }
         }
       } catch {

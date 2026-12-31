@@ -177,9 +177,9 @@ class StacktraceAnalyzer(
                   format,
                 ),
                 line.substring(line.indexOf("at ") + 3),
-              )
+              ): Unit
           case None =>
-            builder.raw(line)
+            builder.raw(line): Unit
         }
         builder.raw("<br>")
       }

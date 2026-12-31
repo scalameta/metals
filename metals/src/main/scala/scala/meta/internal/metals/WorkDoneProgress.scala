@@ -39,7 +39,7 @@ abstract class BaseWorkDoneProgress extends ProgressBars {
       timeout: Option[ProgressTimeout] = None,
   ): (Task, Future[Token])
 
-  def endProgress(token: Future[Token]): Future[Unit]
+  def endProgress(token: Future[Token]): Unit
 
   def trackFuture[T](
       message: String,
@@ -70,8 +70,7 @@ object EmptyWorkDoneProgress extends BaseWorkDoneProgress {
   ): ProgressBars.ProgressBar = EmptyProgressBar
   override def end(progressBar: ProgressBars.ProgressBar): Unit = ()
   override def trackBlocking[T](message: String)(thunk: => T): T = thunk
-  override def endProgress(token: Future[Token]): Future[Unit] =
-    Future.successful(())
+  override def endProgress(token: Future[Token]): Unit = ()
   def startProgress(
       message: String,
       withProgress: Boolean,
@@ -270,20 +269,19 @@ class WorkDoneProgress(
   def notifyProgress(token: Token): Unit = {
     val task = taskMap.getOrDefault(token, Task.empty(time))
     if (task.showTimer) notifyProgress(token, task)
-    else Future.successful(())
   }
 
   private def endTask(task: Task, token: Future[Token]): Unit = {
     task.wasFinished.set(true)
     endProgress(token)
-    taskMap.remove(token)
+    taskMap.remove(token): Unit
   }
 
   private def notifyProgress(token: Token, task: Task): Unit = {
     // make sure we don't update if a task was finished
     if (task.wasFinished.get()) {
       endProgress(Future.successful(token))
-      taskMap.remove(token)
+      taskMap.remove(token): Unit
     } else {
       task.timedOut() match {
         case Some(timeout) =>
@@ -306,7 +304,7 @@ class WorkDoneProgress(
     }
   }
 
-  override def endProgress(token: Future[Token]): Future[Unit] =
+  override def endProgress(token: Future[Token]): Unit =
     token
       .map { token =>
         val task = taskMap.remove(token)
@@ -325,7 +323,7 @@ class WorkDoneProgress(
         // no such value in the task map, task already ended or cancelled
         case NonFatal(e) =>
           scribe.error("Could not end a progress task", e)
-      }
+      }: Unit
 
   def trackProgressFuture[T](
       message: String,
@@ -391,7 +389,7 @@ class WorkDoneProgress(
 
   override def cancel(): Unit = {
     if (scheduledFuture != null) {
-      scheduledFuture.cancel(false)
+      scheduledFuture.cancel(false): Unit
     }
   }
 }

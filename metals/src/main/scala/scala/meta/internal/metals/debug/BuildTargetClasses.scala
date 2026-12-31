@@ -79,7 +79,7 @@ final class BuildTargetClasses(
     )
 
   override def onChange(docs: TextDocuments, path: AbsolutePath): Unit = {
-    onChangeAsync(docs, path).ignoreValue
+    onChangeAsync(docs, path): Unit
   }
 
   def onChangeAsync(docs: TextDocuments, path: AbsolutePath): Future[Unit] = {
@@ -94,7 +94,7 @@ final class BuildTargetClasses(
   }
 
   override def onDelete(path: AbsolutePath): Unit = {
-    bazelTestClassCache.remove(path)
+    bazelTestClassCache.remove(path): Unit
   }
   override def reset(): Unit = {
     bazelTestClassCache.clear()
@@ -106,7 +106,7 @@ final class BuildTargetClasses(
   }
 
   def invalidate(target: b.BuildTargetIdentifier): Unit = {
-    index.put(target, new Classes)
+    index.put(target, new Classes): Unit
   }
 
   def clear(): Unit = {
@@ -612,7 +612,7 @@ final class BuildTargetClasses(
       testClasses: List[(String, TestSymbolInfo)],
   ): Unit = {
     if (testClasses.nonEmpty) {
-      bazelTestClassCache.put(path, testClasses)
+      bazelTestClassCache.put(path, testClasses): Unit
       val targetIds = buildTargets.inverseSourcesAll(path)
       for {
         targetId <- targetIds
@@ -1288,10 +1288,10 @@ object BuildTargetClasses {
       _candidateTestClasses.readOnlySnapshot()
 
     def putMainClass(s: Symbol, cl: b.ScalaMainClass): Unit =
-      _mainClasses.put(s, cl)
+      _mainClasses.put(s, cl): Unit
 
     def putTestClass(s: Symbol, info: TestSymbolInfo): Unit =
-      _testClasses.put(s, info)
+      _testClasses.put(s, info): Unit
 
     def putTestClass(
         s: Symbol,
@@ -1299,16 +1299,16 @@ object BuildTargetClasses {
         sourceFile: AbsolutePath,
     ): Unit = {
       putTestClass(s, info)
-      _confirmedMbtTestClassFile.put(info.fullyQualifiedName, sourceFile)
+      _confirmedMbtTestClassFile.put(info.fullyQualifiedName, sourceFile): Unit
     }
 
     private def appendValues[K, V](
         trie: TrieMap[K, Seq[V]]
-    )(key: K, values: Seq[V]) = {
+    )(key: K, values: Seq[V]): Unit = {
       trie.updateWith(key) {
         case None => Some(values)
         case Some(oldValues) => Some(oldValues ++ values)
-      }
+      }: Unit
     }
 
     def appendCandidateMainClasses(
@@ -1328,13 +1328,13 @@ object BuildTargetClasses {
     def clearCandidateMainClasses(
         sourceFile: AbsolutePath
     ): Unit = {
-      _candidateMainClasses.remove(sourceFile)
+      _candidateMainClasses.remove(sourceFile): Unit
     }
 
     def clearCandidateTestClasses(
         sourceFile: AbsolutePath
     ): Unit = {
-      _candidateTestClasses.remove(sourceFile)
+      _candidateTestClasses.remove(sourceFile): Unit
     }
   }
 }

@@ -138,7 +138,7 @@ abstract class MetalsLspService(
   def focusedDocument: Option[AbsolutePath] = getFocusedDocument()
   def shellRunner: ShellRunner
 
-  def refreshTestSuites(): Unit = testProvider.refreshTestSuites.apply(())
+  def refreshTestSuites(): Unit = testProvider.refreshTestSuites.apply(()): Unit
   @volatile
   var userConfig: UserConfiguration = initialUserConfig
   private val mbtJsonPath = folder.resolve(".metals/mbt.json")
@@ -414,7 +414,7 @@ abstract class MetalsLspService(
     metrics = metrics,
     mtags = () => mtags,
     progress = workDoneProgress,
-    onIndexingDone = restartFallbackCompilers,
+    onIndexingDone = () => restartFallbackCompilers(): Unit,
     fallbackClasspaths = () => compilers.fallbackClasspaths,
     sleeper = sleeper,
     indexFilters = MbtIndexFilter.allFilters,
@@ -636,7 +636,7 @@ abstract class MetalsLspService(
         folder.filename.toString,
         sh,
       )
-    )
+    ): Unit
 
   val mbtReferenceProvider = new MbtReferenceProvider(
     mbtSymbolSearch,
@@ -877,7 +877,7 @@ abstract class MetalsLspService(
       workspace <- Option(capabilities.getWorkspace)
       didChangeWatchedFiles <- Option(workspace.getDidChangeWatchedFiles)
       if didChangeWatchedFiles.getDynamicRegistration
-    } yield {
+    } {
       languageClient.registerCapability(
         new RegistrationParams(
           List(
@@ -938,7 +938,7 @@ abstract class MetalsLspService(
     excludedPackageHandler = ExcludedPackagesHandler.fromUserConfiguration(
       userConfig.excludedPackages.getOrElse(Nil)
     )
-    userConfigPromise.trySuccess(())
+    userConfigPromise.trySuccess(()): Unit
     old
   }
 
@@ -946,7 +946,7 @@ abstract class MetalsLspService(
     val old = setUserConfig(newConfig)
 
     if (old.workspaceSymbolProvider != newConfig.workspaceSymbolProvider) {
-      Future(mbtSymbolSearch.onReindex())
+      Future(mbtSymbolSearch.onReindex()): Unit
     }
 
     if (
@@ -955,7 +955,7 @@ abstract class MetalsLspService(
     ) {
       Future {
         mbt2.recompileTurbineClasspath()
-      }
+      }: Unit
     }
 
     if (userConfig.excludedPackages != old.excludedPackages) {
@@ -997,7 +997,7 @@ abstract class MetalsLspService(
       .getOrElse(Future.unit)
 
     // Update md5 fingerprint from file contents on disk
-    fingerprints.add(path, FileIO.slurp(path, charset))
+    fingerprints.add(path, FileIO.slurp(path, charset)): Unit
     // Update in-memory buffer contents from LSP client
     buffers.put(
       path,
@@ -2107,8 +2107,8 @@ abstract class MetalsLspService(
 
   protected def importAfterScalaCliChanges(
       servers: Iterable[ScalaCli]
-  ): Iterable[Unit] =
-    servers.map { server =>
+  ): Unit =
+    servers.foreach { server =>
       server
         .importBuild()
         .onComplete {
@@ -2190,7 +2190,7 @@ abstract class MetalsLspService(
       testProvider,
     )
   )
-  buildClient.registerLogForwarder(debugProvider)
+  buildClient.registerLogForwarder(debugProvider): Unit
 
   private def afterCompilationFinished[T](
       params: DebugDiscoveryParams

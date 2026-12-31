@@ -89,7 +89,7 @@ class TurbineClasspathFileManager(
           packageNames,
           isAddedBinaryName,
         ) { obj =>
-          objects.add(obj)
+          objects.add(obj): Unit
         }
         cp.symbolsByPackage.get(turbinePackageName) match {
           case None =>
@@ -107,7 +107,7 @@ class TurbineClasspathFileManager(
                     binaryName,
                     () => bytes,
                   )
-                  objects.add(obj)
+                  objects.add(obj): Unit
                 }
               }
             }
@@ -117,7 +117,7 @@ class TurbineClasspathFileManager(
           packageNames,
           isAddedBinaryName,
         ) { obj =>
-          objects.add(obj)
+          objects.add(obj): Unit
         }
         objects
       case StandardLocation.SOURCE_PATH =>
@@ -125,7 +125,7 @@ class TurbineClasspathFileManager(
         val isAddedFileName = new ju.HashSet[String]()
         def add(obj: JavaFileObject): Unit = {
           if (isAddedFileName.add(obj.getName())) {
-            objects.add(obj)
+            objects.add(obj): Unit
           }
         }
         listSourcepath(packageName).forEach(add)

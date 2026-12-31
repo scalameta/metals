@@ -114,7 +114,7 @@ object ProtoGeneratedJavaFiles {
       !file.exists || MD5.compute(file.toNIO) != MD5.compute(content)
     if (changed) {
       Files.createDirectories(file.toNIO.getParent)
-      Files.write(file.toNIO, content.getBytes(StandardCharsets.UTF_8))
+      Files.write(file.toNIO, content.getBytes(StandardCharsets.UTF_8)): Unit
     }
   }
 }

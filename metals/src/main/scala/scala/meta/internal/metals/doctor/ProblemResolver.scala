@@ -62,7 +62,7 @@ class ProblemResolver(
     for {
       target <- scalaTargets
       issue <- findProblem(target)
-    } yield {
+    } {
       issue match {
         case UnsupportedScalaVersion(version) => unsupportedVersions += version
         case DeprecatedScalaVersion(version) => deprecatedVersions += version

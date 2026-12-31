@@ -269,7 +269,7 @@ object ScalatestTestFinder {
         // gather name part from describe
         case Term.Apply.After_4_6_0(Term.Apply.After_4_6_0(Term.Name("describe") | Term.Name("ignore"), Term.ArgClause((prefix: Lit.String) :: Nil, _)), Term.ArgClause((block: Term.Block) :: Nil, _)) =>
         // format: on
-          (acc, sharedPrefix :+ prefix.value)
+          (acc, sharedPrefix :+ prefix.value): Unit
           loop(block.stats, sharedPrefix :+ prefix.value, acc)
 
         // format: off

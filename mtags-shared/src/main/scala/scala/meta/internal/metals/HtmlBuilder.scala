@@ -16,7 +16,7 @@ final class HtmlBuilder() {
   def render: String = sb.toString
   override def toString: String = render
 
-  def section(title: String, content: HtmlBuilder => Unit): HtmlBuilder = {
+  def section(title: String, content: HtmlBuilder => Any): HtmlBuilder = {
     element(
       "section",
       "class='container with-title' style='margin-bottom: .75rem'"
@@ -30,7 +30,7 @@ final class HtmlBuilder() {
       headElems: List[String] = Nil,
       bodyAttributes: String = ""
   )(
-      body: HtmlBuilder => Unit
+      body: HtmlBuilder => Any
   ): HtmlBuilder = this
     .raw("<!DOCTYPE html>")
     .element("html")(
@@ -48,7 +48,7 @@ final class HtmlBuilder() {
 
   def unorderedList[T](
       iterable: Iterable[T]
-  )(fn: T => Unit): HtmlBuilder = {
+  )(fn: T => Any): HtmlBuilder = {
     sb.append("<ul>")
     iterable.foreach { item =>
       sb.append("<li>")
@@ -71,7 +71,7 @@ final class HtmlBuilder() {
     raw("</br>").text(p.toAbsolutePath.toString())
   }
 
-  def call(fn: HtmlBuilder => Unit): HtmlBuilder = {
+  def call(fn: HtmlBuilder => Any): HtmlBuilder = {
     fn(this)
     this
   }
@@ -87,7 +87,7 @@ final class HtmlBuilder() {
   def element(
       name: String,
       attr: String = ""
-  )(fn: HtmlBuilder => Unit): this.type = {
+  )(fn: HtmlBuilder => Any): this.type = {
     sb.append("<")
       .append(name)
       .append(" ")
@@ -112,7 +112,7 @@ final class HtmlBuilder() {
       .append("</a>")
     this
   }
-  def optionally(condition: Boolean)(fn: HtmlBuilder => Unit): this.type = {
+  def optionally(condition: Boolean)(fn: HtmlBuilder => Any): this.type = {
     if (condition) fn(this)
     this
   }

@@ -117,7 +117,7 @@ object DownloadDependencies {
         else throw new Exception(s"Unexpected cache path: $p")
       val target = destinationPath.resolve(relative)
       if (!Files.exists(target.toNIO.getParent))
-        Files.createDirectories(target.toNIO.getParent)
+        Files.createDirectories(target.toNIO.getParent): Unit
       if (Files.exists(target.toNIO)) {
         println(s"Skipping $p, already exists at $target")
       } else {

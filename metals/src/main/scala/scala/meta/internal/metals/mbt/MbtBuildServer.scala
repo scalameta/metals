@@ -156,7 +156,7 @@ final class MbtBuildServer(
                 ) {
                   matchedFiles
                     .getOrElseUpdate(target.id, mutable.LinkedHashSet.empty)
-                    .add(file)
+                    .add(file): Unit
                 }
               }
             }
@@ -282,7 +282,7 @@ final class MbtBuildServer(
         ok
       }
     if (srcJars.nonEmpty)
-      GitVCS.lsFilesFromSrcJars(srcJars, workspace, extractOnly = true)
+      GitVCS.lsFilesFromSrcJars(srcJars, workspace, extractOnly = true): Unit
   }
   override def buildTargetInverseSources(
       params: InverseSourcesParams
@@ -336,13 +336,13 @@ final class MbtBuildServer(
     val result = new CompletableFuture[CompileResult]()
     debugStarter match {
       case None =>
-        result.complete(new CompileResult(StatusCode.OK))
+        result.complete(new CompileResult(StatusCode.OK)): Unit
       case Some(starter) =>
         val targets = params.getTargets.asScala.toSeq.flatMap { id =>
           importedBuildTargets.find(_.id == id)
         }
         if (targets.isEmpty) {
-          result.complete(new CompileResult(StatusCode.OK))
+          result.complete(new CompileResult(StatusCode.OK)): Unit
         } else {
           val cancel = cancellationOf(result)
           val futures = targets.map { target =>
@@ -364,7 +364,7 @@ final class MbtBuildServer(
             .recover { case ex =>
               scribe.error("MBT compile failed", ex)
               result.complete(new CompileResult(StatusCode.ERROR))
-            }
+            }: Unit
         }
     }
     result
@@ -761,7 +761,7 @@ final class MbtBuildServer(
   ): Promise[Unit] = {
     val cancel = Promise[Unit]()
     result.whenComplete { (_, _) =>
-      if (result.isCancelled) cancel.trySuccess(())
+      if (result.isCancelled) cancel.trySuccess(()): Unit
     }
     cancel
   }

@@ -144,7 +144,7 @@ class ProjectMetalsLspService(
           buildTargets,
           fileWatchFilter,
           params => {
-            didChangeWatchedFiles(params)
+            didChangeWatchedFiles(params): Unit
           },
         )
       )
@@ -865,7 +865,7 @@ class ProjectMetalsLspService(
       newConfig: UserConfiguration
   ): Future[Unit] = {
     val old = userConfig
-    super.onUserConfigUpdate(newConfig)
+    super.onUserConfigUpdate(newConfig): Unit
     val startMcp =
       if (
         newConfig.startMcpServer && newConfig.startMcpServer != old.startMcpServer
@@ -1030,7 +1030,7 @@ class ProjectMetalsLspService(
       .current()
       .map(_.projectRoot)
       .toList match {
-      case Nil => formattingProvider.validateWorkspace(folder)
+      case Nil => formattingProvider.validateWorkspace(folder): Unit
       case paths =>
         paths.foreach(
           formattingProvider.validateWorkspace(_)

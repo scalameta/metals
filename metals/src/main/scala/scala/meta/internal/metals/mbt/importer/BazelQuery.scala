@@ -168,10 +168,10 @@ case class BazelQuery(
           if (trimmed.nonEmpty) {
             errLines.synchronized {
               if (errLines.size >= MaxCapturedStderrLines) {
-                errLines.dequeue()
+                errLines.dequeue(): Unit
               }
               errLines.enqueue(trimmed)
-            }
+            }: Unit
           }
         },
       )
@@ -181,7 +181,7 @@ case class BazelQuery(
           Try {
             // Just ignore the possible error; we will have a second attempt to delete the file upon the VM exit
             queryFile.foreach(Files.delete)
-          }
+          }: Unit
           result
         }
       }

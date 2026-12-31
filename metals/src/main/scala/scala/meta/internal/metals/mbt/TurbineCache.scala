@@ -143,7 +143,7 @@ class TurbineCache(
               val binaryName = name.stripSuffix(".class")
               val sym = new ClassSymbol(binaryName)
               symbolsBuilder.add(sym)
-              bytesBuilder.put(binaryName, entry.data())
+              bytesBuilder.put(binaryName, entry.data()): Unit
             }
           }
         }

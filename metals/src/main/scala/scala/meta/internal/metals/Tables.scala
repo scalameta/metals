@@ -48,7 +48,7 @@ final class Tables(
           e,
         )
 
-        RecursivelyDelete(workspace.resolve(Directories.readonly))
+        RecursivelyDelete(workspace.resolve(Directories.readonly)): Unit
         inMemoryConnection()
     }
   }

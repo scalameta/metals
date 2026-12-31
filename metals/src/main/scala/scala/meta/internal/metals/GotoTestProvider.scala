@@ -79,7 +79,7 @@ class GotoTestProvider(
               Messages.noTestClassFound(className)
             )
           case (_, location, _) :: Nil =>
-            gotoLocation(location)
+            gotoLocation(location): Unit
           case multiple =>
             showQuickPick(multiple)
         }

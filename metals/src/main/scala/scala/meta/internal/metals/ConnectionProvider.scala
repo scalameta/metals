@@ -158,7 +158,7 @@ class ConnectionProvider(
   }
 
   def fullConnect(): Future[Unit] = {
-    buildTools.initialize()
+    buildTools.initialize(): Unit
     workDoneProgress.trackProgressFuture(
       "Sync",
       progress =>
@@ -424,13 +424,12 @@ class ConnectionProvider(
           },
       )
     } yield {
-      buildServerPromise.trySuccess(())
+      buildServerPromise.trySuccess(()): Unit
       change
     }
 
-  private def maybeChooseServer(name: String, alreadySelected: Boolean): Any =
-    if (alreadySelected) Future.successful(())
-    else tables.buildServers.chooseServer(name)
+  private def maybeChooseServer(name: String, alreadySelected: Boolean): Unit =
+    if (!alreadySelected) tables.buildServers.chooseServer(name)
 
   private def reloadWorkspaceAndIndex(
       forceRefresh: Boolean,
@@ -551,8 +550,8 @@ class ConnectionProvider(
         while (iter.hasNext()) {
           val curr = iter.next()
           request.cancelCompare(curr.request) match {
-            case TakeOver => curr.cancel()
-            case Yield => info.cancel()
+            case TakeOver => curr.cancel(): Unit
+            case Yield => info.cancel(): Unit
             case _ =>
           }
         }
@@ -560,7 +559,7 @@ class ConnectionProvider(
         // maybe cancel ongoing
         currentRequest.foreach(ongoing =>
           if (request.cancelCompare(ongoing.request) == TakeOver) {
-            ongoing.cancel()
+            ongoing.cancel(): Unit
             languageClient.cancelRequest(
               ConnectionProvider.ConnectRequestCancelationGroup
             )
@@ -610,8 +609,8 @@ class ConnectionProvider(
         result.future.onComplete { res =>
           res match {
             case Failure(MetalsCancelException) =>
-              request.promise.trySuccess(BuildChange.Cancelled)
-            case _ => request.promise.tryComplete(res)
+              request.promise.trySuccess(BuildChange.Cancelled): Unit
+            case _ => request.promise.tryComplete(res): Unit
           }
           currentRequest = None
           pollAndConnect(progress)
@@ -916,7 +915,7 @@ class ConnectionProvider(
         }
         .flatMap(compileAllOpenFiles(_).withInterrupt)
         .map { res =>
-          buildServerPromise.trySuccess(())
+          buildServerPromise.trySuccess(()): Unit
           res
         }
     }

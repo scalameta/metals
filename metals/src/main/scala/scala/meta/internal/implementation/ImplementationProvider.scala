@@ -74,7 +74,7 @@ final class ImplementationProvider(
   }
 
   override def onDelete(path: AbsolutePath): Unit = {
-    implementationsInPath.remove(path.toNIO)
+    implementationsInPath.remove(path.toNIO): Unit
   }
 
   override def onChange(docs: TextDocuments, path: AbsolutePath): Unit = {
@@ -82,7 +82,7 @@ final class ImplementationProvider(
       implementationsInPath.compute(
         path.toNIO,
         { (_, _) => computeInheritance(docs) },
-      )
+      ): Unit
   }
 
   def addTypeHierarchy(results: List[IndexingResult]): Unit = for {
@@ -113,13 +113,13 @@ final class ImplementationProvider(
         val update = createUpdate(
           ClassLocation(overridesSymbol, Some(path.toNIO))
         )
-        implementationsInDependencySources.compute(symbol, update(_, _))
+        implementationsInDependencySources.compute(symbol, update(_, _)): Unit
       case UnresolvedOverriddenSymbol(name) =>
         val update =
           createUpdate(
             ClassLocation(overridesSymbol, Some(path.toNIO))
           )
-        implementationsInDependencySources.compute(name, update(_, _))
+        implementationsInDependencySources.compute(name, update(_, _)): Unit
     }
   }
 
@@ -187,7 +187,8 @@ final class ImplementationProvider(
               .toSet
 
         if (sourceFiles.isEmpty) {
-          rc.unsanitized()
+          rc
+            .unsanitized()
             .create(() =>
               Report(
                 "missing-definition",
@@ -197,7 +198,7 @@ final class ImplementationProvider(
                 s"missing def: $dealisedSymbol",
                 path = Optional.of(source.toURI),
               )
-            )
+            ): Unit
         }
 
         val isWorkspaceSymbol =
@@ -438,7 +439,7 @@ final class ImplementationProvider(
   private def semanticdbForJarFile(fileSource: AbsolutePath) = {
     val dialect =
       ScalaVersions.dialectForDependencyJar(fileSource, buildTargets)
-    FileIO.slurp(fileSource, StandardCharsets.UTF_8)
+    FileIO.slurp(fileSource, StandardCharsets.UTF_8): Unit
     val textDocument = mtags().index(fileSource, dialect)
     textDocument
   }
@@ -454,7 +455,7 @@ final class ImplementationProvider(
         symbol: String,
         currentPath: Option[Path],
     ): Future[Set[ClassLocation]] = {
-      visited.add(symbol)
+      visited.add(symbol): Unit
       scribe.debug(s"searching for implementations for symbol $symbol")
       val directImplementations =
         classContext

@@ -95,7 +95,7 @@ final class FormattingProvider(
             conf.toNIO,
             Paths.get("Main.scala"),
             "object Main  {}",
-          )
+          ): Unit
         } catch {
           case e: DownloadingArtifactsError =>
             downloadScalafmtDependencies(conf)
@@ -461,7 +461,7 @@ final class FormattingProvider(
                 Files.write(
                   configPath.toNIO,
                   updatedText.getBytes(StandardCharsets.UTF_8),
-                )
+                ): Unit
               } else if (item == Messages.notNow) {
                 tables.dismissedNotifications.UpdateScalafmtConf
                   .dismiss(24, TimeUnit.HOURS)
@@ -517,7 +517,7 @@ final class FormattingProvider(
         scribe.error(s"scalafmt: $file: $message")
         scalafmtConf(projectRoot) match {
           case Some(conf) if file == conf.toNIO =>
-            downloadingScalafmt.trySuccess(())
+            downloadingScalafmt.trySuccess(()): Unit
             if (message.contains("failed to resolve Scalafmt version")) {
               client.showMessage(
                 MissingScalafmtVersion.failedToResolve(message)
@@ -546,7 +546,7 @@ final class FormattingProvider(
       }
 
       override def error(file: Path, e: Throwable): Unit = {
-        downloadingScalafmt.trySuccess(())
+        downloadingScalafmt.trySuccess(()): Unit
         e match {
           case p: PositionException =>
             statusBar.addMessage(
@@ -564,7 +564,7 @@ final class FormattingProvider(
       }
 
       override def parsedConfig(config: Path, scalafmtVersion: String): Unit = {
-        downloadingScalafmt.trySuccess(())
+        downloadingScalafmt.trySuccess(()): Unit
         clearDiagnostics(AbsolutePath(config))
       }
 
@@ -582,12 +582,12 @@ final class FormattingProvider(
         new OutputStreamWriter(downloadOutputStream())
 
       def downloadOutputStream(): OutputStream = {
-        downloadingScalafmt.trySuccess(())
+        downloadingScalafmt.trySuccess(()): Unit
         downloadingScalafmt = Promise()
         workDoneProgress.trackFuture(
           "Loading Scalafmt",
           downloadingScalafmt.future,
-        )
+        ): Unit
         System.out
       }
       override def downloadWriter(): PrintWriter = {

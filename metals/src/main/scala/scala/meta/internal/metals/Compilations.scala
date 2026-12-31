@@ -311,7 +311,7 @@ final class Compilations(
           () => {
             refreshTestSuites()
             if (targets.exists(buildtargetInFocus().contains)) {
-              languageClient.refreshModel()
+              languageClient.refreshModel(): Unit
             }
           },
         )
@@ -325,7 +325,7 @@ final class Compilations(
             onFirstSuccessfulCompilation(firstCompiled)
       }
 
-    CancelableFuture(result, Cancelable(() => compilation.cancel(false)))
+    CancelableFuture(result, Cancelable(() => compilation.cancel(false): Unit))
   }
 
   private def updateCompiledTargetState(result: Try[b.CompileResult]): Unit =

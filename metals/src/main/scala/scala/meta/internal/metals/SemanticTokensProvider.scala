@@ -179,7 +179,7 @@ object SemanticTokensProvider {
             toAdd
           )
           (delta0, nodesIterator0, interpolationStack0)
-      }
+      }: Unit
       buffer.toList
     }
   }

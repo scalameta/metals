@@ -42,7 +42,7 @@ class HeadDoctor(
         List(livereload, HtmlBuilder.htmlCSS),
         HtmlBuilder.bodyStyle,
       ) { html =>
-        html.section("Build targets", buildTargetsTable(_, None))
+        html.section("Build targets", buildTargetsTable(_, None)): Unit
       }
       .render
   }
@@ -121,13 +121,13 @@ class HeadDoctor(
             scribe.info(
               "Doctor was not yet started, check logs to make sure it's running"
             )
-        }
+        }: Unit
       }
     }
   }
 
   private def buildTargetsHtml(focusOnBuildTarget: Option[String]): String = {
-    doctors().map(_.buildTargetsJson())
+    doctors().map(_.buildTargetsJson()): Unit
     val html =
       new HtmlBuilder()
         .element("h1")(_.text(doctorTitle))

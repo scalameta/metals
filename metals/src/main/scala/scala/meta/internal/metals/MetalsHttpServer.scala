@@ -102,7 +102,7 @@ object MetalsHttpServer {
               }
               exchange.setStatusCode(StatusCodes.SEE_OTHER)
               exchange.getResponseHeaders.put(Headers.LOCATION, "/")
-              exchange.endExchange()
+              exchange.endExchange(): Unit
             }
           },
         )
@@ -119,10 +119,10 @@ object MetalsHttpServer {
                   command.getOrElse("<unknown command>"),
                   Collections.emptyList(),
                 )
-              )
+              ): Unit
               exchange.setStatusCode(StatusCodes.SEE_OTHER)
               exchange.getResponseHeaders.put(Headers.LOCATION, "/")
-              exchange.endExchange()
+              exchange.endExchange(): Unit
             }
           },
         )
@@ -220,7 +220,7 @@ object MetalsHttpServer {
                 "Missing query parameter file or provided value has invalid format. File should be an absolute URI"
               )
         }
-      }
+      }: Unit
     }
   }
 
@@ -258,7 +258,7 @@ object MetalsHttpServer {
             webSocketChannel: WebSocketChannel,
             channel: StreamSourceFrameChannel,
         ): Unit = {
-          openChannels.remove(webSocketChannel)
+          openChannels.remove(webSocketChannel): Unit
           super.onClose(webSocketChannel, channel)
         }
         override protected def onFullTextMessage(
@@ -269,7 +269,7 @@ object MetalsHttpServer {
             val hello =
               """{"command":"hello","protocols":["http://livereload.com/protocols/official-7"],"serverName":"mdoc"}"""
             WebSockets.sendTextBlocking(hello, channel)
-            openChannels.add(channel)
+            openChannels.add(channel): Unit
           }
         }
       })

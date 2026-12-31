@@ -149,9 +149,9 @@ class McpDebuggeeListener(verbose: Boolean) extends DebuggeeListener {
   override def onListening(address: InetSocketAddress): Unit = {}
 
   override def out(line: String): Unit =
-    if (verbose) buffer.append(line).append("\n")
+    if (verbose) buffer.append(line).append("\n"): Unit
 
-  override def err(line: String): Unit = buffer.append(line).append("\n")
+  override def err(line: String): Unit = buffer.append(line).append("\n"): Unit
 
   override def testResult(data: TestSuiteSummary): Unit =
     if (!verbose) {
@@ -182,7 +182,7 @@ class McpDebuggeeListener(verbose: Boolean) extends DebuggeeListener {
             |Execution took ${data.duration}ms
             |${testCases.length} tests, ${grouped("passed")} passed, ${grouped("failed")} failed, ${grouped("skipped")} skipped
             |""".stripMargin
-      )
+      ): Unit
     }
   def result: String = AnsiFilter()(buffer.toString())
 }

@@ -1793,7 +1793,7 @@ class WorkspaceLspService(
 
   def exit(): Unit = {
     // `shutdown` is idempotent, we can trigger it as often as we like.
-    shutdown()
+    shutdown(): Unit
     // Ensure that `shutdown` has completed before killing the process.
     // Some clients may send `exit` immediately after `shutdown` causing
     // the build server to get killed before it can clean up resources.

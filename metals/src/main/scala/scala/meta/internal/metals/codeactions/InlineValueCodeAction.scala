@@ -171,7 +171,7 @@ class InlineValueCodeAction(
                 Map(params.getTextDocument().getUri -> edits).asJava
               )
             )
-          )
+          ): Unit
         }
         ()
       }

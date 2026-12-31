@@ -764,7 +764,7 @@ object Embedded {
                   PosixFilePermission.OWNER_WRITE,
                   PosixFilePermission.OWNER_EXECUTE,
                 ).asJava,
-              )
+              ): Unit
             }
             stream.close()
           }

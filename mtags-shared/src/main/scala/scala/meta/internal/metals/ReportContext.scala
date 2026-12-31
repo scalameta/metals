@@ -104,7 +104,11 @@ class StdReporter(
   private val logger = Logger.getLogger(classOf[ReportContext].getName)
   val maybeReportsDir: Path =
     workspace.resolve(pathToReports).resolve(name)
-  private lazy val reportsDir = maybeReportsDir.createDirectories()
+  private lazy val reportsDir = {
+    val dir = maybeReportsDir.dealias
+    Files.createDirectories(dir)
+    dir
+  }
   private val limitedFilesManager =
     new LimitedFilesManager(
       maybeReportsDir,

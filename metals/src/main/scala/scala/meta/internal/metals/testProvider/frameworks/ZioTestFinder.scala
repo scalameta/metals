@@ -20,7 +20,7 @@ class ZioTestFinder(
       path: AbsolutePath,
       suiteName: FullyQualifiedName,
   ): Vector[TestCaseEntry] = {
-    path.toURI
+    path.toURI: Unit
 
     trees
       .get(path)
@@ -35,7 +35,7 @@ class ZioTestFinder(
           // Match any definition named "tests" and process its body
           case defn: Defn.Def if defn.name.value == "tests" =>
             processSpecTree(defn.body, "", testCases, path.toURI)
-        }
+        }: Unit
 
         testCases.toVector
       }

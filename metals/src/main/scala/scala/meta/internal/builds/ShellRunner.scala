@@ -125,11 +125,11 @@ class ShellRunner(
       onCancel = Some(() => {
         if (logInfo)
           scribe.info(s"user cancelled $commandRun")
-        result.trySuccess(ExitCodes.Cancel)
+        result.trySuccess(ExitCodes.Cancel): Unit
         ps.cancel
       }),
-    )
-    processFuture.map { code =>
+    ): Unit
+    processFuture.foreach { code =>
       if (logInfo)
         scribe.info(s"time: ran '$commandRun' in $elapsed")
       result.trySuccess(code)

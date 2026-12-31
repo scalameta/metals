@@ -76,7 +76,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
       ) {
         try indexWorkspace(check, progress)
         finally {
-          indexingPromise.trySuccess(())
+          indexingPromise.trySuccess(()): Unit
         }
       }
     }
@@ -143,7 +143,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
             .getTargets()
             .map(_.getId())
             .asScala
-        )
+        ): Unit
         data.addScalacOptions(
           importedBuild.scalacOptions,
           bspSession.map(_.mainConnection),
@@ -211,7 +211,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
           resetCompilers = false,
         )
       }
-    indexProviders.restartFallbackCompilers()
+    indexProviders.restartFallbackCompilers(): Unit
     val buildTargetCompilersReady =
       if (
         bspSession.exists(session =>
@@ -277,7 +277,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
         usedJars ++= indexedDependencyModules
         if (shouldFallbackToFileMbt) {
           val build = MbtBuild.fromWorkspace(indexProviders.folder)
-          indexDependencyModules(build.asBspModules, progress)
+          indexDependencyModules(build.asBspModules, progress): Unit
         }
         usedJars ++= indexDependencySources(
           buildTool.data,
@@ -300,12 +300,12 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
         new Runnable {
           override def run(): Unit = {
             if (tables.databaseExists())
-              tables.jarSymbols.deleteNotUsedTopLevels(usedJars.toArray)
+              tables.jarSymbols.deleteNotUsedTopLevels(usedJars.toArray): Unit
           }
         },
         2,
         TimeUnit.SECONDS,
-      )
+      ): Unit
 
     progress.message = "updating focused documents"
     focusedDocument.foreach { doc =>
@@ -470,7 +470,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
   ): Unit = {
     for (data0 <- data.iterator)
       indexWorkspaceSources(data0, progress, resetCompilers = false)
-    if (resetCompilers) resetPresentationCompilers()
+    if (resetCompilers) resetPresentationCompilers(): Unit
   }
   def indexWorkspaceSources(
       data: TargetData,
@@ -497,7 +497,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
     // at this point we have all sources for each build target, so presentation compilers should
     // restart to pick up the correct sourcepath. We don't need to wait for the actual
     // indexing to finish since they don't impact how the presentation compiler works
-    if (resetCompilers) resetPresentationCompilers()
+    if (resetCompilers) resetPresentationCompilers(): Unit
 
     val threadPool = new ForkJoinPool(
       Runtime.getRuntime().availableProcessors() match {
@@ -720,7 +720,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
             sharedIndices.jvmTypeHierarchy.addTypeHierarchyInfo(
               zip,
               overrides,
-            )
+            ): Unit
         }
       case Left(notFound) =>
         val candidates = notFound.candidates.mkString(", ")
@@ -894,7 +894,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
                   tables.jarSymbols.addToplevelMembersInfo(
                     path,
                     toplevelMembers,
-                  )
+                  ): Unit
                 }
             }
           case None =>
@@ -902,9 +902,12 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
             val (_, overrides, toplevelMembers) =
               indexJar(path, dialect, reindex = true)
 
-            tables.jarSymbols.addTypeHierarchyInfo(path, overrides)
+            tables.jarSymbols.addTypeHierarchyInfo(path, overrides): Unit
             if (toplevelMembers.nonEmpty) {
-              tables.jarSymbols.addToplevelMembersInfo(path, toplevelMembers)
+              tables.jarSymbols.addToplevelMembersInfo(
+                path,
+                toplevelMembers,
+              ): Unit
             }
         }
         true
@@ -916,7 +919,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
           toplevels,
           overrides,
           toplevelMembers,
-        )
+        ): Unit
         false
     }
   }

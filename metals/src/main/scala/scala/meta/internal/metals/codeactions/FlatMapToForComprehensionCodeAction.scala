@@ -320,7 +320,7 @@ class FlatMapToForComprehensionCodeAction(
         Some(
           Pat.Var(Term.Name(newName)),
           Term.Apply(term, Term.ArgClause(List(Term.Name(newName)))),
-        )
+        ): Unit
         Some(
           Pat.Var(Term.Name(newName)),
           Term.Apply(term, Term.ArgClause(List(Term.Name(newName)))),

@@ -737,7 +737,7 @@ class Compilers(
         )
       ) {
         pc.restart()
-        loadCompiler(report.getTarget)
+        loadCompiler(report.getTarget): Unit
       }
     }
 
@@ -1163,7 +1163,7 @@ class Compilers(
         findExtensionMethods,
       ).asScala
         .map { list =>
-          list.map(adjust.adjustImportResult)
+          list.map(adjust.adjustImportResult): Unit
           list
         }
     }
@@ -1688,7 +1688,7 @@ class Compilers(
             val adjustable = locations.asScala.filter(loc =>
               originalUri.toString == loc.getUri()
             )
-            adjust.adjustLocations(adjustable.asJava).asScala.toSeq
+            adjust.adjustLocations(adjustable.asJava).asScala.toSeq: Unit
             Future.successful(locations.asScala)
           } else
             locateInsideDecompiledJar(c.symbol(), c.locations().asScala.toSeq)
@@ -1929,7 +1929,7 @@ class Compilers(
   ): Unit = {
     val previousDigest = worksheetsDigests.getOrElse(path, "")
     if (data.digest != previousDigest) {
-      worksheetsDigests.put(path, data.digest)
+      worksheetsDigests.put(path, data.digest): Unit
       restartWorksheetPresentationCompiler(
         path,
         data.classpath,
@@ -1970,7 +1970,7 @@ class Compilers(
             serverConfig.compilers.sourcePathMode,
           )
         },
-      )
+      ): Unit
     }
 
     created.getOrElse {
@@ -1988,7 +1988,7 @@ class Compilers(
           )
         },
       )
-    }
+    }: Unit
   }
 
   private def loadJavaCompiler(

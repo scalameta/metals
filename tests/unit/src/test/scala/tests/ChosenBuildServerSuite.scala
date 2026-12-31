@@ -7,7 +7,7 @@ class ChosenBuildServerSuite extends BaseTablesSuite {
 
   test("basic") {
     assert(buildServers.selectedServer().isEmpty)
-    assertDiffEqual(buildServers.chooseServer("bill"), 1)
+    buildServers.chooseServer("bill")
     assertDiffEqual(
       buildServers.selectedServer().get,
       "bill",
@@ -15,7 +15,7 @@ class ChosenBuildServerSuite extends BaseTablesSuite {
   }
   test("reset") {
     assert(buildServers.selectedServer().isEmpty)
-    assertDiffEqual(buildServers.chooseServer("bill"), 1)
+    buildServers.chooseServer("bill")
     assertDiffEqual(
       buildServers.selectedServer().get,
       "bill",

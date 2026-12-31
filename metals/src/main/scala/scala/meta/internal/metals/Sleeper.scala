@@ -24,7 +24,7 @@ object Sleeper {
       val promise = Promise[Unit]()
       sh.schedule(
         new Runnable {
-          override def run(): Unit = promise.trySuccess(())
+          override def run(): Unit = promise.trySuccess(()): Unit
         },
         duration.toMillis,
         TimeUnit.MILLISECONDS,

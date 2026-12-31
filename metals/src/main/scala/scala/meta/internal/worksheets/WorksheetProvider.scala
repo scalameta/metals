@@ -169,7 +169,7 @@ class WorksheetProvider(
       token,
       _.foreach { _ =>
         if (clientConfig.isInlayHintsRefreshEnabled())
-          languageClient.refreshInlayHints()
+          languageClient.refreshInlayHints(): Unit
       },
     )
   }
@@ -291,7 +291,7 @@ class WorksheetProvider(
     def completeEmptyResult() = result.complete(None)
     token.onCancel().asScala.foreach { isCancelled =>
       if (isCancelled) {
-        completeEmptyResult()
+        completeEmptyResult(): Unit
       }
     }
     val onError
@@ -317,11 +317,11 @@ class WorksheetProvider(
           s"time: evaluated worksheet '${path.filename}' in $timer"
         )
       }
-      cancelables.add(Cancelable(() => completeEmptyResult()))
+      cancelables.add(Cancelable(() => completeEmptyResult(): Unit))
       workDoneProgress.trackFuture(
         s"Evaluating ${path.filename}",
         result.asScala,
-      )
+      ): Unit
       token.checkCanceled()
       val promise = Promise[EvaluatedWorksheetSnapshot]()
       exportableEvaluations.update(path, promise)
@@ -334,7 +334,7 @@ class WorksheetProvider(
           result.complete(
             try Some(evaluateWorksheet(path, promise))
             catch onError
-          )
+          ): Unit
         }
       }
       val cancellable = toCancellable(thread, result)
@@ -357,7 +357,7 @@ class WorksheetProvider(
         try runEvaluation()
         catch {
           case e: Throwable =>
-            onError(e)
+            onError(e): Unit
             ()
         }
       },
@@ -426,7 +426,7 @@ class WorksheetProvider(
       interruptThread,
       userConfig().worksheetCancelTimeout,
       TimeUnit.SECONDS,
-    )
+    ): Unit
   }
 
   private def fetchDependencySources(
@@ -455,7 +455,7 @@ class WorksheetProvider(
       mdoc.evaluateWorksheet(relativePath.toString(), input.value)
     val worksheetSnapshot =
       EvaluatedWorksheetSnapshot(evaluatedWorksheet, input.value)
-    promise.trySuccess(worksheetSnapshot)
+    promise.trySuccess(worksheetSnapshot): Unit
 
     val oldDigest = worksheetPcData.get(path).map(_.digest).getOrElse("")
     val classpath = evaluatedWorksheet.classpath().asScala.toList
@@ -468,7 +468,7 @@ class WorksheetProvider(
           getDependencies(evaluatedWorksheet),
           classpath,
         ),
-      )
+      ): Unit
     }
 
     val toPublish = evaluatedWorksheet

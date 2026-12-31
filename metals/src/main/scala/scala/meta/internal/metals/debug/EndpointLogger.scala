@@ -64,7 +64,9 @@ object EndpointLogger {
   }
 
   private def serializer: MessageJsonHandler = {
-    val configure: Consumer[GsonBuilder] = { gson => gson.setPrettyPrinting() }
+    val configure: Consumer[GsonBuilder] = { gson =>
+      gson.setPrettyPrinting(): Unit
+    }
     new DebugMessageJsonHandler(Collections.emptyMap(), configure)
   }
 

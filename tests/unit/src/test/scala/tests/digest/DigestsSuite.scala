@@ -7,14 +7,14 @@ import scala.meta.internal.builds.Digests
 class DigestsSuite extends BaseTablesSuite {
   def digests: Digests = tables.digests
   test("basic") {
-    assertDiffEqual(digests.setStatus("a", Requested), 1)
+    digests.setStatus("a", Requested)
     assertDiffEqual(
       digests.last().get,
       Digest("a", Requested, time.currentMillis()),
     )
     time.elapseSeconds(1)
     assertDiffEqual(digests.getStatus("a").get, Requested)
-    assertDiffEqual(digests.setStatus("a", Installed), 1)
+    digests.setStatus("a", Installed)
     assertDiffEqual(
       digests.last().get,
       Digest("a", Installed, time.currentMillis()),

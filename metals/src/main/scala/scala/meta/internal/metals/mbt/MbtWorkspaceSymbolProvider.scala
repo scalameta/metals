@@ -289,7 +289,7 @@ class MbtWorkspaceSymbolProvider(
         ProtoOutlineTypes.declaredBy(doc.cachedJavaOutlines, mtags())
       if (binaryNames.nonEmpty) {
         turbineCompiler.onDidDelete(binaryNames, file.toURI.toString())
-        turbineCompiler.scheduleCompile().ignoreValue
+        turbineCompiler.scheduleCompile(): Unit
       }
     }
   }
@@ -403,7 +403,7 @@ class MbtWorkspaceSymbolProvider(
       // didChange events for each individual file.
       toIndex.foreach { file =>
         try {
-          onDidChangeInternal(file, updateDocumentKeys = false)
+          onDidChangeInternal(file, updateDocumentKeys = false): Unit
           val count = indexedFilesCount.incrementAndGet()
           if (count % 50 == 0) {
             task.maybeProgress.foreach(_.update(count, toIndex.length))
@@ -567,7 +567,7 @@ class MbtWorkspaceSymbolProvider(
     } else Future.unit
   } catch {
     case _: NoSuchFileException =>
-      onDidDelete(file)
+      onDidDelete(file): Unit
       Future.unit
     case _: UnexpectedInputEndException =>
       scribe.debug(s"${file}: syntax error")
@@ -583,7 +583,7 @@ class MbtWorkspaceSymbolProvider(
     Some(file.toInputFromBuffers(buffers))
   } catch {
     case _: java.nio.file.NoSuchFileException =>
-      onDidDelete(file)
+      onDidDelete(file): Unit
       None
   }
 
@@ -1029,7 +1029,7 @@ class MbtWorkspaceSymbolProvider(
     workspaceSymbolSearch(
       new MbtWorkspaceSymbolSearchParams(query, ""),
       visitor,
-    )
+    ): Unit
     visitor.results.asScala.toList
   }
 
@@ -1205,9 +1205,13 @@ class MbtWorkspaceSymbolProvider(
           doc.toIndexProto().writeTo(out)
         }
       }
-    }
+    }: Unit
     try {
-      Files.move(tmp.toNIO, indexFile.toNIO, StandardCopyOption.ATOMIC_MOVE)
+      Files.move(
+        tmp.toNIO,
+        indexFile.toNIO,
+        StandardCopyOption.ATOMIC_MOVE,
+      ): Unit
     } catch {
       case NonFatal(e) =>
         scribe.warn(
@@ -1215,7 +1219,7 @@ class MbtWorkspaceSymbolProvider(
           e,
         )
         // Fallback to non-atomic move.
-        Files.move(tmp.toNIO, indexFile.toNIO)
+        Files.move(tmp.toNIO, indexFile.toNIO): Unit
     }
   } catch {
     case NonFatal(e) =>
@@ -1224,10 +1228,8 @@ class MbtWorkspaceSymbolProvider(
 
   private def updateDocumentsKeys(
       documentsIndex: TrieMap[AbsolutePath, IndexedDocument]
-  ): ParArray[AbsolutePath] = {
-    val newValue = ParArray.fromSpecific(documentsIndex.keysIterator)
-    documentsKeys = newValue
-    newValue
+  ): Unit = {
+    documentsKeys = ParArray.fromSpecific(documentsIndex.keysIterator)
   }
 
   private def normalizePackageName(packageName: String): String = {

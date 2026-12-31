@@ -46,7 +46,7 @@ class WorkspaceSearchVisitor(
   def allMutableResults(): mutable.Buffer[l.SymbolInformation] = {
     if (fromWorkspace.isEmpty) {
       bufferedClasspath.forEach { case (pkg, name) =>
-        expandClassfile(pkg, name)
+        expandClassfile(pkg, name): Unit
       }
     }
 

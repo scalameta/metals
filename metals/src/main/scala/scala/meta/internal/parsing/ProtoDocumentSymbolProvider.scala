@@ -41,7 +41,7 @@ final class ProtoDocumentSymbolProvider(
     val file =
       parseNow() match {
         case Some(parsed) =>
-          if (isOpenInEditor) lastGoodProto.put(path, parsed)
+          if (isOpenInEditor) lastGoodProto.put(path, parsed): Unit
           Some(parsed)
         case None =>
           // Only fallback to the last known-good snapshot while the file is open.

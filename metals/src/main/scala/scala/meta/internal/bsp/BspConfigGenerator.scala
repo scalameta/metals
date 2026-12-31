@@ -45,13 +45,18 @@ final class BspConfigGenerator(
       .map {
         case Generated if buildTool.projectRoot != workspace =>
           try {
-            workspace.resolve(Directories.bsp).createDirectories()
+            val workspaceBspDirectory = workspace.resolve(Directories.bsp)
+            workspaceBspDirectory.createDirectories()
             val buildToolBspDir = buildTool.projectRoot.resolve(Directories.bsp)
-            val workspaceBspDir = workspace.resolve(Directories.bsp).toNIO
+            val workspaceBspDir = workspaceBspDirectory.toNIO
             buildToolBspDir.list.foreach { file =>
               if (!file.isDirectory && file.isJson) {
                 val to = workspaceBspDir.resolve(file.filename)
-                Files.move(file.toNIO, to, StandardCopyOption.REPLACE_EXISTING)
+                Files.move(
+                  file.toNIO,
+                  to,
+                  StandardCopyOption.REPLACE_EXISTING,
+                ): Unit
               }
             }
             buildToolBspDir.deleteRecursively()

@@ -79,7 +79,7 @@ final class MetalsHttpClient(
       html
         .append(params.value)
         .submitButton(s"id=${params.id}", "Dismiss")
-    }
+    }: Unit
   }
   override def showMessage(params: MessageParams): Unit = {
     showMessages.add(ShowMessage(nextId(), params))
@@ -99,12 +99,12 @@ final class MetalsHttpClient(
   private def showMessageRequestsFormatted(html: HtmlBuilder): Unit = {
     showMessageRequests.removeIf(_.promise.isDone)
     html.unorderedList(showMessageRequests.asScala) { params =>
-      html.append(params.value)
+      html.append(params.value): Unit
       params.value.getActions.asScala.zipWithIndex.foreach { (action, index) =>
         html.submitButton(s"id=${params.id}&item=$index", action.getTitle)
       }
-      html.submitButton(s"id=${params.id}&dismiss='true'", "Dismiss")
-    }
+      html.submitButton(s"id=${params.id}&dismiss='true'", "Dismiss"): Unit
+    }: Unit
   }
   override def showMessageRequest(
       params: ShowMessageRequestParams
@@ -123,8 +123,8 @@ final class MetalsHttpClient(
   // =================
   private val logs = new ConcurrentLinkedDeque[MessageParams]()
   private def logsFormatted(html: HtmlBuilder): Unit = {
-    while (logs.size() > 20) logs.pollLast()
-    logs.forEach { params => html.append(params) }
+    while (logs.size() > 20) logs.pollLast(): Unit
+    logs.forEach { params => html.append(params): Unit }
   }
   override def logMessage(message: MessageParams): Unit = {
     logs.addFirst(message)
@@ -164,7 +164,7 @@ final class MetalsHttpClient(
           )(
             _.text("Execute")
           )
-      )
+      ): Unit
     }
     html
   }
@@ -193,7 +193,7 @@ final class MetalsHttpClient(
             builder
               .text("Paths: ")
               .unorderedList(folders)(folder =>
-                builder.path(folder.resolve(Directories.log).toNIO)
+                builder.path(folder.resolve(Directories.log).toNIO): Unit
               )
               .element("section", "class='container is-dark'")(
                 _.element(

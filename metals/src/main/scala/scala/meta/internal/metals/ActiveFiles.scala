@@ -21,7 +21,7 @@ final class ActiveFiles(time: Time) {
   private val paths = new ConcurrentLinkedQueue[Event]()
   def add(path: AbsolutePath): Unit = {
     paths.removeIf(_.isStale)
-    paths.add(Event(new Timer(time), path))
+    paths.add(Event(new Timer(time), path)): Unit
   }
 
   def isRecentlyActive(path: AbsolutePath): Boolean = {

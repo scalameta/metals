@@ -114,7 +114,7 @@ final class ConfiguredLanguageClient(
                   underlying.metalsExecuteClientCommand(execCommandParams)
               }
             case _ =>
-          }
+          }: Unit
         } else {
           underlying.showMessage(new MessageParams(level, logMessage))
         }

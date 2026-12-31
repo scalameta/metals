@@ -105,7 +105,7 @@ final class WorkspaceSymbolProvider(
         SymbolDefinitionOrdering.fromOptPath(fileInFocus),
       )
     val targetId = buildTargets.inverseSources(path)
-    search(query, visitor, targetId)
+    search(query, visitor, targetId): Unit
     visitor.allResults().filter(_.getName() == queryString)
   }
 
@@ -124,7 +124,7 @@ final class WorkspaceSymbolProvider(
           target.fold("")(_.getUri),
         ),
         visitor,
-      )
+      ): Unit
       val (res, inDepsCount) = inDependencies.search(query, visitor)
       (res, inDepsCount)
     } else {
@@ -253,7 +253,7 @@ final class WorkspaceSymbolProvider(
               packages.get(head).foreach(_.count -= 1)
               packages.synchronized {
                 if (packages.get(head).exists(_.count <= 0)) {
-                  packages.remove(head)
+                  packages.remove(head): Unit
                 }
               }
               packages.get(head) match {
@@ -332,7 +332,7 @@ final class WorkspaceSymbolProvider(
           } yield (source.toNIO, symbols)
       }
       isDeleted = !Files.isRegularFile(path)
-      _ = if (isDeleted) inWorkspaceMethods.remove(path)
+      _ = if (isDeleted) inWorkspaceMethods.remove(path): Unit
       if !isDeleted
       symbol <- symbols
       if Fuzzy.matches(query, symbol.symbol)
@@ -386,7 +386,7 @@ final class WorkspaceSymbolProvider(
       }
       if query.matches(index.bloom)
       isDeleted = !Files.isRegularFile(path)
-      _ = if (isDeleted) inWorkspace.remove(path)
+      _ = if (isDeleted) inWorkspace.remove(path): Unit
       if !isDeleted
       symbol <- index.symbols
       if query.matches(symbol.symbol)
@@ -403,7 +403,7 @@ final class WorkspaceSymbolProvider(
           } yield (source.toNIO, methods)
       }
       isDeleted = !Files.isRegularFile(path)
-      _ = if (isDeleted) inWorkspaceMethods.remove(path)
+      _ = if (isDeleted) inWorkspaceMethods.remove(path): Unit
       if !isDeleted
       symbol <- methods
       if query.matches(symbol.symbol)
@@ -446,7 +446,7 @@ final class WorkspaceSymbolProvider(
         mtags(),
         SymbolDefinitionOrdering.fromOptPath(fileInFocus),
       )
-    search(query, visitor, None)
+    search(query, visitor, None): Unit
     val results = visitor.allMutableResults()
     rankResults(results)
     results.toSeq

@@ -80,7 +80,7 @@ class ForkedTestDebugAdapter(
         } else if (!cancelled.get()) {
           scribe.error(s"Timeout waiting for forked test JVM on port $port")
         }
-      }
+      }: Unit
 
       process.complete.map { code =>
         if (code != 0)

@@ -110,7 +110,7 @@ class FallbackMetalsLspService(
     val path = params.getTextDocument.getUri.toAbsolutePath
     files.getAndUpdate(_ - path)
     super.didClose(params)
-    scalaCli.stop(path).map(_ => diagnostics.didDelete(path))
+    scalaCli.stop(path).map(_ => diagnostics.didDelete(path)): Unit
   }
 
   override def didOpen(

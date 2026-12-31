@@ -165,12 +165,12 @@ abstract class H2ConnectionProvider(
       flyway: Flyway
   ): Unit = {
     try {
-      flyway.migrate()
+      flyway.migrate(): Unit
     } catch {
       case _: FlywayException =>
         scribe.warn(s"resetting database: $databasePath")
         flyway.clean()
-        flyway.migrate()
+        flyway.migrate(): Unit
     }
   }
 
