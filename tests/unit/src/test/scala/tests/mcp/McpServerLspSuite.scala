@@ -107,6 +107,38 @@ class McpServerLspSuite extends BaseLspSuite("mcp-server") with McpTestUtils {
     } yield ()
   }
 
+  test("doctor") {
+    cleanWorkspace()
+    for {
+      _ <- initialize(
+        s"""
+           |/metals.json
+           |{"a": {}, "b": {}}
+           |/a/src/main/scala/com/example/Hello.scala
+           |package com.example
+           |
+           |object Hello { def main(args: Array[String]): Unit = println("Hello") }
+           |""".stripMargin
+      )
+      _ <- server.didOpen("a/src/main/scala/com/example/Hello.scala")
+      client <- startMcpServer()
+      all <- client.doctor()
+      _ = assert(all.contains("## Environment"), all)
+      _ = assert(all.contains("Build server: "), all)
+      _ = assert(all.contains("Metals "), all)
+      _ = assert(all.contains("## Build setup"), all)
+      _ = assert(all.contains("Build server connection: Bloop"), all)
+      _ = assert(Seq("### a (", "\n- a").exists(all.contains), all)
+      _ = assert(Seq("### b (", "\n- b").exists(all.contains), all)
+      onlyB <- client.doctor(target = Some("b"), includeHealthy = Some(false))
+      _ = assert(onlyB.contains("Build targets matching 'b' (1)"), onlyB)
+      _ = assert(onlyB.contains("### b ("), onlyB)
+      _ = assert(!onlyB.contains("### a ("), onlyB)
+      _ = assert(!onlyB.contains("Healthy build targets"), onlyB)
+      _ <- client.shutdown()
+    } yield ()
+  }
+
   test("list-modules") {
     cleanWorkspace()
     for {

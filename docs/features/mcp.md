@@ -158,7 +158,8 @@ Notes on symbol search:
 
 | Tool           | Description                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------ |
-| `import-build` | Re-import the build after changes (e.g., adding dependencies to build.sbt).                |
+| `import-build` | Re-import the build after changes (e.g., adding dependencies to build.sbt). When the import fails or is cancelled, the result includes the build tool output from `.metals/metals.log`. |
+| `doctor`       | Diagnose the setup: Metals and Java versions, build tools and their versions, the last import (status, whether build files changed since), build server connection state, last error and Bloop version, the state of the MBT reference index, build targets that fail to compile or have a recommended fix, and error reports. Optional `target` (name filter) and `include_healthy` parameters keep the output short. Works even when the import failed. |
 | `find-dep`     | Search for dependencies using Coursier. Complete organization, artifact name, and version. |
 | `list-modules` | List all available modules (build targets) in the project.                                 |
 
@@ -294,3 +295,5 @@ MCP support was introduced in Metals v1.5.3 and has been continuously improved:
 - **v1.6.10**: `find-dep` no longer suggests a pre-release as the latest version
 - **v1.6.10**: `format-file` formats saved files on disk with `files` and `all`
   selectors; no imported build required
+- **v2.0.0**: Added the `doctor` tool; a failed or cancelled `import-build`
+  now returns the build tool output

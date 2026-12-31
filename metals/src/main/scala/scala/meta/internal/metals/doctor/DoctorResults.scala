@@ -54,12 +54,11 @@ final case class DoctorMessage(title: String, recommendations: List[String]) {
     )
 }
 
-sealed case class DoctorStatus(explanation: String, isCorrect: Boolean)
-object DoctorStatus {
-  object check extends DoctorStatus(Icons.unicode.check, true)
-  object alert extends DoctorStatus(Icons.unicode.alert, false)
-  object error extends DoctorStatus(Icons.unicode.error, false)
-  object info extends DoctorStatus(Icons.unicode.info, false)
+enum DoctorStatus(val explanation: String, val isCorrect: Boolean) {
+  case check extends DoctorStatus(Icons.unicode.check, true)
+  case alert extends DoctorStatus(Icons.unicode.alert, false)
+  case error extends DoctorStatus(Icons.unicode.error, false)
+  case info extends DoctorStatus(Icons.unicode.info, false)
 }
 
 final case class DoctorTargetInfo(
