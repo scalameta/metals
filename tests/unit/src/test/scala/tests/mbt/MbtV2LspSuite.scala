@@ -2,6 +2,8 @@ package tests.mbt
 
 import java.nio.file.Files
 
+import scala.concurrent.Future
+
 import scala.meta.internal.metals.Buffers
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.config.UserConfiguration
@@ -82,6 +84,66 @@ class MbtV2LspSuite extends tests.BaseLspSuite("mbt-v2") {
         "whatever.FoosBall.newMethod",
         "a newly added method was not picked from didChange",
       )
+    } yield ()
+  }
+
+  test("java-unsaved-definition") {
+    cleanWorkspace()
+    val owner = "a/src/main/java/a/Owner.java"
+    val caller = "a/src/main/java/a/Caller.java"
+    def checkDefinition(query: String, line: Int): Future[Unit] =
+      server.definitionSubstringQuery(caller, query).map { locations =>
+        assertEquals(
+          locations.map(loc =>
+            (
+              loc.getUri.toAbsolutePath.filename,
+              loc.getRange.getStart.getLine,
+            )
+          ),
+          List(("Owner.java", line)),
+        )
+      }
+    def checkHover(name: String, expected: String): Future[Unit] = {
+      val query = server.bufferContents(caller).replace(name, s"@@$name")
+      server.hover(caller, query, workspace).map { hover =>
+        assert(hover.contains(expected), hover)
+      }
+    }
+    for {
+      _ <- initialize(
+        s"""|/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$owner
+            |package a;
+            |public class Owner {
+            |  public int original() { return 1; }
+            |}
+            |/$caller
+            |package a;
+            |class Caller {
+            |  Object run(Owner obj) { return obj.original(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(owner)
+      _ <- server.didOpen(caller)
+      _ <- checkDefinition("obj.orig@@inal", 2)
+      _ <- server.didChange(caller)(_.replace("original", "renamed"))
+      _ <- server.didChange(owner)(_.replace("original", "renamed"))
+      _ <- checkDefinition("obj.rena@@med", 2)
+      _ <- checkHover("renamed", "int renamed()")
+      // The caller doesn't change here, only the unsaved file it depends on
+      _ <- server.didChange(owner)(
+        _.replace("  public int renamed", "\n\n  public long renamed")
+      )
+      _ <- checkDefinition("obj.rena@@med", 4)
+      _ <- checkHover("renamed", "long renamed()")
+      // Closing without saving goes back to the saved declaration
+      _ <- server.didClose(owner)
+      _ <- server.didChange(caller)(_.replace("renamed", "original"))
+      _ <- checkDefinition("obj.orig@@inal", 2)
     } yield ()
   }
 

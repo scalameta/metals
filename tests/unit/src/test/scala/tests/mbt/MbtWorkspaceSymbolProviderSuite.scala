@@ -72,8 +72,11 @@ class MbtWorkspaceSymbolSearchSuite extends munit.FunSuite {
     )
     buffers.put(other, "class Other { int value; }")
     buffers.put(caller, source.replace("original", "renamed"))
+    // The index can't rule out unsaved files, so all of them are candidates
+    assertEquals(candidates("renamed"), Set(caller, other))
+    assertEquals(candidates("original"), Set(caller, other))
+    buffers.remove(other)
     assertEquals(candidates("renamed"), Set(caller))
-    assertEquals(candidates("original"), Set.empty[AbsolutePath])
     buffers.put(caller, source)
     assertEquals(candidates("original"), Set(caller))
     buffers.put(caller, source.replace("original", "another"))
@@ -85,7 +88,6 @@ class MbtWorkspaceSymbolSearchSuite extends munit.FunSuite {
     buffers.put(created, source.replace("Caller", "Created"))
     assertEquals(candidates("original"), Set(caller, created))
     buffers.remove(created)
-    provider.didClose(created)
     assertEquals(candidates("original"), Set(caller))
   }
 

@@ -1188,7 +1188,6 @@ abstract class MetalsLspService(
   override def didClose(params: DidCloseTextDocumentParams): Unit = {
     val path = params.getTextDocument.getUri.toAbsolutePath
     buffers.remove(path)
-    mbt2.didClose(path)
     compilers.didClose(path)
     trees.didClose(path)
     javaTrees.didClose(path)

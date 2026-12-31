@@ -129,22 +129,7 @@ object IndexedDocument {
       dialect: Dialect,
       enableProtoJavaPackage: Boolean = false,
   ): IndexedDocument = {
-    fromInput(
-      file,
-      file.toInputFromBuffers(buffers),
-      mtags,
-      dialect,
-      enableProtoJavaPackage,
-    )
-  }
-
-  private[mbt] def fromInput(
-      file: AbsolutePath,
-      input: Input.VirtualFile,
-      mtags: Mtags,
-      dialect: Dialect,
-      enableProtoJavaPackage: Boolean = false,
-  ): IndexedDocument = {
+    val input = file.toInputFromBuffers(buffers)
     val (sdoc, overrides) = mtags.indexMBTWithOverrides(
       file.toNIO.toJLanguage,
       input,
