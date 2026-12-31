@@ -897,9 +897,8 @@ trait MetalsMcpTools extends Cancelable {
         """|Diagnose the project setup. Reports the Metals and Java versions, the build tool, the build server
            |(and whether it responds), the detected build tools and their versions, the last build import
            |(status and whether the build files changed since), the build server connection state and last error,
-           |the Java in use, build targets with problems and the status of compilation,
-           |diagnostics, interactive features, semanticdb, debugging and java support, recommended fixes,
-           |what the statuses mean, recent error reports and which tools to call next.
+           |the Java in use, build targets that fail to compile or have a recommended fix
+           |and recent error reports.
            |Works even when the build import failed. Use it first when the build does not work,
            |then fix the reported problems, run `import-build` and call `doctor` again to verify.""".stripMargin
       )
