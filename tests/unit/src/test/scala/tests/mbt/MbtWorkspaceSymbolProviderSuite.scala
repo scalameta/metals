@@ -1,10 +1,12 @@
 package tests.mbt
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.tools.JavaFileManager
 import javax.tools.JavaFileObject
 import javax.tools.StandardLocation
 import javax.tools.ToolProvider
@@ -16,6 +18,7 @@ import scala.concurrent.duration.*
 
 import scala.meta.internal.metals.Buffers
 import scala.meta.internal.metals.BuildInfo
+import scala.meta.internal.metals.Directories
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.config.JavaSymbolLoaderConfig
 import scala.meta.internal.metals.config.UserConfiguration
@@ -290,6 +293,70 @@ message Dependency {}
     }
     assertNoDiff(result, "")
   }
+
+  // The git commit is the same, so the cache is used even though it's outdated.
+  for (extension <- List("java", "scala"))
+    test(s"outdated-turbine-cache-is-replaced-$extension") {
+      FileLayout.fromString(
+        s"""|/example/Added.$extension
+            |package example;
+            |class Added {}
+            |/example/Service.java
+            |package example;
+            |public class Service {
+            |  public Added added() { return null; }
+            |}
+            |""".stripMargin,
+        root = workspace(),
+      )
+      workspace.executeCommand("git init -b main")
+      workspace.gitCommitAllChanges()
+
+      def start(): JavaFileManager = {
+        val provider = new MbtWorkspaceSymbolProvider(
+          workspace(),
+          userConfig = () =>
+            UserConfiguration.default.copy(
+              workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT,
+              javaTurbineCache = true,
+            ),
+        )(using munitExecutionContext)
+        provider.onReindex().awaitBackgroundJobs(30.seconds)
+        provider.createFileManager(
+          ToolProvider
+            .getSystemJavaCompiler()
+            .getStandardFileManager(null, null, null),
+          java.util.List.of(),
+        )
+      }
+      def hasType(fileManager: JavaFileManager): Boolean =
+        fileManager
+          .list(
+            StandardLocation.CLASS_PATH,
+            "example",
+            java.util.Set.of(JavaFileObject.Kind.CLASS),
+            false,
+          )
+          .asScala
+          .exists(file =>
+            new String(
+              file.openInputStream().readAllBytes(),
+              StandardCharsets.ISO_8859_1,
+            ).contains("()Lexample/Added;")
+          )
+
+      val file = workspace().resolve(s"example/Added.$extension")
+      val original = file.readText
+      file.writeText(original.replace("Added", "Renamed"))
+      assert(!hasType(start()))
+      assert(workspace().resolve(Directories.turbineCache).exists)
+
+      file.writeText(original)
+      val restarted = start()
+      val deadline = 10.seconds.fromNow
+      while (!hasType(restarted) && deadline.hasTimeLeft()) Thread.sleep(50)
+      assert(hasType(restarted))
+    }
 
   test("exclude-module-info-java") {
     FileLayout.fromString(

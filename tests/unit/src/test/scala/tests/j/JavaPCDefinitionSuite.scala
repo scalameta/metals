@@ -168,6 +168,112 @@ class JavaPCDefinitionSuite extends BaseJavaPCSuite("java-pc-definition") {
     } yield ()
   }
 
+  // The outline comes from an older text, but the position has to be current.
+  test("scala-outline-changed-source") {
+    cleanWorkspace()
+    val foo = "a/src/main/scala/a/Foo.scala"
+    val main = "a/src/main/java/a/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$foo
+            |package a
+            |
+            |class Foo {
+            |  def first: Int = 1
+            |  def bar(x: Int): Int = x
+            |}
+            |/$main
+            |package a;
+            |
+            |public class Main {
+            |  int a = new Foo().bar(1);
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.assertDefinition(
+        main,
+        "new Foo().b@@ar(1)",
+        """|a/src/main/scala/a/Foo.scala:5:7: definition
+           |  def bar(x: Int): Int = x
+           |      ^^^
+           |""".stripMargin,
+      )
+      _ <- server.didOpen(foo)
+      // The outline is updated only after saving
+      _ <- server.didChange(foo)(_.replace("class", "// one\n// two\nclass"))
+      _ <- server.assertDefinition(
+        main,
+        "new Foo().b@@ar(1)",
+        """|a/src/main/scala/a/Foo.scala:7:7: definition
+           |  def bar(x: Int): Int = x
+           |      ^^^
+           |""".stripMargin,
+      )
+      // The last outline without syntax errors is used
+      _ <- server.didChange(foo)(
+        _.replace("  def first", "  def broken(\n  def first")
+      )
+      _ <- server.didSave(foo)
+      _ <- server.assertDefinition(
+        main,
+        "new Foo().b@@ar(1)",
+        """|a/src/main/scala/a/Foo.scala:8:7: definition
+           |  def bar(x: Int): Int = x
+           |      ^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // There is no earlier outline, so it comes from the saved file.
+  test("scala-outline-unsaved-syntax-error") {
+    cleanWorkspace()
+    val foo = "a/src/main/scala/a/Foo.scala"
+    val main = "a/src/main/java/a/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/$foo
+            |package a
+            |
+            |class Foo {
+            |  def first: Int = 1
+            |  def bar(x: Int): Int = x
+            |}
+            |/$main
+            |package a;
+            |
+            |public class Main {
+            |  int a = new Foo().bar(1);
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(foo)
+      _ <- server.didChange(foo)(
+        _.replace("  def first", "  def broken(\n  def first")
+      )
+      _ <- server.didOpen(main)
+      _ <- server.assertDefinition(
+        main,
+        "new Foo().b@@ar(1)",
+        """|a/src/main/scala/a/Foo.scala:6:7: definition
+           |  def bar(x: Int): Int = x
+           |      ^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
   // Members that are only in the outline lead to the class or object they're from.
   test("scala-outline-synthetic") {
     cleanWorkspace()

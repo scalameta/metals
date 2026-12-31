@@ -240,6 +240,9 @@ class TurbineCompiler[T](
           result = cachedResult
           // Add dirty files to sourcepath so they take precedence over cached classes
           addDirtyFilesToSourcepath()
+          // The cache might come from uncommitted changes that are gone now, so
+          // it's only used until the first compile.
+          scheduleCompile()
         case None =>
           compile()
       }

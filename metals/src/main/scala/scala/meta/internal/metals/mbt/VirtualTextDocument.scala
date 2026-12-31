@@ -24,6 +24,8 @@ final case class VirtualTextDocument(
     _toplevelSymbols: collection.Seq[String],
     // For generated sources, the original definition of each line.
     origins: Map[Int, l.Range] = Map.empty,
+    // The text that `origins` refer to, which might no longer be the current one.
+    originText: String = "",
 ) extends SimpleJavaFileObject(_uri, Kind.SOURCE)
     with SemanticdbCompilationUnit {
 

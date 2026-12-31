@@ -47,6 +47,7 @@ import scala.meta.internal.metals.FingerprintedCharSequence
 import scala.meta.internal.metals.LoggerReportContext
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.ReportContext
+import scala.meta.internal.metals.ScalaVersionSelector
 import scala.meta.internal.metals.Sleeper
 import scala.meta.internal.metals.StringBloomFilter
 import scala.meta.internal.metals.Time
@@ -56,6 +57,7 @@ import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.debug.BuildTargetClasses
 import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.mtags.Symbol
+import scala.meta.internal.parsing.TokenEditDistance
 import scala.meta.internal.pc.PcSymbolInformation
 import scala.meta.internal.tokenizers.UnexpectedInputEndException
 import scala.meta.io.AbsolutePath
@@ -223,6 +225,7 @@ class MbtWorkspaceSymbolProvider(
             Seq(outline.semanticdbPackage),
             Seq(outline.semanticdbSymbol),
             outline.origins.map((line, pos) => line -> pos.toLsp),
+            originText = input.text,
           )
         )
         updateLastGoodScalaOutlines(file, revision, documents)
@@ -253,7 +256,10 @@ class MbtWorkspaceSymbolProvider(
    * The outline itself can't be opened, so the last resort is the start of the
    * Scala file.
    */
-  def scalaDefinition(outlineLocation: l.Location): Option[l.Location] = {
+  def scalaDefinition(
+      outlineLocation: l.Location,
+      scalaVersionSelector: ScalaVersionSelector,
+  ): Option[l.Location] = {
     val uri = outlineLocation.getUri()
     for {
       path <- ScalaJavaVirtualFile.extractScalaPath(uri)
@@ -266,7 +272,19 @@ class MbtWorkspaceSymbolProvider(
         origin <- outline.origins.get(
           outlineLocation.getRange().getStart().getLine()
         )
-      } yield origin
+      } yield {
+        // The outline can be older than the text that is open in the editor
+        val current = for {
+          input <- toInput(path)
+          distance <- TokenEditDistance(
+            Input.VirtualFile(input.path, outline.originText),
+            input,
+            scalaVersionSelector,
+          ).toOption
+          range <- distance.toRevised(origin)
+        } yield range
+        current.getOrElse(origin)
+      }
       new l.Location(
         path.toURI.toString(),
         range.getOrElse(new l.Range(new l.Position(0, 0), new l.Position(0, 0))),
@@ -1299,17 +1317,26 @@ class MbtWorkspaceSymbolProvider(
         updateDocumentKeys &&
         doc.language.isScala &&
         userConfig().javaSymbolLoader.isTurbineClasspath &&
-        !scalaHeaderClasses(doc).subsetOf(
-          old.fold(Set.empty[ScalaHeaderClass])(scalaHeaderClasses)
-        )
+        hasNewScalaHeaderClasses(old, doc)
       ) {
-        // Headers contain only the names of Scala classes, so changes to their
-        // members don't matter. Until now new classes were `Object` there.
         turbineCompiler.scheduleCompile().ignoreValue
       } else {
         Future.unit
       }
     } else Future.unit
+  }
+
+  /**
+   * If Java headers need to be recompiled after a change in a Scala file. They
+   * use only the names of Scala classes, so changes to members don't matter, but
+   * a class that didn't exist before was replaced with `Object` in them.
+   */
+  private def hasNewScalaHeaderClasses(
+      old: Option[IndexedDocument],
+      doc: IndexedDocument,
+  ): Boolean = {
+    val oldClasses = old.toSet.flatMap(scalaHeaderClasses(_))
+    scalaHeaderClasses(doc).exists(!oldClasses.contains(_))
   }
 
   private def addDocumentToPackages(

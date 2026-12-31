@@ -1698,7 +1698,7 @@ class Compilers(
           // if we are using java we get Scala outline locations
           if (ScalaJavaVirtualFile.isScalaJavaUri(loc.getUri()))
             mbtWorkspaceSymbolProvider
-              .scalaDefinition(loc)
+              .scalaDefinition(loc, scalaVersionSelector)
               .toList
           else List(loc)
         }.distinct

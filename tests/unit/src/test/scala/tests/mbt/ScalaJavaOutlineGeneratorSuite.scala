@@ -967,6 +967,104 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
     )
   }
 
+  // The expected fields were checked with javap on compiled classes.
+  test("enum-type-parameter-bounds") {
+    val outlines = ScalaJavaOutlineGenerator
+      .generate(
+        "A.scala",
+        """|package a
+           |class Animal
+           |class Cat extends Animal
+           |enum Co[+T >: Cat] { case A }
+           |enum Contra[-T <: Animal] { case A, B }
+           |enum Free[+T, -U] { case A }
+           |enum Mixed[+T >: Cat <: Animal, -U >: Cat <: Animal] { case A }
+           |enum Prim[+T >: Int] { case A }
+           |enum Gen[+T >: List[String]] { case A }
+           |""".stripMargin,
+        "3.3.6",
+      )
+      .getOrElse(Nil)
+    assertNoDiff(
+      outlines
+        .flatMap(_.text.linesIterator)
+        .filter(line => line.endsWith("= null;") && !line.contains("MODULE$"))
+        .map(_.trim)
+        .mkString("\n"),
+      """|public static final Co<Cat> A = null;
+         |public static final Contra<Animal> A = null;
+         |public static final Contra<Animal> B = null;
+         |public static final Free<scala.runtime.Nothing$, java.lang.Object> A = null;
+         |public static final Mixed<Cat, Animal> A = null;
+         |public static final Prim<java.lang.Object> A = null;
+         |public static final Gen<scala.collection.immutable.List<java.lang.String>> A = null;
+         |""".stripMargin,
+    )
+  }
+
+  // The expected classes were checked with javap on compiled classes.
+  test("enum-case-type-parameters") {
+    val outlines = ScalaJavaOutlineGenerator
+      .generate(
+        "A.scala",
+        """|package a
+           |enum E[T] {
+           |  case Param(x: T) extends E[Int]
+           |  case Parent(x: Int) extends E[T]
+           |  case Deep(f: String => List[T]) extends E[Int]
+           |  case InArg() extends E[List[T]]
+           |  case Second(x: Int)(y: T) extends E[Int]
+           |  case InMixin(x: Int) extends E[Int] with Mixin[T]
+           |  case Fixed(x: Int) extends E[Int]
+           |  case Qualified(x: Other.T) extends E[Int]
+           |  case Projected(x: Outer#T) extends E[Int]
+           |  case Own[U](x: U) extends E[U]
+           |}
+           |enum Two[+A, B <: String] {
+           |  case Left(a: A) extends Two[A, String]
+           |  case None(a: Int) extends Two[Int, String]
+           |}
+           |""".stripMargin,
+        "3.3.6",
+      )
+      .getOrElse(Nil)
+    assertNoDiff(
+      outlines
+        .flatMap(_.text.linesIterator)
+        .filter(line =>
+          line.contains("static class") || line.contains(" static ") &&
+            line.contains(" apply(")
+        )
+        .map(_.trim.replaceAll(" (implements .*|\\{ throw null; \\})$", ""))
+        .mkString("\n"),
+      """|public static class Param<T> extends E<java.lang.Object>
+         |public static <T> Param<T> apply(T x)
+         |public static class Parent<T> extends E<T>
+         |public static <T> Parent<T> apply(int x)
+         |public static class Deep<T> extends E<java.lang.Object>
+         |public static <T> Deep<T> apply(scala.Function1<java.lang.String, scala.collection.immutable.List<T>> f)
+         |public static class InArg<T> extends E<scala.collection.immutable.List<T>>
+         |public static <T> InArg<T> apply()
+         |public static class Second<T> extends E<java.lang.Object>
+         |public static <T> Second<T> apply(int x, T y)
+         |public static class InMixin<T> extends E<java.lang.Object>
+         |public static <T> InMixin<T> apply(int x)
+         |public static class Fixed extends E<java.lang.Object>
+         |public static Fixed apply(int x)
+         |public static class Qualified extends E<java.lang.Object>
+         |public static Qualified apply(Other.T x)
+         |public static class Projected extends E<java.lang.Object>
+         |public static Projected apply(Outer.T x)
+         |public static class Own<U> extends E<U>
+         |public static <U> Own<U> apply(U x)
+         |public static class Left<A, B extends java.lang.String> extends Two<A, java.lang.String>
+         |public static <A, B extends java.lang.String> Left<A, B> apply(A a)
+         |public static class None extends Two<java.lang.Object, java.lang.String>
+         |public static None apply(int a)
+         |""".stripMargin,
+    )
+  }
+
   test("parse-error") {
     val outlines =
       ScalaJavaOutlineGenerator.generate(

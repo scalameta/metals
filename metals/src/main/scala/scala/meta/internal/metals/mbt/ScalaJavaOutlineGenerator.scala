@@ -490,11 +490,29 @@ object ScalaJavaOutlineGenerator {
       // Type parameters are as specific as possible if there are no parameters.
       val singletonParent = parent(
         tparams.map(tparam =>
-          if (tparam.mods.exists(_.is[Mod.Covariant])) Type.Name("Nothing")
+          if (tparam.mods.exists(_.is[Mod.Covariant]))
+            tparam.bounds.lo.getOrElse(Type.Name("Nothing"))
+          else if (tparam.mods.exists(_.is[Mod.Contravariant]))
+            tparam.bounds.hi.getOrElse(Type.Name("Any"))
+          // Scala doesn't allow it without an explicit parent.
           else Type.Name("Any")
         )
       )
+      val tparamNames = tparams.map(_.name.value).toSet
+      def usesTypeParams(tree: Tree): Boolean = tree match {
+        case Type.Name(name) => tparamNames.contains(name)
+        // Only the prefix can be a type parameter
+        case Type.Select(_, _) => false
+        case Type.Project(qual, _) => usesTypeParams(qual)
+        case _ => tree.children.exists(usesTypeParams)
+      }
       e.templ.body.stats.flatMap {
+        case c: Defn.EnumCase
+            if c.inits.nonEmpty && isClassCase(c) &&
+              c.tparamClause.values.isEmpty &&
+              (c.ctor.paramClauses.flatMap(_.values).flatMap(_.decltpe) ++
+                c.inits.map(_.tpe)).exists(usesTypeParams) =>
+          List(Defn.EnumCase(c.mods, c.name, e.tparamClause, c.ctor, c.inits))
         case c: Defn.EnumCase if c.inits.nonEmpty => List(c)
         case c: Defn.EnumCase
             if isClassCase(c) && c.tparamClause.values.isEmpty =>
