@@ -17,9 +17,9 @@ import tests.QuickBuildInitializer
 
 abstract class BaseCodeActionLspSuite(
     suiteName: String,
-    initializer: BuildServerInitializer = QuickBuildInitializer,
+    buildServerInitializer: BuildServerInitializer = QuickBuildInitializer,
     useMbtLayout: Boolean = false,
-) extends BaseLspSuite(suiteName, initializer) {
+) extends BaseLspSuite(suiteName, buildServerInitializer) {
 
   protected val scalaVersion: String = V.scala213
   protected def javacOptions: List[String] = Nil

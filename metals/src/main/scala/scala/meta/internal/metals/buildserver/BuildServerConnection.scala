@@ -41,6 +41,7 @@ import scala.meta.internal.metals.MetalsBuildServer
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.MetalsServerConfig
 import scala.meta.internal.metals.MutableCancelable
+import scala.meta.internal.metals.OutOfMemory
 import scala.meta.internal.metals.ServerLivenessMonitor
 import scala.meta.internal.metals.WorkDoneProgress
 import scala.meta.internal.metals.bloop.BloopServers
@@ -115,8 +116,6 @@ class BuildServerConnection private[metals] (
   def name: String = initialConnection.transport.serverName
   private def capabilities: BuildServerCapabilities =
     initialConnection.capabilities
-
-  initialConnection.setReconnect(() => reconnect().ignoreValue)
 
   def isBloop: Boolean = name == BloopServers.name
 
@@ -534,6 +533,8 @@ class BuildServerConnection private[metals] (
 
   private val cancelled = new AtomicBoolean(false)
 
+  initialConnection.setReconnect(() => reconnect().ignoreValue)
+
   override def cancel(): Unit = {
     if (cancelled.compareAndSet(false, true)) {
       requestRegistry.cancel()
@@ -622,6 +623,11 @@ class BuildServerConnection private[metals] (
           synchronized {
             reconnect().flatMap(conn => runWithCanceling(conn))
           }
+        // Don't use the `onFail` result, it would hide that the data is missing.
+        case OutOfMemory(oom) =>
+          val name = summon[ClassTag[T]].runtimeClass.getSimpleName
+          scribe.warn(s"Ran out of memory in the attempt to get: $name")
+          Future.failed(oom)
         case t if summon[ClassTag[T]].runtimeClass.getSimpleName != "Object" =>
           val name = summon[ClassTag[T]].runtimeClass.getSimpleName
           val message = onFail

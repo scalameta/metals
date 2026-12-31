@@ -183,6 +183,162 @@ class HeaderCompilerSuite extends munit.FunSuite {
     assertEquals(errors.map(_.getCode), Nil)
   }
 
+  test("constructor-prologue-remains-valid") {
+    assume(
+      Runtime.version().feature() >= 25,
+      "statements before super(...) require Java 25",
+    )
+    val layout = """|/example/Base.java
+                    |package example;
+                    |public class Base {
+                    |  public Base(String value) {}
+                    |}
+                    |/example/Derived.java
+                    |package example;
+                    |public class Derived extends Base {
+                    |  public Derived(String value) {
+                    |    String trimmed = value.trim();
+                    |    super(trimmed);
+                    |    int pruned = "42";
+                    |  }
+                    |}
+                    |""".stripMargin
+    val errors = compileFiles(
+      layout,
+      options = List("-Xplugin:MetalsHeaderCompiler"),
+    ).filter(_.getKind == Diagnostic.Kind.ERROR)
+    assertEquals(errors.map(_.getCode), Nil)
+  }
+
+  for (
+    (name, members) <- List(
+      (
+        "non-final",
+        """int x;
+          |Derived() { x = 1; super(); }""".stripMargin,
+      ),
+      (
+        "final",
+        """final int x;
+          |final String y;
+          |Derived() { x = 1; this.y = ""; super(); }""".stripMargin,
+      ),
+      (
+        "pruned-in-other-constructor",
+        """final int x;
+          |final String y;
+          |final boolean z;
+          |Derived() { x = 1; this.y = ""; super(); z = true; }
+          |Derived(int x) { super(); this.x = x; y = ""; z = true; }
+          |Derived(String y) { this.x = 1; this.y = y; z = true; }
+          |Derived(long x) { this((int) x); }""".stripMargin,
+      ),
+      (
+        "local-variables",
+        """final int x;
+          |Derived(int x) { int y; y = 1; x = y; super(x); this.x = x; }
+          |Derived() { int y; y = 1; x = y; super(y); }""".stripMargin,
+      ),
+      (
+        "local-class",
+        """final int x;
+          |Derived() { record Local(int y) {} var l = new Local(1); x = 1; super(l.y()); }""".stripMargin,
+      ),
+      (
+        "retained-local-assignment",
+        """Derived() { final int y; int z = (y = 1); super(y + z); }
+          |Derived(int x) { final int y; super(y = x); }
+          |Derived(boolean b) {
+          |  int y;
+          |  int z = b ? (y = 1) : 0;
+          |  y = 2;
+          |  super(y + z);
+          |}""".stripMargin,
+      ),
+      (
+        "pattern-variables",
+        """final int x;
+          |Derived(Object value) {
+          |  if (!(value instanceof Integer i)) throw new IllegalArgumentException();
+          |  super(i);
+          |  x = i;
+          |}
+          |Derived(Object value, int y) {
+          |  if (value instanceof Integer i) { x = i; } else { x = y; throw new IllegalArgumentException(); }
+          |  super(i);
+          |}
+          |Derived(Object value, String y) {
+          |  if (value instanceof Integer i) { throw new IllegalArgumentException(); }
+          |  int i = 1;
+          |  super(i);
+          |  x = i;
+          |}""".stripMargin,
+      ),
+      (
+        "branches",
+        """final int x;
+          |Derived(boolean b) {
+          |  final int y;
+          |  if (b) { x = 1; y = 1; } else { x = 2; y = 2; }
+          |  super(y);
+          |}
+          |Derived(int value) {
+          |  if (value < 0) { x = 0; throw new IllegalArgumentException(); }
+          |  super();
+          |  x = value;
+          |}""".stripMargin,
+      ),
+    )
+  ) test(s"early-field-assignment-$name") {
+    assume(
+      Runtime.version().feature() >= 25,
+      "statements before super(...) require Java 25",
+    )
+    // Without Base(), dropping an explicit super(int) can't go unnoticed.
+    val noArgConstructor =
+      if (members.contains("super()")) "public Base() {}" else ""
+    val layout =
+      s"""|/example/Base.java
+          |package example;
+          |public class Base {
+          |  $noArgConstructor
+          |  public Base(int value) {}
+          |}
+          |/example/Derived.java
+          |package example;
+          |public class Derived extends Base {
+          |$members
+          |}
+          |""".stripMargin
+    assertEquals(compileFiles(layout), Nil)
+    assertEquals(
+      compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler")),
+      Nil,
+    )
+  }
+
+  test("anonymous-class-initializer-in-constructor-call") {
+    val layout = """|/example/Base.java
+                    |package example;
+                    |public class Base { public Base(Object value) {} }
+                    |/example/Derived.java
+                    |package example;
+                    |public class Derived extends Base {
+                    |  public Derived() {
+                    |    super(new Object() {
+                    |      final int x;
+                    |      { x = 1; }
+                    |    });
+                    |  }
+                    |}
+                    |""".stripMargin
+    assertEquals(compileFiles(layout), Nil)
+    assertEquals(
+      compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler")),
+      Nil,
+    )
+  }
+
   private val nonconstantPrimitiveFields = List(
     ("boolean", "Boolean.getBoolean(\"run\")", "RUN"),
     ("byte", "(byte) Integer.parseInt(\"1\")", "RUN != 0"),
@@ -268,8 +424,12 @@ class HeaderCompilerSuite extends munit.FunSuite {
                     |public class Example {
                     |  final int A = 1;
                     |  final int B = 2;
-                    |  {
-                    |    switch (0) {
+                    |}
+                    |/example/Caller.java
+                    |package example;
+                    |public class Caller extends Example {
+                    |  void run(int value) {
+                    |    switch (value) {
                     |      case A: break;
                     |      case B: break;
                     |    }
@@ -278,7 +438,10 @@ class HeaderCompilerSuite extends munit.FunSuite {
                     |""".stripMargin
     assertEquals(compileFiles(layout), Nil)
     assertEquals(
-      compileFiles(layout, options = List("-Xplugin:MetalsHeaderCompiler")),
+      compileFiles(
+        layout,
+        options = List("-Xplugin:MetalsHeaderCompiler -keep-bodies:Caller.java"),
+      ),
       Nil,
     )
   }

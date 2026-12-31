@@ -8,9 +8,9 @@ import tests.BuildToolLayout
 
 abstract class BaseCrossDebugSuite(
     suiteName: String,
-    initializer: BuildServerInitializer,
+    buildServerInitializer: BuildServerInitializer,
     buildToolLayout: BuildToolLayout,
-) extends BaseDapSuite(suiteName, initializer, buildToolLayout) {
+) extends BaseDapSuite(suiteName, buildServerInitializer, buildToolLayout) {
 
   override def scalaVersion: String = V.scala3
 

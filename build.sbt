@@ -245,13 +245,18 @@ def lintingOptions(scalaVersion: String) = {
   crossSetting(
     scalaVersion,
     if213 = unused213 :: common,
-    // -Wall is not used, because in 3.3 it also enables the init checker, which crashes on Metals sources
     if3 = List(
-      "-deprecation", "-feature", "-unchecked", "-Wunused:all",
+      "-deprecation", "-feature", "-unchecked", "-Wall",
       "-Wenum-comment-discard", "-Winfer-union", "-Wrecurse-with-default",
       "-Wwrong-arrow",
       // branches that end in a statement of another type are inferred as `Unit | T`
       "-Wconf:msg=(?s)inferred to be union type (Unit \\||.*\\| Unit( \\||\\n)):silent",
+      // not fixed yet, see -Wvalue-discard and -Wnonunit-statement
+      "-Wconf:id=E175:silent", "-Wconf:id=E176:silent",
+      // not fixed yet, see -Wtostring-interpolated
+      "-Wconf:id=E209:silent",
+      // not fixed yet, see -Wsafe-init
+      "-Wconf:msg=(?s).*(transitively initialized|non-initialized|initialization errors).*:silent",
     ),
     if211 = List("-Ywarn-unused-import"),
   )

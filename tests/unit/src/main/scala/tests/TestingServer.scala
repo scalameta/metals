@@ -1209,7 +1209,9 @@ final case class TestingServer(
       uri: Option[String] = None,
   ): Future[List[BuildTargetUpdate]] = {
     val paths = files.map(filename => toPath(filename))
-    val maxRetries = 6
+    // The backoff doubles, so this waits for about 25 seconds in total.
+    // Bazel test classes are found asynchronously from SemanticDB.
+    val maxRetries = 8
     def askServer(
         retries: Int,
         backoff: Int,

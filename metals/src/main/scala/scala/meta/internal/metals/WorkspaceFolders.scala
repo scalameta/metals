@@ -18,7 +18,8 @@ class WorkspaceFolders(
 
   private val allFolders: AtomicReference[List[Folder]] =
     new AtomicReference(initialFolders)
-  private val folderServices: AtomicReference[WorkspaceFoldersServices] =
+  // lazy, so that the services are not created while the owner is still being initialized
+  private lazy val folderServices: AtomicReference[WorkspaceFoldersServices] =
     new AtomicReference(initServices(initialFolders))
 
   def getFolderServices: List[ProjectMetalsLspService] =

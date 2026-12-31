@@ -54,7 +54,7 @@ case class Indexer(indexProviders: IndexProviders, mbtBuild: () => MbtBuild)(
 
   var bspSession: Option[BspSession] = Option.empty[BspSession]
 
-  protected val workspaceReload: WorkspaceReload = new WorkspaceReload(
+  protected lazy val workspaceReload: WorkspaceReload = new WorkspaceReload(
     folder,
     languageClient,
     tables,

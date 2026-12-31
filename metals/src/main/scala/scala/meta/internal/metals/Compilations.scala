@@ -29,6 +29,7 @@ final class Compilations(
     languageClient: MetalsLanguageClient,
     refreshTestSuites: () => Unit,
     afterSuccessfulCompilation: () => Unit,
+    onFirstSuccessfulCompilation: Seq[b.BuildTargetIdentifier] => Unit,
     buildtargetInFocus: () => Option[b.BuildTargetIdentifier],
     compileWorksheets: Seq[AbsolutePath] => Future[Unit],
     onStartCompilation: () => Unit,
@@ -68,6 +69,25 @@ final class Compilations(
 
   private val isCompiling = TrieMap.empty[b.BuildTargetIdentifier, Boolean]
   private var lastCompile: collection.Set[b.BuildTargetIdentifier] = Set.empty
+
+  /**
+   * Targets successfully compiled at least once on the current build server
+   * connection. The build server (e.g. Bloop) might populate the classes
+   * directory of a new connection during the first compilation of a target
+   * without sending `build/taskFinish` if it's a no-op, so
+   * `onFirstSuccessfulCompilation` is called when a target is added here.
+   */
+  private val compiledOnCurrentConnection =
+    TrieMap.empty[b.BuildTargetIdentifier, Unit]
+
+  def wasCompiledOnCurrentConnection(target: b.BuildTargetIdentifier): Boolean =
+    compiledOnCurrentConnection.contains(target)
+
+  /**
+   * Forget targets compiled on the previous connection. Doesn't cancel anything,
+   * since ongoing requests are retried on the new connection.
+   */
+  def onReconnection(): Unit = compiledOnCurrentConnection.clear()
 
   def currentlyCompiling: Iterable[b.BuildTargetIdentifier] = isCompiling.keys
   def isCurrentlyCompiling(buildTarget: b.BuildTargetIdentifier): Boolean =
@@ -160,6 +180,7 @@ final class Compilations(
   def cancel(): Unit = {
     isCompiling.clear()
     lastCompile = Set.empty
+    compiledOnCurrentConnection.clear()
     cascadeBatch.cancelAll()
     compileBatch.cancelAll()
   }
@@ -294,6 +315,14 @@ final class Compilations(
             }
           },
         )
+      }
+      .andThen {
+        case Success(res) if res.getStatusCode == b.StatusCode.OK =>
+          val firstCompiled = targets.filter(
+            compiledOnCurrentConnection.putIfAbsent(_, ()).isEmpty
+          )
+          if (firstCompiled.nonEmpty)
+            onFirstSuccessfulCompilation(firstCompiled)
       }
 
     CancelableFuture(result, Cancelable(() => compilation.cancel(false): Unit))

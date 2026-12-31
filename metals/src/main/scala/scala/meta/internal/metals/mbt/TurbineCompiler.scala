@@ -161,6 +161,8 @@ class TurbineCompiler[T](
   private def isRecompilationDisabled: Boolean =
     debounceDelay.toMillis >= 3600000
 
+  var result = TurbineCompiler.emptyResult
+
   private val isFirstCompile = new AtomicBoolean(true)
   private val doCompile =
     BatchedFunction.fromFuture[Unit, TurbineCompileResult](
@@ -187,8 +189,6 @@ class TurbineCompiler[T](
       _.removeIf(_.isCompiled.get())
     )
   }
-
-  var result = TurbineCompiler.emptyResult
 
   /**
    * Attempts to load compilation results from cache.

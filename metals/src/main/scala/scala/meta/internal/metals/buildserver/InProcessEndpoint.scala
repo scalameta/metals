@@ -75,7 +75,15 @@ final class InProcessEndpoint(
       if (!result.isDone()) {
         val response: CompletableFuture[?] =
           try delegate.request(method, convert(method, parameter))
-          catch { case NonFatal(e) => CompletableFuture.failedFuture(e) }
+          catch {
+            case NonFatal(e) => CompletableFuture.failedFuture(e)
+            case oom: OutOfMemoryError =>
+              // the caller would wait forever if we didn't respond
+              responseExecutor.execute { () =>
+                result.completeExceptionally(oom)
+              }
+              throw oom
+          }
         result.whenComplete { (_, _) =>
           if (result.isCancelled()) response.cancel(true): Unit
         }
