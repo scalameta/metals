@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.tools.ForwardingJavaFileManager
 import javax.tools.JavaFileManager
 import javax.tools.JavaFileObject
+import javax.tools.StandardLocation
 
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
@@ -33,6 +34,16 @@ class JavacSourcepathFileManager(
       }
     }
   }
+
+  // We compile with -Xprefer:source, but classfiles have precise types unlike
+  // the outlines that we generate from Scala sources.
+  private def isCompiledScalaOutline(unit: SemanticdbCompilationUnit): Boolean =
+    ScalaJavaVirtualFile.isScalaJavaUri(unit.uri().toString()) &&
+      super.getJavaFileForInput(
+        StandardLocation.CLASS_PATH,
+        unit.binaryName(),
+        JavaFileObject.Kind.CLASS,
+      ) != null
 
   // Convert SourceFile -> Fully Qualified Name ("java.io.File")
   override def inferBinaryName(
@@ -71,15 +82,19 @@ class JavacSourcepathFileManager(
   ): lang.Iterable[JavaFileObject] = try {
     location.getName() match {
       case "SOURCE_PATH" =>
-        val pkgSymbol = packageName.replace('.', '/') + '/'
+        val pkgSymbol = MbtWorkspaceSymbolProvider.packageSymbol(packageName)
         val result =
-          packageListing.listPackage(pkgSymbol).asScala.map {
-            case null =>
-              throw new IllegalArgumentException(
-                "Expected JavaFileObject, got null"
-              )
-            case j => j: JavaFileObject
-          }
+          packageListing
+            .listPackage(pkgSymbol)
+            .asScala
+            .filterNot(isCompiledScalaOutline)
+            .map {
+              case null =>
+                throw new IllegalArgumentException(
+                  "Expected JavaFileObject, got null"
+                )
+              case j => j: JavaFileObject
+            }
         result.asJava
       case _ =>
         super.list(location, packageName, kinds, recurse)

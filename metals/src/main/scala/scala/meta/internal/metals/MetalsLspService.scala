@@ -420,6 +420,7 @@ abstract class MetalsLspService(
     indexFilters = MbtIndexFilter.allFilters,
     metalsOutDir = Some(embedded.targetDir),
     mbtBuild = () => mbtBuild,
+    scalaVersion = scalaVersionSelector.scalaVersionForPath,
   )
 
   override val mbtSymbolSearch: MbtWorkspaceSymbolProvider = mbt2

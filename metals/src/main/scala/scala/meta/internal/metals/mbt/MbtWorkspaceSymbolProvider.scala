@@ -9,9 +9,11 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util as ju
 import java.util.Comparator
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentSkipListSet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import javax.tools.JavaFileManager
 import javax.tools.JavaFileObject
 import javax.tools.StandardJavaFileManager
@@ -37,6 +39,7 @@ import scala.meta.internal.jsemanticdb.Semanticdb
 import scala.meta.internal.metals.BaseFallbackClasspaths
 import scala.meta.internal.metals.BaseWorkDoneProgress
 import scala.meta.internal.metals.Buffers
+import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.Directories
 import scala.meta.internal.metals.EmptyFallbackClasspaths
 import scala.meta.internal.metals.EmptyWorkDoneProgress
@@ -44,6 +47,7 @@ import scala.meta.internal.metals.FingerprintedCharSequence
 import scala.meta.internal.metals.LoggerReportContext
 import scala.meta.internal.metals.MetalsEnrichments.*
 import scala.meta.internal.metals.ReportContext
+import scala.meta.internal.metals.ScalaVersionSelector
 import scala.meta.internal.metals.Sleeper
 import scala.meta.internal.metals.StringBloomFilter
 import scala.meta.internal.metals.Time
@@ -53,6 +57,7 @@ import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.debug.BuildTargetClasses
 import scala.meta.internal.mtags.Mtags
 import scala.meta.internal.mtags.Symbol
+import scala.meta.internal.parsing.TokenEditDistance
 import scala.meta.internal.pc.PcSymbolInformation
 import scala.meta.internal.tokenizers.UnexpectedInputEndException
 import scala.meta.io.AbsolutePath
@@ -84,6 +89,14 @@ object MbtWorkspaceSymbolProvider {
     file.endsWith(".proto") ||
     file.endsWith(".scala")
   }
+
+  /**
+   * Converts a Java package name, like `java.io`, into a SemanticDB package
+   * symbol. Javac represents the unnamed package as an empty string.
+   */
+  def packageSymbol(packageName: String): String =
+    if (packageName.isEmpty) Symbol.EmptyPackage.value
+    else packageName.replace('.', '/') + "/"
 }
 
 class MbtWorkspaceSymbolProvider(
@@ -101,6 +114,7 @@ class MbtWorkspaceSymbolProvider(
     indexFilters: List[MbtIndexFilter] = MbtIndexFilter.allFilters,
     metalsOutDir: Option[Path] = None,
     mbtBuild: () => MbtBuild = () => MbtBuild.empty,
+    scalaVersion: AbsolutePath => String = _ => BuildInfo.scala213,
 )(using
     val ec: ExecutionContext = ExecutionContext.Implicits.global,
     val rc: ReportContext = LoggerReportContext,
@@ -133,6 +147,150 @@ class MbtWorkspaceSymbolProvider(
    */
   def protoJavaOutlines(file: AbsolutePath): Seq[VirtualTextDocument] =
     documents.get(file).toSeq.flatMap(protobufWorkspace.allJavaOutlines)
+
+  /**
+   * The Java outlines of the Scala classes in the given SemanticDB package. The
+   * index picks the files, so only Scala files in that package are parsed.
+   */
+  private def scalaJavaOutlines(pkg: String): List[VirtualTextDocument] =
+    for {
+      paths <- documentsByPackage.get(pkg).toList
+      path <- paths.asScala.toList
+      doc <- documents.get(AbsolutePath(path)).toList
+      if doc.language.isScala
+      outline <- doc.getOrComputeJavaOutlines(() => generateScalaOutlines(doc))
+      if outline.pkg == pkg
+    } yield outline
+
+  /** All the Scala classes in the workspace. Doesn't need to parse any files. */
+  private def scalaHeaderClasses: Iterable[ScalaHeaderClass] =
+    documentsKeys
+      .flatMap(path => documents.get(path).toList.flatMap(scalaHeaderClasses))
+      .seq
+
+  private def scalaHeaderClasses(doc: IndexedDocument): Set[ScalaHeaderClass] =
+    if (doc.language.isScala) ScalaHeaderClass.fromSymbols(doc.symbols)
+    else Set.empty
+
+  // Kept outside of `IndexedDocument`, which is replaced on every reindex.
+  // The revision says how recent the text was that the outlines come from.
+  private val lastGoodScalaOutlines =
+    new ConcurrentHashMap[AbsolutePath, (Long, Seq[VirtualTextDocument])]
+  private val scalaOutlinesRevision = new AtomicLong(0)
+
+  /**
+   * Generations for the same file can overlap, so an older one that finishes
+   * last must not replace newer outlines or bring back a deleted file.
+   */
+  private def updateLastGoodScalaOutlines(
+      file: AbsolutePath,
+      revision: Long,
+      outlines: Seq[VirtualTextDocument],
+  ): Unit =
+    lastGoodScalaOutlines.compute(
+      file,
+      (_, last) =>
+        if (!documents.contains(file)) null
+        else if (last != null && last._1 > revision) last
+        else (revision, outlines),
+    )
+
+  /**
+   * If the current text has syntax errors, falls back to the last outlines that
+   * were generated for the file and then to the version saved on disk. Otherwise
+   * all the classes in the file would be missing in Java while it's being edited.
+   */
+  private def generateScalaOutlines(
+      doc: IndexedDocument
+  ): Seq[VirtualTextDocument] = {
+    val file = doc.file
+    // Taken before reading the text, so that later reads have a higher revision
+    val currentRevision = scalaOutlinesRevision.incrementAndGet()
+    def generate(
+        input: Input.VirtualFile,
+        revision: Long,
+    ): Option[Seq[VirtualTextDocument]] =
+      for {
+        outlines <- ScalaJavaOutlineGenerator.generate(
+          input.path,
+          input.text,
+          scalaVersion(file),
+        )
+      } yield {
+        val documents = outlines.map(outline =>
+          VirtualTextDocument(
+            ScalaJavaVirtualFile.makeUri(file, outline.className),
+            pc.Language.JAVA,
+            outline.text,
+            Seq(outline.semanticdbPackage),
+            Seq(outline.semanticdbSymbol),
+            outline.origins.map((line, pos) => line -> pos.toLsp),
+            originText = input.text,
+          )
+        )
+        updateLastGoodScalaOutlines(file, revision, documents)
+        documents
+      }
+    def fromDisk =
+      for {
+        _ <- buffers.get(file)
+        text <- file.readTextOpt
+        // The saved version is older than anything that was in the buffer
+        outlines <- generate(
+          Input.VirtualFile(file.toURI.toString(), text),
+          revision = 0,
+        )
+      } yield outlines
+
+    toInput(file).toList.flatMap(input =>
+      generate(input, currentRevision)
+        .orElse(Option(lastGoodScalaOutlines.get(file)).map(_._2))
+        .orElse(fromDisk)
+        .getOrElse(Nil)
+    )
+  }
+
+  /**
+   * Finds the Scala definition for a location in an outline.
+   *
+   * The outline itself can't be opened, so the last resort is the start of the
+   * Scala file.
+   */
+  def scalaDefinition(
+      outlineLocation: l.Location,
+      scalaVersionSelector: ScalaVersionSelector,
+  ): Option[l.Location] = {
+    val uri = outlineLocation.getUri()
+    for {
+      path <- ScalaJavaVirtualFile.extractScalaPath(uri)
+      doc <- documents.get(path)
+    } yield {
+      val range = for {
+        outline <- doc
+          .getOrComputeJavaOutlines(() => generateScalaOutlines(doc))
+          .find(_.uri().toString() == uri)
+        origin <- outline.origins.get(
+          outlineLocation.getRange().getStart().getLine()
+        )
+      } yield {
+        // The outline can be older than the text that is open in the editor
+        val current = for {
+          input <- toInput(path)
+          distance <- TokenEditDistance(
+            Input.VirtualFile(input.path, outline.originText),
+            input,
+            scalaVersionSelector,
+          ).toOption
+          range <- distance.toRevised(origin)
+        } yield range
+        current.getOrElse(origin)
+      }
+      new l.Location(
+        path.toURI.toString(),
+        range.getOrElse(new l.Range(new l.Position(0, 0), new l.Position(0, 0))),
+      )
+    }
+  }
 
   private val turbineCache = new TurbineCache(
     workspace,
@@ -224,6 +382,8 @@ class MbtWorkspaceSymbolProvider(
           documentsByPackage,
           documents,
         ),
+      listScalaJavaOutlinesForPackage = scalaJavaOutlines,
+      scalaClasses = () => scalaHeaderClasses,
       sleeper = sleeper,
       onIndexingDone = onIndexingDone,
       onNewProjectClasspath = classpath =>
@@ -245,15 +405,17 @@ class MbtWorkspaceSymbolProvider(
   def close(): Unit = {}
 
   /**
-   * Clears cached Java outlines for a specific proto file.
-   * Called when a proto file is saved and we need to regenerate outlines from buffers.
+   * Clears cached Java outlines for a specific proto or Scala file.
+   * Called when the file is saved and we need to regenerate outlines from buffers.
    */
   def didSave(path: AbsolutePath): Unit = {
     if (path.isProtoFilename) {
       documents.get(path).foreach { doc =>
         invalidateCompiledProtoJavaOutlines(path, doc)
-        doc.clearProtobufJavaOutlinesCache()
+        doc.clearJavaOutlinesCache()
       }
+    } else if (path.isScalaFilename) {
+      documents.get(path).foreach(_.clearJavaOutlinesCache())
     }
   }
 
@@ -297,7 +459,7 @@ class MbtWorkspaceSymbolProvider(
   private def clearAllProtobufCaches(): Unit = {
     documentsKeys.foreach { path =>
       if (path.isProtoFilename) {
-        documents.get(path).foreach(_.clearProtobufJavaOutlinesCache())
+        documents.get(path).foreach(_.clearJavaOutlinesCache())
       }
     }
   }
@@ -495,7 +657,10 @@ class MbtWorkspaceSymbolProvider(
   }
 
   def onDidDelete(file: AbsolutePath): Future[Unit] = {
-    documents.remove(file) match {
+    val removed = documents.remove(file)
+    // Has to come after removing the document, see updateLastGoodScalaOutlines
+    lastGoodScalaOutlines.remove(file)
+    removed match {
       case None => Future.unit
       case Some(doc) =>
         updateDocumentsKeys(documents)
@@ -618,7 +783,7 @@ class MbtWorkspaceSymbolProvider(
                   }
                 }
               } yield compilationUnit
-              ArrayBuffer.from(result).asJava
+              (ArrayBuffer.from(result) ++ scalaJavaOutlines(pkg)).asJava
           }
         },
       )
@@ -676,7 +841,7 @@ class MbtWorkspaceSymbolProvider(
    * Finds the proto RPC definition for a gRPC stub method symbol.
    *
    * Maps from Java gRPC method symbol to proto RPC definition.
-   * e.g., "com/example/api/jproto/GreeterGrpc$GreeterImplBase#sayHello()."
+   * e.g., `"com/example/api/jproto/GreeterGrpc$GreeterImplBase#sayHello()."`
    *   -> rpc SayHello in greeter.proto
    *
    * This is used for goto-super functionality when a Java class overrides
@@ -1148,10 +1313,30 @@ class MbtWorkspaceSymbolProvider(
         // cache was cleared.
         old.foreach(invalidateCompiledProtoJavaOutlines(file, _))
         Future.unit
+      } else if (
+        updateDocumentKeys &&
+        doc.language.isScala &&
+        userConfig().javaSymbolLoader.isTurbineClasspath &&
+        hasNewScalaHeaderClasses(old, doc)
+      ) {
+        turbineCompiler.scheduleCompile().ignoreValue
       } else {
         Future.unit
       }
     } else Future.unit
+  }
+
+  /**
+   * If Java headers need to be recompiled after a change in a Scala file. They
+   * use only the names of Scala classes, so changes to members don't matter, but
+   * a class that didn't exist before was replaced with `Object` in them.
+   */
+  private def hasNewScalaHeaderClasses(
+      old: Option[IndexedDocument],
+      doc: IndexedDocument,
+  ): Boolean = {
+    val oldClasses = old.toSet.flatMap(scalaHeaderClasses(_))
+    scalaHeaderClasses(doc).exists(!oldClasses.contains(_))
   }
 
   private def addDocumentToPackages(
@@ -1197,6 +1382,7 @@ class MbtWorkspaceSymbolProvider(
       documents.foreach { (path, doc) =>
         if (!path.exists) {
           this.documents.remove(path)
+          lastGoodScalaOutlines.remove(path)
         } else {
           // Append one document at a time to the output stream to avoid holding
           // a full copy of the binary payload in memory.  This is the main

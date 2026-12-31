@@ -11,6 +11,8 @@ import scala.meta.internal.semanticdb as s
 import scala.meta.pc
 import scala.meta.pc.SemanticdbCompilationUnit
 
+import org.eclipse.lsp4j as l
+
 /**
  * This class is more or less the same as `Input.VirtualFile` but it has a parsed URI instead of a `path: String`.
  */
@@ -20,6 +22,10 @@ final case class VirtualTextDocument(
     text: String,
     packages: Seq[String],
     _toplevelSymbols: collection.Seq[String],
+    // For generated sources, the original definition of each line.
+    origins: Map[Int, l.Range] = Map.empty,
+    // The text that `origins` refer to, which might no longer be the current one.
+    originText: String = "",
 ) extends SimpleJavaFileObject(_uri, Kind.SOURCE)
     with SemanticdbCompilationUnit {
 
@@ -33,7 +39,8 @@ final case class VirtualTextDocument(
       case None =>
         pkg.replace('/', '.')
       case Some(sym) =>
-        Symbol(sym).toplevelClassName
+        // Classes in the unnamed package have no prefix in Java.
+        Symbol(sym.stripPrefix(Symbol.EmptyPackage.value)).toplevelClassName
     }
   }
   override def getName(): String = uri.toString

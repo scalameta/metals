@@ -34,7 +34,8 @@ import com.google.turbine.zip.Zip
  * The cache is stored as a JAR file containing the compiled class files.
  * Each class file is stored under its binary name with a .class extension.
  * The cache is keyed by the current git HEAD hash to ensure it's invalidated
- * when the source revision changes.
+ * when the source revision changes. It can still be outdated, since it might
+ * include uncommitted changes, so it's only used until the first compile.
  *
  * @param cachePath Path to the cache JAR file
  * @param cacheConfig Configuration for caching behavior
@@ -46,7 +47,8 @@ class TurbineCache(
     time: Time,
 ) {
   private val cachePath = workspace.resolve(Directories.turbineCache)
-  private val CacheKeyEntry = "META-INF/turbine-cache-key"
+  // Change the version if the same sources are compiled to different headers.
+  private val CacheKeyEntry = "META-INF/turbine-cache-key-v2"
 
   // we need to always compile on start
   private def isCacheEnabled: Boolean = {

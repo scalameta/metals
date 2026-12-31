@@ -1,12 +1,26 @@
 package tests.mbt
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.tools.JavaFileManager
+import javax.tools.JavaFileObject
+import javax.tools.StandardLocation
+import javax.tools.ToolProvider
 
 import scala.concurrent.Await
 import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
 import scala.concurrent.duration.*
 
+import scala.meta.internal.metals.Buffers
+import scala.meta.internal.metals.BuildInfo
+import scala.meta.internal.metals.Directories
+import scala.meta.internal.metals.MetalsEnrichments.*
+import scala.meta.internal.metals.config.JavaSymbolLoaderConfig
 import scala.meta.internal.metals.config.UserConfiguration
 import scala.meta.internal.metals.config.WorkspaceSymbolProviderConfig
 import scala.meta.internal.metals.debug.TestFrameworkSymbolRegistry
@@ -181,6 +195,168 @@ message Dependency {}
     assert(provider.document(proto).exists(_.cachedJavaOutlines.isEmpty))
     assert(provider.protoJavaOutlines(proto).nonEmpty)
   }
+
+  /**
+   * Generates outlines for `class Foo { def older: Int }`, but runs `update`
+   * after the text was read and before the outlines are done. Afterwards the
+   * file gets a syntax error, so that the last good outlines are returned.
+   */
+  private def outlinesAfterOverlap(
+      update: (MbtWorkspaceSymbolProvider, String => Unit, () => String) => Unit
+  ): String = {
+    val broken = "package example\nclass Foo { def broken(\n"
+    FileLayout.fromString(
+      s"/example/Foo.scala\n$broken",
+      root = workspace(),
+    )
+    val file = workspace().resolve("example/Foo.scala")
+    val buffers = Buffers()
+    val isFirst = new AtomicBoolean(true)
+    val started = new CountDownLatch(1)
+    val release = new CountDownLatch(1)
+    val provider = new MbtWorkspaceSymbolProvider(
+      workspace(),
+      userConfig = () =>
+        UserConfiguration.default.copy(
+          workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT,
+          javaSymbolLoader = JavaSymbolLoaderConfig.JavacSourcepath,
+        ),
+      buffers = buffers,
+      // Called after the text was read, but before the outlines are generated
+      scalaVersion = _ => {
+        if (isFirst.compareAndSet(true, false)) {
+          started.countDown()
+          release.await(30, TimeUnit.SECONDS)
+        }
+        BuildInfo.scala213
+      },
+    )(using munitExecutionContext)
+    val fileManager = provider.createFileManager(
+      ToolProvider
+        .getSystemJavaCompiler()
+        .getStandardFileManager(null, null, null),
+      java.util.List.of(),
+    )
+    def change(text: String): Unit = {
+      buffers.put(file, text)
+      Await.result(provider.onDidChange(file), 10.seconds)
+      provider.didSave(file)
+    }
+    def outlines(): String =
+      fileManager
+        .list(
+          StandardLocation.SOURCE_PATH,
+          "example",
+          java.util.Set.of(JavaFileObject.Kind.SOURCE),
+          false,
+        )
+        .asScala
+        .map(_.getCharContent(true).toString())
+        .mkString("\n")
+    try {
+      change("package example\nclass Foo { def older: Int = 1 }\n")
+      val overlapping = Future(outlines())(using munitExecutionContext)
+      assert(started.await(30, TimeUnit.SECONDS))
+      update(provider, change, () => outlines())
+      release.countDown()
+      val overlapped = Await.result(overlapping, 30.seconds)
+      assert(clue(overlapped).contains("older"))
+      change(broken)
+      outlines()
+    } finally {
+      release.countDown()
+      fileManager.close()
+    }
+  }
+
+  test("overlapping-scala-outlines-keep-newest") {
+    val result = outlinesAfterOverlap { (_, change, outlines) =>
+      change("package example\nclass Foo { def newer: Int = 1 }\n")
+      assert(clue(outlines()).contains("newer"))
+    }
+    assert(clue(result).contains("newer"))
+    assert(!clue(result).contains("older"))
+  }
+
+  test("overlapping-scala-outlines-superseded-by-syntax-error") {
+    // The older text is still the newest one without syntax errors
+    val result = outlinesAfterOverlap { (_, change, _) =>
+      change("package example\nclass Foo { def alsoBroken(\n")
+    }
+    assert(clue(result).contains("older"))
+  }
+
+  test("overlapping-scala-outlines-deleted-file") {
+    val result = outlinesAfterOverlap { (provider, _, _) =>
+      val file = workspace().resolve("example/Foo.scala")
+      Await.result(provider.onDidDelete(file), 10.seconds)
+    }
+    assertNoDiff(result, "")
+  }
+
+  // The git commit is the same, so the cache is used even though it's outdated.
+  for (extension <- List("java", "scala"))
+    test(s"outdated-turbine-cache-is-replaced-$extension") {
+      FileLayout.fromString(
+        s"""|/example/Added.$extension
+            |package example;
+            |class Added {}
+            |/example/Service.java
+            |package example;
+            |public class Service {
+            |  public Added added() { return null; }
+            |}
+            |""".stripMargin,
+        root = workspace(),
+      )
+      workspace.executeCommand("git init -b main")
+      workspace.gitCommitAllChanges()
+
+      def start(): JavaFileManager = {
+        val provider = new MbtWorkspaceSymbolProvider(
+          workspace(),
+          userConfig = () =>
+            UserConfiguration.default.copy(
+              workspaceSymbolProvider = WorkspaceSymbolProviderConfig.MBT,
+              javaTurbineCache = true,
+            ),
+        )(using munitExecutionContext)
+        provider.onReindex().awaitBackgroundJobs(30.seconds)
+        provider.createFileManager(
+          ToolProvider
+            .getSystemJavaCompiler()
+            .getStandardFileManager(null, null, null),
+          java.util.List.of(),
+        )
+      }
+      def hasType(fileManager: JavaFileManager): Boolean =
+        fileManager
+          .list(
+            StandardLocation.CLASS_PATH,
+            "example",
+            java.util.Set.of(JavaFileObject.Kind.CLASS),
+            false,
+          )
+          .asScala
+          .exists(file =>
+            new String(
+              file.openInputStream().readAllBytes(),
+              StandardCharsets.ISO_8859_1,
+            ).contains("()Lexample/Added;")
+          )
+
+      val file = workspace().resolve(s"example/Added.$extension")
+      val original = file.readText
+      file.writeText(original.replace("Added", "Renamed"))
+      assert(!hasType(start()))
+      assert(workspace().resolve(Directories.turbineCache).exists)
+
+      file.writeText(original)
+      val restarted = start()
+      val deadline = 10.seconds.fromNow
+      while (!hasType(restarted) && deadline.hasTimeLeft()) Thread.sleep(50)
+      assert(hasType(restarted))
+    }
 
   test("exclude-module-info-java") {
     FileLayout.fromString(

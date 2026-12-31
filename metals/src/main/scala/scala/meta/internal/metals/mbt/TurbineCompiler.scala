@@ -53,12 +53,13 @@ object TurbineCompiler {
       toSourceFile: T => Seq[SourceFile],
       classpath: Seq[Path],
       progressBars: ProgressBars,
+      scalaClasses: () => Iterable[ScalaHeaderClass] = () => Nil,
   )(using ReportContext): TurbineCompileResult = {
     val bar =
       progressBars.start(new ProgressBars.StartProgressBarParams("Outlining"))
     try {
       val units = parseInputs(toParse, toSourceFile)
-      compileClassfilesInternal(units, classpath)
+      compileClassfilesInternal(units, classpath, scalaClasses())
     } catch {
       case NonFatal(e) =>
         PcQueryContext(None, () => classpath.mkString("\n"))
@@ -91,6 +92,7 @@ object TurbineCompiler {
   private def compileClassfilesInternal(
       units: ImmutableList[Tree.CompUnit],
       classpath: Seq[Path],
+      scalaClasses: Iterable[ScalaHeaderClass],
   ): TurbineCompileResult = {
     val log = new TurbineLog()
     val boundClasspath =
@@ -98,7 +100,7 @@ object TurbineCompiler {
     val result = Binder.bind(
       log,
       units,
-      boundClasspath,
+      new ScalaHeaderClassPath(boundClasspath, scalaClasses),
       Processing.ProcessorInfo.empty(),
       JimageClassBinder.bindDefault(),
       Optional.empty(),
@@ -133,6 +135,8 @@ class TurbineCompiler[T](
     progressBars: ProgressBars,
     turbineRecompileDelay: () => TurbineRecompileDelayConfig,
     listProtoJavaOutlinesForPackage: String => Iterator[JavaFileObject],
+    listScalaJavaOutlinesForPackage: String => List[VirtualTextDocument],
+    scalaClasses: () => Iterable[ScalaHeaderClass],
     sleeper: Sleeper,
     onIndexingDone: () => Unit,
     onNewProjectClasspath: ClassPath => Unit,
@@ -221,6 +225,7 @@ class TurbineCompiler[T](
         parseUnit,
         classpath(),
         progressBars,
+        scalaClasses,
       )
       cleanup()
       // Clear deleted binary names after recompile - they are no longer in the compiled output
@@ -235,6 +240,9 @@ class TurbineCompiler[T](
           result = cachedResult
           // Add dirty files to sourcepath so they take precedence over cached classes
           addDirtyFilesToSourcepath()
+          // The cache might come from uncommitted changes that are gone now, so
+          // it's only used until the first compile.
+          scheduleCompile()
         case None =>
           compile()
       }
@@ -353,25 +361,33 @@ class TurbineCompiler[T](
     )
   }
 
-  // Combines normal Scala/Java files with on-the-fly generated Protobuf outlines.
+  // Combines normal Java files with on-the-fly generated Protobuf and Scala outlines.
   private def listCombinedSourcepath(
       packageName: String,
       projectClasspath: ClassPath,
   ): java.lang.Iterable[JavaFileObject] = {
     val turbineFiles = listSourcepath(packageName)
-    val protoPackage = packageName.replace('.', '/') + "/"
-    val protoFiles = listProtoJavaOutlinesForPackage(protoPackage).filterNot {
+    val pkgSymbol = MbtWorkspaceSymbolProvider.packageSymbol(packageName)
+    val protoFiles = listProtoJavaOutlinesForPackage(pkgSymbol).filterNot {
       case file: SemanticdbCompilationUnit =>
         val symbol = new ClassSymbol(file.binaryName().replace('.', '/'))
         projectClasspath.env().get(symbol) != null
       case _ => false
     }
-    if (protoFiles.isEmpty) {
+    // Classfiles have precise types, so prefer them over the Scala outlines.
+    val scalaFiles =
+      listScalaJavaOutlinesForPackage(pkgSymbol).filterNot { file =>
+        val symbol = new ClassSymbol(file.binaryName().replace('.', '/'))
+        projectClasspath.env().get(symbol) != null ||
+        result.classpath.env().get(symbol) != null
+      }
+    if (protoFiles.isEmpty && scalaFiles.isEmpty) {
       turbineFiles
     } else {
       val combined = new ju.ArrayList[JavaFileObject]()
       turbineFiles.forEach(combined.add(_))
       protoFiles.foreach(combined.add(_))
+      scalaFiles.foreach(combined.add(_))
       combined
     }
   }
