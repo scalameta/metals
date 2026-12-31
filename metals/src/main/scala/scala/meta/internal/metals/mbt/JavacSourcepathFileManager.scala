@@ -82,7 +82,7 @@ class JavacSourcepathFileManager(
   ): lang.Iterable[JavaFileObject] = try {
     location.getName() match {
       case "SOURCE_PATH" =>
-        val pkgSymbol = packageName.replace('.', '/') + '/'
+        val pkgSymbol = MbtWorkspaceSymbolProvider.packageSymbol(packageName)
         val result =
           packageListing
             .listPackage(pkgSymbol)

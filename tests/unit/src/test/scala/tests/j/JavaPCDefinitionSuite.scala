@@ -167,4 +167,194 @@ class JavaPCDefinitionSuite extends BaseJavaPCSuite("java-pc-definition") {
       )
     } yield ()
   }
+
+  // Members that are only in the outline lead to the class or object they're from.
+  test("scala-outline-synthetic") {
+    cleanWorkspace()
+    val main = "a/src/main/java/a/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/a/Foo.scala
+            |package a
+            |
+            |case class Plain(x: Int)
+            |object WithApply {
+            |  def apply(s: String): WithApply = new WithApply(1)
+            |}
+            |case class WithApply(x: Int)
+            |object Outer {
+            |  object Inner
+            |  case class Inner(x: Int)
+            |}
+            |class Child extends Runnable { def run(): Unit = () }
+            |/$main
+            |package a;
+            |
+            |public class Main {
+            |  Object a = Plain.apply(1);
+            |  Object b = Plain$$.MODULE$$.apply(2);
+            |  Object c = WithApply.apply(3);
+            |  Object d = WithApply.apply("");
+            |  Object e = WithApply$$.MODULE$$;
+            |  Object f = Outer.Inner$$.MODULE$$.apply(4);
+            |  String g = new Child().toString();
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.assertDefinition(
+        main,
+        "Plain.app@@ly(1)",
+        """|a/src/main/scala/a/Foo.scala:3:12: definition
+           |case class Plain(x: Int)
+           |           ^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "app@@ly(2)",
+        """|a/src/main/scala/a/Foo.scala:3:12: definition
+           |case class Plain(x: Int)
+           |           ^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "app@@ly(3)",
+        """|a/src/main/scala/a/Foo.scala:7:12: definition
+           |case class WithApply(x: Int)
+           |           ^^^^^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "app@@ly(\"\")",
+        """|a/src/main/scala/a/Foo.scala:5:7: definition
+           |  def apply(s: String): WithApply = new WithApply(1)
+           |      ^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "WithApply$.MOD@@ULE$",
+        """|a/src/main/scala/a/Foo.scala:4:8: definition
+           |object WithApply {
+           |       ^^^^^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "Inner$.MOD@@ULE$",
+        """|a/src/main/scala/a/Foo.scala:9:10: definition
+           |  object Inner
+           |         ^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "app@@ly(4)",
+        """|a/src/main/scala/a/Foo.scala:10:14: definition
+           |  case class Inner(x: Int)
+           |             ^^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "toStr@@ing()",
+        """|a/src/main/scala/a/Foo.scala:12:7: definition
+           |class Child extends Runnable { def run(): Unit = () }
+           |      ^^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // Private members are not in the outline, so overloads are numbered differently.
+  test("scala-outline-private-overloads") {
+    cleanWorkspace()
+    val main = "a/src/main/java/a/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/a/Foo.scala
+            |package a
+            |
+            |class Foo(x: Int) {
+            |  def this(s: String) = this(1)
+            |  private def bar(x: Int): Int = x
+            |  def bar(x: String): Int = 1
+            |  def bar(x: Boolean): Int = 2
+            |}
+            |object Foo {
+            |  private def make(x: Int): Int = x
+            |  def make(x: String): Int = 1
+            |}
+            |case class Point(x: Int)
+            |object Point {
+            |  private def apply(x: String): Point = new Point(1)
+            |}
+            |/$main
+            |package a;
+            |
+            |public class Main {
+            |  int a = new Foo(1).bar("");
+            |  int b = new Foo("").bar(true);
+            |  int c = Foo.make("");
+            |  int d = Foo$$.MODULE$$.make("");
+            |  Point e = Point.apply(1);
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.assertDefinition(
+        main,
+        "b@@ar(\"\")",
+        """|a/src/main/scala/a/Foo.scala:6:7: definition
+           |  def bar(x: String): Int = 1
+           |      ^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "b@@ar(true)",
+        """|a/src/main/scala/a/Foo.scala:7:7: definition
+           |  def bar(x: Boolean): Int = 2
+           |      ^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "Foo.ma@@ke(\"\")",
+        """|a/src/main/scala/a/Foo.scala:11:7: definition
+           |  def make(x: String): Int = 1
+           |      ^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "MODULE$.ma@@ke(\"\")",
+        """|a/src/main/scala/a/Foo.scala:11:7: definition
+           |  def make(x: String): Int = 1
+           |      ^^^^
+           |""".stripMargin,
+      )
+      _ <- server.assertDefinition(
+        main,
+        "app@@ly(1)",
+        """|a/src/main/scala/a/Foo.scala:13:12: definition
+           |case class Point(x: Int)
+           |           ^^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
 }

@@ -50,13 +50,12 @@ case class IndexedDocument(
   def getOrComputeJavaOutlines(
       compute: () => Seq[VirtualTextDocument]
   ): Seq[VirtualTextDocument] = {
-    var result = computedJavaOutlines.get()
-    if (result == null) {
-      val computed = compute()
-      computedJavaOutlines.compareAndSet(null, computed)
-      result = computedJavaOutlines.get()
-    }
-    result
+    Option(computedJavaOutlines.get()) match
+      case Some(result) => result
+      case None =>
+        val computed = compute()
+        computedJavaOutlines.compareAndSet(null, computed)
+        computed
   }
 
   def clearJavaOutlinesCache(): Unit = {

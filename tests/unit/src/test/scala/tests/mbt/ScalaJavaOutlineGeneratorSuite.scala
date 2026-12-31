@@ -1,6 +1,11 @@
 package tests.mbt
 
+import java.net.URI
+
+import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.mbt.ScalaJavaOutlineGenerator
+import scala.meta.internal.metals.mbt.VirtualTextDocument
+import scala.meta.pc.Language
 
 import munit.Location
 import tests.BaseSuite
@@ -14,7 +19,9 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
   )(implicit loc: Location): Unit =
     test(name) {
       val outlines =
-        ScalaJavaOutlineGenerator.generate("A.scala", scala).getOrElse(Nil)
+        ScalaJavaOutlineGenerator
+          .generate("A.scala", scala, BuildInfo.scala213)
+          .getOrElse(Nil)
       val obtained = outlines
         .map(o => s"// ${o.binaryName} (${o.semanticdbSymbol})\n${o.text}")
         .mkString("\n")
@@ -72,6 +79,7 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
        |  public java.lang.String greet() { throw null; }
        |  public int counter() { throw null; }
        |  public void counter_$eq(int x$1) { throw null; }
+       |  public Person copy(java.lang.String name, int age, scala.math.Ordering<java.lang.Object> ord) { throw null; }
        |  public static Person apply(java.lang.String name, int age, scala.math.Ordering<java.lang.Object> ord) { throw null; }
        |}
        |
@@ -119,7 +127,7 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
        |  public abstract double area();
        |  public default java.lang.String describe(java.lang.String prefix) { throw null; }
        |  public abstract java.util.List<T> items();
-       |  public abstract <U> scala.Option<scala.Tuple2<T, U>> map(scala.Function1<T, U> f, scala.collection.Seq<U> rest);
+       |  public abstract <U> scala.Option<scala.Tuple2<T, U>> map(scala.Function1<T, U> f, scala.collection.immutable.Seq<U> rest);
        |  public abstract Shape<T> $plus(Shape<T> other);
        |  public abstract void withArray(int[] xs, scala.Function0<scala.runtime.BoxedUnit> by);
        |}
@@ -134,7 +142,7 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
        |  public double r() { throw null; }
        |  public double area() { throw null; }
        |  public java.util.List<java.lang.String> items() { throw null; }
-       |  public <U> scala.Option<scala.Tuple2<java.lang.String, U>> map(scala.Function1<java.lang.String, U> f, scala.collection.Seq<U> rest) { throw null; }
+       |  public <U> scala.Option<scala.Tuple2<java.lang.String, U>> map(scala.Function1<java.lang.String, U> f, scala.collection.immutable.Seq<U> rest) { throw null; }
        |  public Shape<java.lang.String> $plus(Shape<java.lang.String> other) { throw null; }
        |  public void withArray(int[] xs, scala.Function0<scala.runtime.BoxedUnit> by) { throw null; }
        |  public int compare(Circle that) { throw null; }
@@ -258,6 +266,7 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
        |  public static class Inner implements scala.Product, java.io.Serializable {
        |    public Inner(int x) {}
        |    public int x() { throw null; }
+       |    public Inner copy(int x) { throw null; }
        |  }
        |  public static final class Inner$ {
        |    public static final Inner$ MODULE$ = null;
@@ -275,14 +284,516 @@ class ScalaJavaOutlineGeneratorSuite extends BaseSuite {
        |""".stripMargin,
   )
 
+  // Reserved only for type names in Java, unlike `default`.
+  check(
+    "contextual-keywords",
+    """|package a
+       |
+       |class Foo {
+       |  def record(`sealed`: Int): Int = 1
+       |  def `var`: Int = 1
+       |  def `sealed`: Int = 1
+       |  def permits: Int = 1
+       |  def `yield`: Int = 1
+       |  def default: Int = 1
+       |}
+       |class record
+       |""".stripMargin,
+    """|// a.Foo (a/Foo#)
+       |package a;
+       |
+       |public class Foo {
+       |  public Foo() {}
+       |  public int record(int sealed) { throw null; }
+       |  public int var() { throw null; }
+       |  public int sealed() { throw null; }
+       |  public int permits() { throw null; }
+       |  public int yield() { throw null; }
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "throws",
+    """|package a
+       |
+       |import java.io.{IOException => IOE}
+       |
+       |trait Foo {
+       |  @throws[IOE]("reason") @deprecated def one: Int
+       |  @throws(classOf[IOE]) @scala.throws[Exception] def two(x: Int): Int = 1
+       |}
+       |class Bar @throws[IOE]() (x: Int) {
+       |  @throws[IOE] def this() = this(1)
+       |}
+       |""".stripMargin,
+    """|// a.Foo (a/Foo#)
+       |package a;
+       |
+       |public interface Foo {
+       |  public abstract int one() throws java.io.IOException;
+       |  public default int two(int x) throws java.io.IOException, java.lang.Exception { throw null; }
+       |}
+       |
+       |// a.Bar (a/Bar#)
+       |package a;
+       |
+       |public class Bar {
+       |  public Bar(int x) throws java.io.IOException {}
+       |  public Bar() throws java.io.IOException {}
+       |}
+       |""".stripMargin,
+  )
+
+  // Imports are only visible after them, unlike definitions.
+  check(
+    "import-order",
+    """|package a
+       |
+       |class Before {
+       |  def values: Set[Int] = ???
+       |  def after: After = ???
+       |}
+       |object Split {
+       |  def early: Set[Int] = ???
+       |}
+       |import scala.collection.mutable.Set
+       |import b._
+       |class After {
+       |  def values: Set[Int] = ???
+       |}
+       |case class Split(late: Set[Int])
+       |""".stripMargin,
+    """|// a.Before (a/Before#)
+       |package a;
+       |
+       |public class Before {
+       |  public Before() {}
+       |  public scala.collection.immutable.Set<java.lang.Object> values() { throw null; }
+       |  public After after() { throw null; }
+       |}
+       |
+       |// a.After (a/After#)
+       |package a;
+       |
+       |import b.*;
+       |
+       |public class After {
+       |  public After() {}
+       |  public scala.collection.mutable.Set<java.lang.Object> values() { throw null; }
+       |}
+       |
+       |// a.Split (a/Split#)
+       |package a;
+       |
+       |import b.*;
+       |
+       |public class Split implements scala.Product, java.io.Serializable {
+       |  public Split(scala.collection.mutable.Set<java.lang.Object> late) {}
+       |  public scala.collection.mutable.Set<java.lang.Object> late() { throw null; }
+       |  public Split copy(scala.collection.mutable.Set<java.lang.Object> late) { throw null; }
+       |  public static scala.collection.immutable.Set<java.lang.Object> early() { throw null; }
+       |  public static Split apply(scala.collection.mutable.Set<java.lang.Object> late) { throw null; }
+       |}
+       |
+       |// a.Split$ (a/Split.)
+       |package a;
+       |
+       |import b.*;
+       |
+       |public final class Split$ {
+       |  public static final Split$ MODULE$ = null;
+       |  public scala.collection.immutable.Set<java.lang.Object> early() { throw null; }
+       |  public Split apply(scala.collection.mutable.Set<java.lang.Object> late) { throw null; }
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "template-imports",
+    """|package a
+       |
+       |class Foo[T](x: List[T]) {
+       |  def before: List[T] = ???
+       |  import java.util.List
+       |  import b._
+       |  def this(x: List[T], y: Int) = this(???)
+       |  def after: List[T] = ???
+       |  class Inner { def inner: List[T] = ??? }
+       |}
+       |trait Bar {
+       |  import java.util.{List => JList}
+       |  def bar: JList[String]
+       |}
+       |object Baz {
+       |  import java.util.List
+       |  def baz: List[Nested] = ???
+       |  class Nested { def nested: List[String] = ??? }
+       |}
+       |""".stripMargin,
+    """|// a.Foo (a/Foo#)
+       |package a;
+       |
+       |import b.*;
+       |
+       |public class Foo<T> {
+       |  public Foo(scala.collection.immutable.List<T> x) {}
+       |  public Foo(java.util.List<T> x, int y) {}
+       |  public scala.collection.immutable.List<T> before() { throw null; }
+       |  public java.util.List<T> after() { throw null; }
+       |  public class Inner {
+       |    public Inner() {}
+       |    public java.util.List<T> inner() { throw null; }
+       |  }
+       |}
+       |
+       |// a.Bar (a/Bar#)
+       |package a;
+       |
+       |public interface Bar {
+       |  public abstract java.util.List<java.lang.String> bar();
+       |}
+       |
+       |// a.Baz (a/Baz#)
+       |package a;
+       |
+       |public final class Baz {
+       |  public static java.util.List<Baz.Nested> baz() { throw null; }
+       |  public static class Nested {
+       |    public Nested() {}
+       |    public java.util.List<java.lang.String> nested() { throw null; }
+       |  }
+       |}
+       |
+       |// a.Baz$ (a/Baz.)
+       |package a;
+       |
+       |public final class Baz$ {
+       |  public static final Baz$ MODULE$ = null;
+       |  public java.util.List<Baz.Nested> baz() { throw null; }
+       |}
+       |""".stripMargin,
+  )
+
+  // Checked with javap on compiled classes.
+  check(
+    "object-and-product-members-without-forwarders",
+    """|package a
+       |
+       |class Foo
+       |object Foo {
+       |  def ok: Int = 1
+       |  def wait(x: String): Int = 1
+       |  def productPrefix(x: Int): Int = 1
+       |}
+       |case class Bar()
+       |object Bar {
+       |  def productPrefix(x: Int): Int = 1
+       |}
+       |""".stripMargin,
+    """|// a.Foo (a/Foo#)
+       |package a;
+       |
+       |public class Foo {
+       |  public Foo() {}
+       |  public static int ok() { throw null; }
+       |  public static int productPrefix(int x) { throw null; }
+       |}
+       |
+       |// a.Foo$ (a/Foo.)
+       |package a;
+       |
+       |public final class Foo$ {
+       |  public static final Foo$ MODULE$ = null;
+       |  public int ok() { throw null; }
+       |  public int wait(java.lang.String x) { throw null; }
+       |  public int productPrefix(int x) { throw null; }
+       |}
+       |
+       |// a.Bar (a/Bar#)
+       |package a;
+       |
+       |public class Bar implements scala.Product, java.io.Serializable {
+       |  public Bar() {}
+       |  public Bar copy() { throw null; }
+       |  public static Bar apply() { throw null; }
+       |}
+       |
+       |// a.Bar$ (a/Bar.)
+       |package a;
+       |
+       |public final class Bar$ {
+       |  public static final Bar$ MODULE$ = null;
+       |  public int productPrefix(int x) { throw null; }
+       |  public Bar apply() { throw null; }
+       |}
+       |""".stripMargin,
+  )
+
+  // Checked with javap on compiled classes.
+  check(
+    "trait-with-companion",
+    """|package a
+       |
+       |trait Factory {
+       |  def own: Int
+       |}
+       |object Factory {
+       |  def make(): Factory = ???
+       |  def own(x: Int): Int = 1
+       |  def wait(x: String): Int = 1
+       |  private def hidden: Int = 1
+       |  class Nested
+       |}
+       |""".stripMargin,
+    """|// a.Factory (a/Factory#)
+       |package a;
+       |
+       |public interface Factory {
+       |  public abstract int own();
+       |  public static Factory make() { throw null; }
+       |  public static class Nested {
+       |    public Nested() {}
+       |  }
+       |}
+       |
+       |// a.Factory$ (a/Factory.)
+       |package a;
+       |
+       |public final class Factory$ {
+       |  public static final Factory$ MODULE$ = null;
+       |  public Factory make() { throw null; }
+       |  public int own(int x) { throw null; }
+       |  public int wait(java.lang.String x) { throw null; }
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "qualified-scala-types",
+    """|package a
+       |
+       |trait Foo extends scala.AnyRef {
+       |  def primitive(x: scala.Int): _root_.scala.Long
+       |  def unit(x: scala.Unit): scala.Unit
+       |  def array(x: scala.Array[scala.Int]): _root_.scala.Array[scala.Array[String]]
+       |  def alias(x: scala.Any): scala.List[scala.Int]
+       |  def seq: scala.Seq[scala.Int]
+       |  def other: scala.Function1[String, scala.concurrent.Future[String]]
+       |  def unrelated(x: other.Int): other.Array[String]
+       |}
+       |""".stripMargin,
+    """|// a.Foo (a/Foo#)
+       |package a;
+       |
+       |public interface Foo {
+       |  public abstract long primitive(int x);
+       |  public abstract void unit(scala.runtime.BoxedUnit x);
+       |  public abstract java.lang.String[][] array(int[] x);
+       |  public abstract scala.collection.immutable.List<java.lang.Object> alias(java.lang.Object x);
+       |  public abstract scala.collection.immutable.Seq<java.lang.Object> seq();
+       |  public abstract scala.Function1<java.lang.String, scala.concurrent.Future<java.lang.String>> other();
+       |  public abstract other.Array<java.lang.String> unrelated(other.Int x);
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "wildcard-imports-over-default-types",
+    """|package a
+       |
+       |trait Before { def list: List[String] }
+       |import java.util._
+       |trait Java {
+       |  def list: List[String]
+       |  def option: Option[String]
+       |  def string(x: Int): String
+       |}
+       |trait Mutable {
+       |  import scala.collection.mutable
+       |  import mutable.{Set => MSet, _}
+       |  def seq: Seq[String]
+       |  def set: Set[String]
+       |}
+       |package b {
+       |  import scala.collection.mutable.Map
+       |  import other._
+       |  class Vector
+       |  trait Defined {
+       |    def map: Map[String, String]
+       |    def vector: Vector
+       |  }
+       |}
+       |package c {
+       |  import java.util.{List => _, Set => JSet, _}
+       |  trait Hidden { def set: JSet[String] }
+       |}
+       |""".stripMargin,
+    """|// a.b.Vector (a/b/Vector#)
+       |package a.b;
+       |
+       |import java.util.*;
+       |import a.*;
+       |import other.*;
+       |
+       |public class Vector {
+       |  public Vector() {}
+       |}
+       |
+       |// a.b.Defined (a/b/Defined#)
+       |package a.b;
+       |
+       |import java.util.*;
+       |import a.*;
+       |import other.*;
+       |
+       |public interface Defined {
+       |  public abstract scala.collection.mutable.Map<java.lang.String, java.lang.String> map();
+       |  public abstract Vector vector();
+       |}
+       |
+       |// a.c.Hidden (a/c/Hidden#)
+       |package a.c;
+       |
+       |import java.util.*;
+       |import a.*;
+       |
+       |public interface Hidden {
+       |  public abstract java.util.Set<java.lang.String> set();
+       |}
+       |
+       |// a.Before (a/Before#)
+       |package a;
+       |
+       |public interface Before {
+       |  public abstract scala.collection.immutable.List<java.lang.String> list();
+       |}
+       |
+       |// a.Java (a/Java#)
+       |package a;
+       |
+       |import java.util.*;
+       |
+       |public interface Java {
+       |  public abstract java.util.List<java.lang.String> list();
+       |  public abstract scala.Option<java.lang.String> option();
+       |  public abstract java.lang.String string(int x);
+       |}
+       |
+       |// a.Mutable (a/Mutable#)
+       |package a;
+       |
+       |import java.util.*;
+       |import scala.collection.mutable.*;
+       |
+       |public interface Mutable {
+       |  public abstract scala.collection.mutable.Seq<java.lang.String> seq();
+       |  public abstract java.util.Set<java.lang.String> set();
+       |}
+       |""".stripMargin,
+  )
+
+  check(
+    "hidden-wildcard-imports",
+    """|import java.util.{List => _, Set => JSet, _}
+       |trait Foo {
+       |  def list: List[String]
+       |  def set: Set[String]
+       |  def javaSet: JSet[String]
+       |  def map: Map[String, String]
+       |}
+       |""".stripMargin,
+    """|// Foo (_empty_/Foo#)
+       |import java.util.*;
+       |
+       |public interface Foo {
+       |  public abstract scala.collection.immutable.List<java.lang.String> list();
+       |  public abstract scala.collection.immutable.Set<java.lang.String> set();
+       |  public abstract java.util.Set<java.lang.String> javaSet();
+       |  public abstract java.util.Map<java.lang.String, java.lang.String> map();
+       |}
+       |""".stripMargin,
+  )
+
+  // The expected methods were checked with javap on compiled classes.
+  for {
+    (scalaVersion, onlyScala3) <- List(
+      BuildInfo.scala212 -> false,
+      BuildInfo.scala213 -> false,
+      BuildInfo.scala3 -> true,
+    )
+  } test(s"case-class-copy-$scalaVersion") {
+    val outlines = ScalaJavaOutlineGenerator
+      .generate(
+        "A.scala",
+        """|case class Plain[T](x: T, y: Int)
+           |case class Curried(x: Int)(val y: String)
+           |case class PrivatePackage private[a] (x: Int)
+           |case class Protected protected (x: Int)
+           |case class Private private (x: Int)
+           |case class ByName(x: Int)(y: => String)
+           |case class Overload(x: Int) { private def copy(y: String): Int = 1 }
+           |case class ValCopy(x: Int) { private val copy: Int = 1 }
+           |case class ParamCopy(private val copy: Int)
+           |case class Same(x: Int) { private def copy(y: Int): Int = 1 }
+           |case class Varargs(x: Int*)
+           |abstract case class Abstract(x: Int)
+           |""".stripMargin,
+        scalaVersion,
+      )
+      .getOrElse(Nil)
+    val obtained = outlines
+      .flatMap(_.text.linesIterator)
+      .filter(_.contains(" copy("))
+      .map(_.trim.stripPrefix("public ").stripSuffix(" { throw null; }"))
+    val always = List(
+      "<T> Plain<T> copy(T x, int y)",
+      "Curried copy(int x, java.lang.String y)",
+      "PrivatePackage copy(int x)",
+      "Protected copy(int x)",
+    )
+    val expected =
+      if (onlyScala3)
+        always ++ List(
+          "ByName copy(int x, scala.Function0<java.lang.String> y)",
+          "Overload copy(int x)",
+          "ValCopy copy(int x)",
+          "ParamCopy copy(int copy)",
+        )
+      else always :+ "Private copy(int x)"
+    assertNoDiff(obtained.mkString("\n"), expected.mkString("\n"))
+  }
+
   test("parse-error") {
     val outlines =
-      ScalaJavaOutlineGenerator.generate("A.scala", "package a\nclass Broken {")
+      ScalaJavaOutlineGenerator.generate(
+        "A.scala",
+        "package a\nclass Broken {",
+        BuildInfo.scala213,
+      )
     assertEquals(outlines, None)
   }
 
   test("no-classes") {
-    val outlines = ScalaJavaOutlineGenerator.generate("A.scala", "package a")
+    val outlines = ScalaJavaOutlineGenerator.generate(
+      "A.scala",
+      "package a",
+      BuildInfo.scala213,
+    )
     assertEquals(outlines, Some(Nil))
+  }
+
+  test("binary-name-without-package") {
+    def binaryName(symbol: String) =
+      VirtualTextDocument(
+        URI.create("file:///Foo.java"),
+        Language.JAVA,
+        "",
+        Seq("_empty_/"),
+        Seq(symbol),
+      ).binaryName()
+    assertEquals(binaryName("_empty_/Foo#"), "Foo")
+    assertEquals(binaryName("_empty_/Foo."), "Foo$")
+    assertEquals(binaryName("a/b/Foo#"), "a.b.Foo")
   }
 }

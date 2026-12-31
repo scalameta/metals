@@ -360,8 +360,8 @@ class TurbineCompiler[T](
       projectClasspath: ClassPath,
   ): java.lang.Iterable[JavaFileObject] = {
     val turbineFiles = listSourcepath(packageName)
-    val protoPackage = packageName.replace('.', '/') + "/"
-    val protoFiles = listProtoJavaOutlinesForPackage(protoPackage).filterNot {
+    val pkgSymbol = MbtWorkspaceSymbolProvider.packageSymbol(packageName)
+    val protoFiles = listProtoJavaOutlinesForPackage(pkgSymbol).filterNot {
       case file: SemanticdbCompilationUnit =>
         val symbol = new ClassSymbol(file.binaryName().replace('.', '/'))
         projectClasspath.env().get(symbol) != null
@@ -369,7 +369,7 @@ class TurbineCompiler[T](
     }
     // Classfiles have precise types, so prefer them over the Scala outlines.
     val scalaFiles =
-      listScalaJavaOutlinesForPackage(protoPackage).filterNot { file =>
+      listScalaJavaOutlinesForPackage(pkgSymbol).filterNot { file =>
         val symbol = new ClassSymbol(file.binaryName().replace('.', '/'))
         projectClasspath.env().get(symbol) != null ||
         result.classpath.env().get(symbol) != null

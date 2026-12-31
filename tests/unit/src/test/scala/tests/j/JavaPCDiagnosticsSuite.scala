@@ -1,7 +1,9 @@
 package tests.j
 
+import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.MetalsEnrichments.*
 
+import ch.epfl.scala.bsp4j.StatusCode
 import coursierapi.Dependency
 import coursierapi.Fetch
 import org.eclipse.lsp4j as l
@@ -388,7 +390,10 @@ class JavaPCDiagnosticsSuite extends BaseJavaPCSuite("java-pc-diagnostics") {
             |}
             |""".stripMargin
       )
-      _ <- server.server.compilations.compileFile(server.toPath(javaGreeter))
+      compiled <- server.server.compilations.compileFile(
+        server.toPath(javaGreeter)
+      )
+      _ = assertEquals(compiled.getStatusCode(), StatusCode.OK)
       _ <- server.didOpen(javaGreeter)
       _ <- server.didFocus(javaGreeter)
       _ = assertNoDiagnostics()
@@ -619,6 +624,360 @@ class JavaPCDiagnosticsSuite extends BaseJavaPCSuite("java-pc-diagnostics") {
         """|a/src/main/java/example/Main.java:4:28: error: incompatible types: java.lang.String cannot be converted to int
            |  int error = new Foo().bar();
            |                           ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  test("java-uses-scala-without-package") {
+    cleanWorkspace()
+    val main = "a/src/main/java/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/Foo.scala
+            |class Foo {
+            |  def bar: String = ""
+            |}
+            |object Foo {
+            |  def make: Foo = new Foo
+            |}
+            |/a/src/main/java/JavaFoo.java
+            |public class JavaFoo {
+            |  public String bar() { return ""; }
+            |}
+            |/$main
+            |public class Main {
+            |  String ok = Foo$$.MODULE$$.make().bar() + new JavaFoo().bar();
+            |  int error = Foo.make().bar();
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/Main.java:3:29: error: incompatible types: java.lang.String cannot be converted to int
+           |  int error = Foo.make().bar();
+           |                            ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  // `Seq` and varargs are immutable since Scala 2.13.
+  for {
+    (scalaVersion, seqPackage) <- List(
+      BuildInfo.scala212 -> "scala.collection",
+      BuildInfo.scala213 -> "scala.collection.immutable",
+    )
+  } test(s"java-uses-scala-seq-$scalaVersion") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": { "scalaVersion": "$scalaVersion" }
+            |}
+            |/a/src/main/scala/example/Foo.scala
+            |package example
+            |
+            |class Foo {
+            |  def seq: Seq[String] = Nil
+            |  def indexed: IndexedSeq[String] = Vector()
+            |  def varargs(xs: String*): Int = 1
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  int a = new Foo().seq();
+            |  int b = new Foo().indexed();
+            |  int c = new Foo().varargs(1);
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        s"""|a/src/main/java/example/Main.java:4:24: error: incompatible types: $seqPackage.Seq<java.lang.String> cannot be converted to int
+            |  int a = new Foo().seq();
+            |                       ^^
+            |a/src/main/java/example/Main.java:5:28: error: incompatible types: $seqPackage.IndexedSeq<java.lang.String> cannot be converted to int
+            |  int b = new Foo().indexed();
+            |                           ^^
+            |a/src/main/java/example/Main.java:6:29: error: incompatible types: int cannot be converted to $seqPackage.Seq<java.lang.String>
+            |  int c = new Foo().varargs(1);
+            |                            ^
+            |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  test("java-uses-scala-throws") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Foo.scala
+            |package example
+            |
+            |import java.io.IOException
+            |
+            |class Foo @throws[IOException]() () {
+            |  @throws[IOException]("reason")
+            |  def read(): Int = 1
+            |}
+            |object Foo {
+            |  @throws(classOf[IOException])
+            |  def make(): Int = 1
+            |}
+            |/$main
+            |package example;
+            |
+            |import java.io.IOException;
+            |
+            |public class Main {
+            |  void constructor() { try { new Foo(); } catch (IOException e) { } }
+            |  void method(Foo foo) { try { foo.read(); } catch (IOException e) { } }
+            |  void forwarder() { try { Foo.make(); } catch (IOException e) { } }
+            |  void module() { try { Foo$$.MODULE$$.make(); } catch (IOException e) { } }
+            |  void unhandled(Foo foo) { foo.read(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:10:37: error: unreported exception java.io.IOException; must be caught or declared to be thrown
+           |  void unhandled(Foo foo) { foo.read(); }
+           |                                    ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  test("java-uses-scala-template-imports") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Foo.scala
+            |package example
+            |
+            |class Foo {
+            |  import java.util.List
+            |  def named: List[String] = ???
+            |}
+            |trait Bar {
+            |  import java.util._
+            |  def wildcard: Optional[String]
+            |}
+            |object Baz {
+            |  import java.util.List
+            |  def module: List[String] = ???
+            |  class Nested { def nested: List[String] = ??? }
+            |}
+            |/$main
+            |package example;
+            |
+            |import java.util.List;
+            |import java.util.Optional;
+            |
+            |public class Main {
+            |  List<String> named(Foo foo) { return foo.named(); }
+            |  Optional<String> wildcard(Bar bar) { return bar.wildcard(); }
+            |  List<String> module() { return Baz.module(); }
+            |  List<String> nested(Baz.Nested n) { return n.nested(); }
+            |  int error(Foo foo) { return foo.named(); }
+            |  int wildcardError(Bar bar) { return bar.wildcard(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:11:40: error: incompatible types: java.util.List<java.lang.String> cannot be converted to int
+           |  int error(Foo foo) { return foo.named(); }
+           |                                       ^^
+           |a/src/main/java/example/Main.java:12:51: error: incompatible types: java.util.Optional<java.lang.String> cannot be converted to int
+           |  int wildcardError(Bar bar) { return bar.wildcard(); }
+           |                                                  ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  test("java-uses-scala-case-class-copy") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Box.scala
+            |package example
+            |
+            |case class Box[T](value: T, size: Int)
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  Box<String> copy(Box<Integer> box) { return box.copy("a", 1); }
+            |  int error(Box<String> box) { return box.copy("a", 1); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:5:47: error: incompatible types: no instance(s) of type variable(s) T exist so that example.Box<T> conforms to int
+           |  int error(Box<String> box) { return box.copy("a", 1); }
+           |                                              ^^^^^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  test("java-uses-scala-trait-forwarders") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Factory.scala
+            |package example
+            |
+            |trait Factory
+            |object Factory {
+            |  def make(): Factory = ???
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  Factory make() { return Factory.make(); }
+            |  int error() { return Factory.make(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:5:36: error: incompatible types: example.Factory cannot be converted to int
+           |  int error() { return Factory.make(); }
+           |                                   ^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  test("java-uses-scala-qualified-types") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Foo.scala
+            |package example
+            |
+            |class Foo {
+            |  def primitive(x: scala.Int): scala.Long = ???
+            |  def array(x: scala.Array[scala.Int]): scala.Array[String] = ???
+            |}
+            |/$main
+            |package example;
+            |
+            |public class Main {
+            |  long primitive(Foo foo) { return foo.primitive(1); }
+            |  String[] array(Foo foo) { return foo.array(new int[0]); }
+            |  int error(Foo foo) { return foo.array(new int[0]); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:6:40: error: incompatible types: java.lang.String[] cannot be converted to int
+           |  int error(Foo foo) { return foo.array(new int[0]); }
+           |                                       ^^^^^^^^^^^^
+           |""".stripMargin,
+      )
+    } yield ()
+  }
+
+  test("java-uses-scala-wildcard-import-over-default") {
+    cleanWorkspace()
+    val main = "a/src/main/java/example/Main.java"
+    for {
+      _ <- initialize(
+        s"""|
+            |/metals.json
+            |{
+            |  "a": {}
+            |}
+            |/a/src/main/scala/example/Foo.scala
+            |package example
+            |
+            |import java.util._
+            |
+            |class Foo {
+            |  def list(x: Set[String]): List[String] = ???
+            |  def option: Option[String] = ???
+            |}
+            |/$main
+            |package example;
+            |
+            |import java.util.List;
+            |import java.util.Set;
+            |
+            |public class Main {
+            |  List<String> list(Foo foo, Set<String> set) { return foo.list(set); }
+            |  scala.Option<String> option(Foo foo) { return foo.option(); }
+            |  int error(Foo foo) { return foo.option(); }
+            |}
+            |""".stripMargin
+      )
+      _ <- server.didOpen(main)
+      _ <- server.didFocus(main)
+      _ = assertNoDiff(
+        client.workspaceDiagnostics,
+        """|a/src/main/java/example/Main.java:9:41: error: incompatible types: scala.Option<java.lang.String> cannot be converted to int
+           |  int error(Foo foo) { return foo.option(); }
+           |                                        ^^
            |""".stripMargin,
       )
     } yield ()

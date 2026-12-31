@@ -22,7 +22,6 @@ import scala.collection.mutable.HashSet
 import scala.collection.parallel.mutable.ParArray
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
-import scala.reflect.NameTransformer
 import scala.util.Random
 import scala.util.Using
 import scala.util.control.NonFatal
@@ -38,6 +37,7 @@ import scala.meta.internal.jsemanticdb.Semanticdb
 import scala.meta.internal.metals.BaseFallbackClasspaths
 import scala.meta.internal.metals.BaseWorkDoneProgress
 import scala.meta.internal.metals.Buffers
+import scala.meta.internal.metals.BuildInfo
 import scala.meta.internal.metals.Directories
 import scala.meta.internal.metals.EmptyFallbackClasspaths
 import scala.meta.internal.metals.EmptyWorkDoneProgress
@@ -85,6 +85,14 @@ object MbtWorkspaceSymbolProvider {
     file.endsWith(".proto") ||
     file.endsWith(".scala")
   }
+
+  /**
+   * Converts a Java package name, like `java.io`, into a SemanticDB package
+   * symbol. Javac represents the unnamed package as an empty string.
+   */
+  def packageSymbol(packageName: String): String =
+    if (packageName.isEmpty) Symbol.EmptyPackage.value
+    else packageName.replace('.', '/') + "/"
 }
 
 class MbtWorkspaceSymbolProvider(
@@ -102,6 +110,7 @@ class MbtWorkspaceSymbolProvider(
     indexFilters: List[MbtIndexFilter] = MbtIndexFilter.allFilters,
     metalsOutDir: Option[Path] = None,
     mbtBuild: () => MbtBuild = () => MbtBuild.empty,
+    scalaVersion: AbsolutePath => String = _ => BuildInfo.scala213,
 )(using
     val ec: ExecutionContext = ExecutionContext.Implicits.global,
     val rc: ReportContext = LoggerReportContext,
@@ -164,7 +173,11 @@ class MbtWorkspaceSymbolProvider(
     val file = doc.file
     def generate(input: Input.VirtualFile): Option[Seq[VirtualTextDocument]] =
       for {
-        outlines <- ScalaJavaOutlineGenerator.generate(input.path, input.text)
+        outlines <- ScalaJavaOutlineGenerator.generate(
+          input.path,
+          input.text,
+          scalaVersion(file),
+        )
       } yield {
         val documents = outlines.map(outline =>
           VirtualTextDocument(
@@ -173,6 +186,7 @@ class MbtWorkspaceSymbolProvider(
             outline.text,
             Seq(outline.semanticdbPackage),
             Seq(outline.semanticdbSymbol),
+            outline.origins.map((line, pos) => line -> pos.toLsp),
           )
         )
         lastGoodScalaOutlines.put(file, documents)
@@ -194,43 +208,30 @@ class MbtWorkspaceSymbolProvider(
   }
 
   /**
-   * Finds the Scala definition of a symbol that javac loaded from an outline.
+   * Finds the Scala definition for a location in an outline.
    *
-   * The Java symbol differs from the Scala one, for example `a/Foo$#bar().` is
-   * `a/Foo.bar.` for a `val`, and a static forwarder `a/Foo#bar().` is defined in
-   * `a/Foo.`. Compare the names and pick the most similar symbol.
+   * The outline itself can't be opened, so the last resort is the start of the
+   * Scala file.
    */
-  def scalaDefinition(
-      outlineUri: String,
-      javaSymbol: String,
-  ): Option[l.Location] = {
-    def names(symbol: Symbol): List[String] =
-      if (symbol.isNone || symbol.isPackage) Nil
-      else if (symbol.isConstructor) names(symbol.owner)
-      else
-        NameTransformer
-          .decode(symbol.displayName.stripSuffix("$"))
-          .stripSuffix("_=") :: names(symbol.owner)
-    val javaNames = names(Symbol(javaSymbol))
-    val expected = javaSymbol.replace("$#", ".")
+  def scalaDefinition(outlineLocation: l.Location): Option[l.Location] = {
+    val uri = outlineLocation.getUri()
     for {
-      path <- ScalaJavaVirtualFile.extractScalaPath(outlineUri)
+      path <- ScalaJavaVirtualFile.extractScalaPath(uri)
       doc <- documents.get(path)
-      info <- doc.symbols
-        .filter(info => names(Symbol(info.getSymbol())) == javaNames)
-        .maxByOption(info =>
-          info
-            .getSymbol()
-            .zip(expected)
-            .takeWhile { case (a, b) =>
-              a == b
-            }
-            .length
+    } yield {
+      val range = for {
+        outline <- doc
+          .getOrComputeJavaOutlines(() => generateScalaOutlines(doc))
+          .find(_.uri().toString() == uri)
+        origin <- outline.origins.get(
+          outlineLocation.getRange().getStart().getLine()
         )
-    } yield new l.Location(
-      path.toURI.toString(),
-      info.getDefinitionRange().toLspRange,
-    )
+      } yield origin
+      new l.Location(
+        path.toURI.toString(),
+        range.getOrElse(new l.Range(new l.Position(0, 0), new l.Position(0, 0))),
+      )
+    }
   }
 
   private val turbineCache = new TurbineCache(

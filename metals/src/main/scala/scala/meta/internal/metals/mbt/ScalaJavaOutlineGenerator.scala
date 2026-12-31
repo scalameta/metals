@@ -2,11 +2,13 @@ package scala.meta.internal.metals.mbt
 
 import java.net.URI
 
+import scala.collection.concurrent.TrieMap
 import scala.reflect.NameTransformer
 import scala.util.Try
 import scala.util.control.NonFatal
 
 import scala.meta.*
+import scala.meta.internal.metals.ScalaVersions
 import scala.meta.io.AbsolutePath
 
 /**
@@ -34,11 +36,15 @@ object ScalaJavaOutlineGenerator {
    * @param packageName dot-separated Java package name, empty for the default package.
    * @param className the simple name of the top-level Java class, for example `Foo$`.
    * @param text the Java source code of the outline.
+   * @param origins maps a line in `text` to the name of the Scala definition
+   *                it was generated from. Members that are only in the outline
+   *                have the position of their class or object.
    */
   final case class JavaOutline(
       packageName: String,
       className: String,
       text: String,
+      origins: Map[Int, Position],
   ) {
     def binaryName: String =
       if (packageName.isEmpty) className else s"$packageName.$className"
@@ -55,15 +61,32 @@ object ScalaJavaOutlineGenerator {
   }
 
   /** Returns `None` if the source has syntax errors. */
-  def generate(path: String, text: String): Option[List[JavaOutline]] =
+  def generate(
+      path: String,
+      text: String,
+      scalaVersion: String,
+  ): Option[List[JavaOutline]] =
     try {
       parse(path, text).map(source =>
-        Generator.packageOutlines(source.stats, Scope())
+        Generator.packageOutlines(
+          source.stats,
+          Scope(
+            seqPackage(scalaVersion),
+            ScalaVersions.isScala3Version(scalaVersion),
+          ),
+        )
       )
     } catch {
       case NonFatal(e) =>
         scribe.debug(s"Failed to generate Java outline for $path", e)
         None
+    }
+
+  /** The package of `Seq`, `IndexedSeq` and varargs, immutable since 2.13. */
+  private def seqPackage(scalaVersion: String): String =
+    ScalaVersions.scalaBinaryVersionFromFullVersion(scalaVersion) match {
+      case "2.11" | "2.12" => "scala.collection"
+      case _ => "scala.collection.immutable"
     }
 
   private val dialectsToTry =
@@ -84,8 +107,11 @@ object ScalaJavaOutlineGenerator {
     "package", "private", "protected", "public", "return", "short", "static",
     "strictfp", "super", "switch", "synchronized", "this", "throw", "throws",
     "transient", "try", "void", "volatile", "while", "true", "false", "null",
-    "var", "record", "yield", "sealed", "permits",
   )
+
+  // Not allowed as names of types, but valid for methods and parameters.
+  private val javaRestrictedTypeNames =
+    Set("var", "record", "yield", "sealed", "permits")
 
   private val primitives = Map(
     "Int" -> "int",
@@ -128,14 +154,45 @@ object ScalaJavaOutlineGenerator {
     "IllegalStateException" -> "java.lang.IllegalStateException",
     "Iterable" -> "scala.collection.Iterable",
     "Iterator" -> "scala.collection.Iterator",
-    "Seq" -> "scala.collection.Seq",
-    "IndexedSeq" -> "scala.collection.IndexedSeq",
     "List" -> "scala.collection.immutable.List",
     "Vector" -> "scala.collection.immutable.Vector",
     "Map" -> "scala.collection.immutable.Map",
     "Set" -> "scala.collection.immutable.Set",
     "Range" -> "scala.collection.immutable.Range",
     "StringBuilder" -> "scala.collection.mutable.StringBuilder",
+  )
+
+  // `Any` or `AnyRef` are not included, since they are not classes in Java.
+  private val shadowableTypes =
+    scalaDefaultTypes.collect {
+      case (name, javaName) if javaName.endsWith(s".$name") => name
+    }.toSet ++ Set("Seq", "IndexedSeq")
+
+  private val shadowedTypesCache = TrieMap.empty[String, Set[String]]
+
+  /**
+   * Default types that are replaced by a wildcard import of `pkg`. It's only
+   * known for the JDK and the Scala library, which Metals itself runs with.
+   */
+  private def shadowedTypes(pkg: String): Set[String] = {
+    def exists(name: String): Boolean =
+      Try(
+        Class.forName(s"$pkg.$name", false, getClass.getClassLoader)
+      ).isSuccess
+    if (List("java.", "javax.", "scala.").exists(pkg.startsWith))
+      shadowedTypesCache.getOrElseUpdate(pkg, shadowableTypes.filter(exists))
+    else Set.empty
+  }
+
+  private val objectMembers = Set(
+    "toString", "hashCode", "equals", "getClass", "notify", "notifyAll", "wait",
+    "clone", "finalize", "eq", "ne", "synchronized", "isInstanceOf",
+    "asInstanceOf",
+  )
+
+  private val productMembers = Set(
+    "productArity", "productElement", "productIterator", "productPrefix",
+    "canEqual",
   )
 
   private val ObjectType = "java.lang.Object"
@@ -146,6 +203,9 @@ object ScalaJavaOutlineGenerator {
     !javaKeywords.contains(name) && name.nonEmpty &&
       Character.isJavaIdentifierStart(name.head) &&
       name.forall(Character.isJavaIdentifierPart)
+
+  private def isValidJavaTypeName(name: String): Boolean =
+    isValidJavaName(name) && !javaRestrictedTypeNames.contains(name)
 
   private def isPrivate(mods: List[Mod]): Boolean =
     mods.exists {
@@ -165,10 +225,14 @@ object ScalaJavaOutlineGenerator {
   /**
    * Names in scope for the current definition.
    *
+   * @param seqPackage see `ScalaJavaOutlineGenerator.seqPackage`.
+   * @param isScala3 if the source is compiled with Scala 3.
    * @param types maps a simple type name to how it should be written in Java.
    * @param wildcards packages with all their members imported.
    */
   private final case class Scope(
+      seqPackage: String,
+      isScala3: Boolean,
       pkg: String = "",
       types: Map[String, String] = Map.empty,
       wildcards: List[String] = Nil,
@@ -197,13 +261,22 @@ object ScalaJavaOutlineGenerator {
 
     def withImport(importer: Importer): Scope = {
       val prefix = path(importer.ref)
+      val hidden = importer.importees.collect {
+        case Importee.Rename(from, _) => from.value
+        case Importee.Unimport(name) => name.value
+      }
       importer.importees.foldLeft(this) {
         case (scope, Importee.Name(name)) =>
           scope.withType(name.value, s"$prefix.${name.value}")
         case (scope, Importee.Rename(from, to)) =>
           scope.withType(to.value, s"$prefix.${from.value}")
         case (scope, _: Importee.Wildcard) =>
-          scope.copy(wildcards = scope.wildcards :+ prefix)
+          // Other imports and definitions take precedence over wildcards.
+          val shadowed = shadowedTypes(prefix) -- hidden -- scope.types.keySet
+          scope.copy(
+            types = scope.types ++ shadowed.map(n => n -> s"$prefix.$n"),
+            wildcards = scope.wildcards :+ prefix,
+          )
         case (scope, _) => scope
       }
     }
@@ -220,54 +293,118 @@ object ScalaJavaOutlineGenerator {
     }
   }
 
+  /** A definition with the names that are in scope for it. */
+  private final case class Scoped[+T](tree: T, scope: Scope)
+
+  /** A line of the outline, with the position of the Scala name it's from. */
+  private final case class Line(text: String, origin: Option[Position])
+  private object Line {
+    def apply(text: String, origin: Name): Line = Line(text, Some(origin.pos))
+  }
+
   /** A Java method, with all the types already rendered. */
   private final case class Method(
       name: String,
       tparams: String,
       params: String,
       result: String,
+      origin: Name,
       isAbstract: Boolean = false,
+      throwsClause: String = "",
   ) {
-    def render(modifiers: String, isInterface: Boolean = false): String = {
+    def render(modifiers: String, isInterface: Boolean = false): Line = {
       val typeParams = if (tparams.isEmpty) "" else s"$tparams "
       val kind =
         if (isAbstract) " abstract" else if (isInterface) " default" else ""
       val body = if (isAbstract) ";" else " { throw null; }"
-      s"$modifiers$kind $typeParams$result $name($params)$body"
+      Line(
+        s"$modifiers$kind $typeParams$result $name($params)$throwsClause$body",
+        origin,
+      )
     }
   }
 
   private final case class JavaClass(
       name: String,
+      origin: Name,
       header: String,
-      body: List[String],
+      body: List[Line],
   ) {
-    def lines: List[String] =
-      s"$header {" :: body.map("  " + _) ::: List("}")
+    def lines: List[Line] =
+      Line(s"$header {", origin) ::
+        body.map(line => line.copy(text = "  " + line.text)) :::
+        List(Line("}", None))
   }
 
   private object Generator {
 
     def packageOutlines(stats: List[Stat], outer: Scope): List[JavaOutline] = {
-      val importers =
-        stats.collect { case i: Import => i.importers }.flatten
-      val scope = importers.foldLeft(outer)(_.withImport(_)).define(stats)
-      val nested = stats
-        .collect { case p: Pkg => p }
-        .flatMap(p => packageOutlines(p.body.stats, scope.enterPackage(p.ref)))
-      val header =
+      val scoped = withScopes(stats, outer)
+      val nested = scoped.flatMap {
+        case Scoped(p: Pkg, scope) =>
+          packageOutlines(p.body.stats, scope.enterPackage(p.ref))
+        case _ => Nil
+      }
+      def header(wildcards: List[String]) =
         List(
-          Option.when(scope.pkg.nonEmpty)(s"package ${scope.pkg};\n\n"),
-          Option.when(scope.wildcards.nonEmpty)(
-            scope.wildcards.distinct
+          Option.when(outer.pkg.nonEmpty)(s"package ${outer.pkg};\n\n"),
+          Option.when(wildcards.nonEmpty)(
+            wildcards
               .map(wildcard => s"import $wildcard.*;\n")
               .mkString("", "", "\n")
           ),
         ).flatten.mkString
-      val classes = classesOf(stats, scope, isTopLevel = true, isStatic = false)
-      nested ++ classes.map(c =>
-        JavaOutline(scope.pkg, c.name, c.lines.mkString(header, "\n", "\n"))
-      )
+      val classes = classesOf(scoped, isTopLevel = true, isStatic = false)
+      nested ++ classes.map { c =>
+        // Companions are in the same outline, but can have different imports.
+        val name = c.name.stripSuffix("$")
+        val imported = scoped.collect {
+          case stat @ Scoped(d: Member, _) if d.name.value == name =>
+            wildcards(stat)
+        }.flatten
+        val classHeader = header(imported.distinct)
+        val headerLines = classHeader.count(_ == '\n')
+        val origins = for {
+          (line, index) <- c.lines.zipWithIndex
+          origin <- line.origin
+        } yield (headerLines + index) -> origin
+        JavaOutline(
+          outer.pkg,
+          c.name,
+          c.lines.map(_.text).mkString(classHeader, "\n", "\n"),
+          origins.toMap,
+        )
+      }
+    }
+
+    /**
+     * Definitions are visible in all of `stats`, but imports only after them.
+     *
+     * @param prefix see `Scope.define`.
+     */
+    private def withScopes(
+        stats: List[Stat],
+        outer: Scope,
+        prefix: String = "",
+    ): List[Scoped[Stat]] = {
+      val scopes = stats.scanLeft(outer.define(stats, prefix)) {
+        case (scope, i: Import) =>
+          i.importers.foldLeft(scope)(_.withImport(_)).define(stats, prefix)
+        case (scope, _) => scope
+      }
+      stats.zip(scopes).map { case (stat, scope) => Scoped(stat, scope) }
+    }
+
+    /** Includes nested imports, since Java has them only at the top of a file. */
+    private def wildcards(definition: Scoped[Stat]): List[String] = {
+      val nested = definition.tree match {
+        case c: Defn.Class => c.templ.body.stats
+        case t: Defn.Trait => t.templ.body.stats
+        case o: Defn.Object => o.templ.body.stats
+        case _ => Nil
+      }
+      definition.scope.wildcards ++
+        withScopes(nested, definition.scope).flatMap(wildcards)
     }
 
     // ---------------------------------------------------------------------
@@ -279,90 +416,106 @@ object ScalaJavaOutlineGenerator {
      *                 modules can be defined there.
      */
     private def classesOf(
-        stats: List[Stat],
-        scope: Scope,
+        stats: List[Scoped[Stat]],
         isTopLevel: Boolean,
         isStatic: Boolean,
     ): List[JavaClass] = {
       val modifiers = if (isStatic) "public static" else "public"
       // Top-level private classes are visible in the whole package.
       def isVisible(name: Name, mods: List[Mod]) =
-        isValidJavaName(name.value) && (isTopLevel || !isPrivate(mods))
+        isValidJavaTypeName(name.value) && (isTopLevel || !isPrivate(mods))
       val hasModules = isTopLevel || isStatic
       val objects = stats.collect {
-        case o: Defn.Object if isVisible(o.name, o.mods) => o.name.value -> o
+        case Scoped(o: Defn.Object, scope) if isVisible(o.name, o.mods) =>
+          o.name.value -> Scoped(o, scope)
       }.toMap
       // Only top-level classes get static forwarders from their companion.
       def forwarded(name: String) = objects.get(name).filter(_ => isTopLevel)
       val classNames = stats.collect {
-        case c: Defn.Class => c.name.value
-        case t: Defn.Trait => t.name.value
+        case Scoped(c: Defn.Class, _) => c.name.value
+        case Scoped(t: Defn.Trait, _) => t.name.value
       }.toSet
 
       stats.flatMap {
-        case c: Defn.Class if isVisible(c.name, c.mods) =>
+        case Scoped(c: Defn.Class, scope) if isVisible(c.name, c.mods) =>
           val name = c.name.value
           val companion = objects.get(name)
           val module = Option.when(
             hasModules && (companion.nonEmpty || isCase(c))
-          )(moduleClass(name, companion, Some(c), scope, modifiers))
+          )(
+            moduleClass(
+              companion.fold[Name](c.name)(_.tree.name),
+              companion,
+              Some(Scoped(c, scope)),
+              modifiers,
+            )
+          )
           classClass(c, forwarded(name), scope, isTopLevel, modifiers) ::
             module.toList
-        case t: Defn.Trait if isVisible(t.name, t.mods) =>
+        case Scoped(t: Defn.Trait, scope) if isVisible(t.name, t.mods) =>
           val name = t.name.value
           val module = objects
             .get(name)
             .filter(_ => hasModules)
-            .map(o => moduleClass(name, Some(o), None, scope, modifiers))
+            .map(o => moduleClass(o.tree.name, Some(o), None, modifiers))
           traitClass(t, forwarded(name), scope) :: module.toList
-        case o: Defn.Object
+        case Scoped(o: Defn.Object, scope)
             if hasModules && isVisible(o.name, o.mods) &&
               !classNames.contains(o.name.value) =>
           val name = o.name.value
+          val module = Some(Scoped(o, scope))
           val mirror = Option.when(isTopLevel)(
             JavaClass(
               name,
+              o.name,
               s"public final class $name",
-              forwarders(name, Some(o), None, scope, Set.empty) ++
-                nestedInModule(o, scope),
+              forwarders(name, module, None, Set.empty) ++
+                nestedInModule(Scoped(o, scope)),
             )
           )
-          mirror.toList :+ moduleClass(name, Some(o), None, scope, modifiers)
+          mirror.toList :+ moduleClass(o.name, module, None, modifiers)
         case _ => Nil
       }
     }
 
     private def classClass(
         c: Defn.Class,
-        companion: Option[Defn.Object],
+        companion: Option[Scoped[Defn.Object]],
         outer: Scope,
         isTopLevel: Boolean,
         modifiers: String,
     ): JavaClass = {
       val name = c.name.value
       val tparams = c.tparamClause.values
-      val scope = outer.withTypeParams(tparams).define(c.templ.body.stats)
+      val classScope = outer.withTypeParams(tparams)
+      val scope = classScope.define(c.templ.body.stats)
+      val members = withScopes(c.templ.body.stats, classScope)
       val superTypes = parents(c.templ.inits, scope)
       val caseClassParents =
         if (isCase(c)) List("scala.Product", "java.io.Serializable") else Nil
       val abstractModifier =
         if (c.mods.exists(_.isInstanceOf[Mod.Abstract])) " abstract" else ""
 
-      val secondary = c.templ.body.stats.collect { case ctor: Ctor.Secondary =>
-        ctor.mods -> ctor.paramClauses
+      val secondary = members.collect {
+        case Scoped(ctor: Ctor.Secondary, scope) =>
+          (ctor.name, ctor.mods, ctor.paramClauses, scope)
       }
       val constructors =
         for {
-          (mods, clauses) <- (c.ctor.mods, c.ctor.paramClauses) :: secondary
+          (origin, mods, clauses, scope) <-
+            (c.name, c.ctor.mods, c.ctor.paramClauses, scope) :: secondary
           visibility = if (isPrivate(mods)) "private" else "public"
-        } yield s"$visibility $name(${params(clauses.flatMap(_.values).toList, scope)}) {}"
-      val methods = accessors(c, scope) ++ c.templ.body.stats.flatMap(
-        methodsOf(_, scope)
-      )
+        } yield Line(
+          s"$visibility $name(${params(clauses.flatMap(_.values).toList, scope)})${throwsClause(mods, scope)} {}",
+          origin,
+        )
+      val methods = accessors(c, scope) ++ members.flatMap(methodsOf) ++
+        Option.when(hasSyntheticCopy(c, outer.isScala3))(
+          caseClassMethod("copy", c, outer)
+        )
       val nested =
         classesOf(
-          c.templ.body.stats,
-          scope,
+          members,
           isTopLevel = false,
           isStatic = false,
         )
@@ -371,114 +524,166 @@ object ScalaJavaOutlineGenerator {
           forwarders(
             name,
             companion,
-            Some(c),
-            outer,
-            methods.map(_.name).toSet,
-          ) ++ companion.toList.flatMap(nestedInModule(_, outer))
+            Some(Scoped(c, outer)),
+            methods.map(_.name).toSet ++ objectMembers ++
+              (if (isCase(c)) productMembers else Nil),
+          ) ++ companion.toList.flatMap(nestedInModule)
         else Nil
       JavaClass(
         name,
+        c.name,
         s"$modifiers$abstractModifier class $name${typeParams(tparams, scope)}" +
           parentClauses(superTypes, caseClassParents),
         constructors ++ methods.map(_.render("public")) ++
-          objectMethods(name, superTypes, methods) ++
+          objectMethods(name, c.name, superTypes, methods) ++
           nested.flatMap(_.lines) ++ static,
       )
     }
 
     private def traitClass(
         t: Defn.Trait,
-        companion: Option[Defn.Object],
+        companion: Option[Scoped[Defn.Object]],
         outer: Scope,
     ): JavaClass = {
       val tparams = t.tparamClause.values
-      val scope = outer.withTypeParams(tparams).define(t.templ.body.stats)
+      val traitScope = outer.withTypeParams(tparams)
+      val scope = traitScope.define(t.templ.body.stats)
+      val members = withScopes(t.templ.body.stats, traitScope)
       val interfaces = t.templ.inits
         .map(init => javaType(init.tpe, scope, TypeArgPosition))
         .filterNot(_ == ObjectType)
-      val methods = t.templ.body.stats.flatMap(methodsOf(_, scope))
+      val methods = members.flatMap(methodsOf)
       val nested =
         classesOf(
-          t.templ.body.stats,
-          scope,
+          members,
           isTopLevel = false,
           isStatic = false,
         )
       JavaClass(
         t.name.value,
+        t.name,
         s"public interface ${t.name.value}${typeParams(tparams, scope)}" +
           list(" extends ", interfaces),
         methods.map(_.render("public", isInterface = true)) ++
           nested.flatMap(_.lines) ++
-          companion.toList.flatMap(nestedInModule(_, outer)),
+          forwarders(
+            t.name.value,
+            companion,
+            None,
+            methods.map(_.name).toSet ++ objectMembers,
+          ) ++ companion.toList.flatMap(nestedInModule),
       )
     }
 
     /** The module class `Foo$` of an object `Foo`, with the `MODULE$` instance. */
     private def moduleClass(
-        name: String,
-        obj: Option[Defn.Object],
-        companion: Option[Defn.Class],
-        outer: Scope,
+        name: Name,
+        obj: Option[Scoped[Defn.Object]],
+        companion: Option[Scoped[Defn.Class]],
         modifiers: String,
     ): JavaClass = {
-      val className = name + "$"
-      val superTypes = parents(obj.toList.flatMap(_.templ.inits), outer)
-      val methods = moduleMethods(name, obj, companion, outer)
+      val className = name.value + "$"
+      val superTypes =
+        obj.toList.flatMap(o => parents(o.tree.templ.inits, o.scope))
+      val methods = moduleMethods(name.value, obj, companion)
       JavaClass(
         className,
+        name,
         s"$modifiers final class $className" +
           parentClauses(superTypes),
-        s"public static final $className MODULE$$ = null;" ::
+        Line(s"public static final $className MODULE$$ = null;", name) ::
           methods.map(_.render("public")) :::
-          objectMethods(className, superTypes, methods),
+          objectMethods(className, name, superTypes, methods),
       )
     }
 
     /** Methods of a module, with `apply` if it's a companion of a case class. */
     private def moduleMethods(
         name: String,
-        obj: Option[Defn.Object],
-        companion: Option[Defn.Class],
-        outer: Scope,
+        obj: Option[Scoped[Defn.Object]],
+        companion: Option[Scoped[Defn.Class]],
     ): List[Method] = {
-      val stats = obj.toList.flatMap(_.templ.body.stats)
-      val scope = outer.define(stats, prefix = s"$name.")
-      val declared = stats.flatMap(methodsOf(_, scope))
-      val synthetic = companion.filter(isCase).toList.map { c =>
-        val tparams = c.tparamClause.values
-        val classScope = outer.withTypeParams(tparams)
-        Method(
-          "apply",
-          typeParams(tparams, classScope),
-          params(c.ctor.paramClauses.flatMap(_.values).toList, classScope),
-          name + list("<", tparams.map(_.name.value), ">"),
-        )
+      val declared = obj.toList.flatMap { case Scoped(o, outer) =>
+        withScopes(o.templ.body.stats, outer, prefix = s"$name.")
+          .flatMap(methodsOf)
+      }
+      val caseClass = companion.filter(c => isCase(c.tree)).toList
+      val synthetic = caseClass.map { case Scoped(c, outer) =>
+        caseClassMethod("apply", c, outer)
       }
       declared ++ synthetic.filterNot(m =>
         declared.exists(d => d.name == m.name && d.params == m.params)
       )
     }
 
+    /** `apply` or `copy`, which have the same parameters as the constructor. */
+    private def caseClassMethod(
+        name: String,
+        c: Defn.Class,
+        outer: Scope,
+    ): Method = {
+      val tparams = c.tparamClause.values
+      val scope = outer.withTypeParams(tparams)
+      Method(
+        name,
+        typeParams(tparams, scope),
+        params(c.ctor.paramClauses.flatMap(_.values).toList, scope),
+        c.name.value + list("<", tparams.map(_.name.value), ">"),
+        c.name,
+      )
+    }
+
+    /**
+     * Any other member named `copy` replaces the synthetic one in Scala 2, but
+     * in Scala 3 only a method with the same parameters does. An inherited
+     * `copy` can't be seen here.
+     */
+    private def hasSyntheticCopy(c: Defn.Class, isScala3: Boolean): Boolean = {
+      def types(params: Iterable[Term.Param]) =
+        params.flatMap(_.decltpe).map(_.syntax).toList
+      def isCopy(name: Name) = name.value == "copy"
+      val ctorParams = c.ctor.paramClauses.flatMap(_.values)
+      val ctorTypes = ctorParams.flatMap(_.decltpe)
+      val stats = c.templ.body.stats
+      val isAllowed =
+        if (isScala3)
+          !isPrivate(c.ctor.mods) && !stats.exists {
+            case d: Defn.Def if isCopy(d.name) =>
+              val params = d.paramClauseGroups.flatMap(_.paramClauses)
+              types(params.flatMap(_.values)) == types(ctorParams)
+            case _ => false
+          }
+        else
+          !ctorTypes.exists(_.is[Type.ByName]) &&
+          !ctorParams.exists(param => isCopy(param.name)) && !stats.exists {
+            case d: Defn.Def => isCopy(d.name)
+            case v: Defn.Val => names(v.pats).exists(isCopy)
+            case v: Defn.Var => names(v.pats).exists(isCopy)
+            case o: Defn.Object => isCopy(o.name)
+            case _ => false
+          }
+      isCase(c) && isAllowed && !c.mods.exists(_.is[Mod.Abstract]) &&
+      !ctorTypes.exists(_.is[Type.Repeated])
+    }
+
     /**
      * Scala doesn't generate a static forwarder if it would clash with an
-     * instance member of the companion class.
+     * instance member of the companion class. Members inherited from parents
+     * other than `Object` and `Product` are not known here.
      */
     private def forwarders(
         name: String,
-        obj: Option[Defn.Object],
-        companion: Option[Defn.Class],
-        outer: Scope,
+        obj: Option[Scoped[Defn.Object]],
+        companion: Option[Scoped[Defn.Class]],
         instanceMembers: Set[String],
-    ): List[String] =
-      moduleMethods(name, obj, companion, outer)
+    ): List[Line] =
+      moduleMethods(name, obj, companion)
         .filterNot(m => instanceMembers.contains(m.name))
         .map(_.copy(isAbstract = false).render("public static"))
 
-    private def nestedInModule(o: Defn.Object, outer: Scope): List[String] =
+    private def nestedInModule(o: Scoped[Defn.Object]): List[Line] =
       classesOf(
-        o.templ.body.stats,
-        outer.define(o.templ.body.stats),
+        withScopes(o.tree.templ.body.stats, o.scope),
         isTopLevel = false,
         isStatic = true,
       ).flatMap(_.lines)
@@ -509,16 +714,17 @@ object ScalaJavaOutlineGenerator {
      */
     private def objectMethods(
         className: String,
+        origin: Name,
         parents: List[String],
         declared: List[Method],
-    ): List[String] =
+    ): List[Line] =
       if (parents.isEmpty) Nil
       else {
         def firstParamType(m: Method) = m.params.takeWhile(_ != ' ')
         val overridable = List(
-          Method("toString", "", "", "java.lang.String"),
-          Method("hashCode", "", "", "int"),
-          Method("equals", "", s"$ObjectType obj", "boolean"),
+          Method("toString", "", "", "java.lang.String", origin),
+          Method("hashCode", "", "", "int", origin),
+          Method("equals", "", s"$ObjectType obj", "boolean", origin),
         ).filterNot(m =>
           declared.exists(d =>
             d.name == m.name && firstParamType(d) == firstParamType(m)
@@ -532,7 +738,7 @@ object ScalaJavaOutlineGenerator {
           s"public final void wait() $interrupted {}",
           s"public final void wait(long timeoutMillis) $interrupted {}",
           s"public final void wait(long timeoutMillis, int nanos) $interrupted {}",
-        )
+        ).map(Line(_, origin))
       }
 
     // ---------------------------------------------------------------------
@@ -550,7 +756,7 @@ object ScalaJavaOutlineGenerator {
         if isVar || isVal || (isCase(c) && index == 0)
         if !isPrivate(param.mods)
         method <- fields(
-          List(param.name.value),
+          List(param.name),
           param.decltpe,
           None,
           isVar,
@@ -560,11 +766,13 @@ object ScalaJavaOutlineGenerator {
       } yield method
     }
 
-    private def methodsOf(stat: Stat, scope: Scope): List[Method] =
-      stat match {
+    private def methodsOf(stat: Scoped[Stat]): List[Method] = {
+      val scope = stat.scope
+      stat.tree match {
         case d: Defn.Def if !isPrivate(d.mods) =>
           method(
-            d.name.value,
+            d.name,
+            d.mods,
             d.paramClauseGroups,
             d.decltpe,
             Some(d.body),
@@ -572,7 +780,8 @@ object ScalaJavaOutlineGenerator {
           )
         case d: Decl.Def if !isPrivate(d.mods) =>
           method(
-            d.name.value,
+            d.name,
+            d.mods,
             d.paramClauseGroups,
             Some(d.decltpe),
             None,
@@ -588,12 +797,14 @@ object ScalaJavaOutlineGenerator {
           fields(names(v.pats), Some(v.decltpe), None, true, true, scope)
         case _ => Nil
       }
+    }
 
-    private def names(pats: List[Pat]): List[String] =
-      pats.collect { case Pat.Var(name) => name.value }
+    private def names(pats: List[Pat]): List[Name] =
+      pats.collect { case Pat.Var(name) => name }
 
     private def method(
-        name: String,
+        name: Name,
+        mods: List[Mod],
         groups: List[Member.ParamClauseGroup],
         decltpe: Option[Type],
         body: Option[Term],
@@ -603,17 +814,47 @@ object ScalaJavaOutlineGenerator {
       val scope = outer.withTypeParams(tparams)
       validMethod(
         Method(
-          NameTransformer.encode(name),
+          NameTransformer.encode(name.value),
           typeParams(tparams, scope),
           params(groups.flatMap(_.paramClauses.flatMap(_.values)), scope),
           resultType(decltpe, body, scope),
+          name,
           isAbstract = body.isEmpty,
+          throwsClause(mods, scope),
         )
       )
     }
 
+    /** Exceptions from `@throws[E]` and `@throws(classOf[E])` annotations. */
+    private def throwsClause(mods: List[Mod], scope: Scope): String = {
+      def isThrows(tpe: Type): Boolean = tpe match {
+        case Type.Name("throws") => true
+        case Type.Select(Term.Name("scala"), Type.Name("throws")) => true
+        case _ => false
+      }
+      val exceptions = mods.collect { case Mod.Annot(init) =>
+        init.tpe match {
+          case Type.Apply.After_4_6_0(tpe, args) if isThrows(tpe) =>
+            args.values
+          case tpe if isThrows(tpe) =>
+            init.argClauses.toList
+              .flatMap(_.values)
+              .collect {
+                case Term.ApplyType.After_4_6_0(Term.Name("classOf"), args) =>
+                  args.values
+              }
+              .flatten
+          case _ => Nil
+        }
+      }.flatten
+      list(
+        " throws ",
+        exceptions.map(javaType(_, scope, TypeArgPosition)).distinct,
+      )
+    }
+
     private def fields(
-        names: List[String],
+        names: List[Name],
         decltpe: Option[Type],
         body: Option[Term],
         isVar: Boolean,
@@ -622,10 +863,18 @@ object ScalaJavaOutlineGenerator {
     ): List[Method] = {
       val tpe = resultType(decltpe, body, scope)
       val paramType = if (tpe == "void") "scala.runtime.BoxedUnit" else tpe
-      names.map(NameTransformer.encode).flatMap { name =>
-        val getter = Method(name, "", "", tpe, isAbstract)
+      names.flatMap { origin =>
+        val name = NameTransformer.encode(origin.value)
+        val getter = Method(name, "", "", tpe, origin, isAbstract)
         val setter = Option.when(isVar)(
-          Method(s"${name}_$$eq", "", s"$paramType x$$1", "void", isAbstract)
+          Method(
+            s"${name}_$$eq",
+            "",
+            s"$paramType x$$1",
+            "void",
+            origin,
+            isAbstract,
+          )
         )
         (getter :: setter.toList).flatMap(validMethod)
       }
@@ -681,12 +930,23 @@ object ScalaJavaOutlineGenerator {
       def function(params: List[Type], res: Type): String =
         if (params.size > 22) ObjectType
         else applied(s"scala.Function${params.size}", params :+ res)
+      def isArray(t: Type): Boolean = t match {
+        case Type.Name("Array") => true
+        case Type.Select(qual, Type.Name("Array")) =>
+          scope.path(qual) == "scala"
+        case _ => false
+      }
 
       tpe match {
         case Type.Name(name) => typeName(name, scope, position)
-        case Type.Select(qual, name) => s"${scope.path(qual)}.${name.value}"
+        case Type.Select(qual, Type.Name(name)) =>
+          val prefix = scope.path(qual)
+          Option
+            .when(prefix == "scala")(builtinType(name, scope, position))
+            .flatten
+            .getOrElse(s"$prefix.$name")
         case Type.Project(qual, name) => s"${typeArg(qual)}.${name.value}"
-        case Type.Apply.After_4_6_0(Type.Name("Array"), args) =>
+        case Type.Apply.After_4_6_0(t, args) if isArray(t) =>
           args.values
             .map(javaType(_, scope, ValuePosition) + "[]")
             .headOption
@@ -700,7 +960,7 @@ object ScalaJavaOutlineGenerator {
         case Type.Tuple(args) if args.size <= 22 =>
           applied(s"scala.Tuple${args.size}", args)
         case Type.ByName(t) => applied("scala.Function0", List(t))
-        case Type.Repeated(t) => applied("scala.collection.Seq", List(t))
+        case Type.Repeated(t) => applied(s"${scope.seqPackage}.Seq", List(t))
         case Type.Annotate(t, _) => javaType(t, scope, position)
         case Type.With(lhs, _) => javaType(lhs, scope, position)
         case Type.Refine.After_4_9_9(Some(t), _) => javaType(t, scope, position)
@@ -717,16 +977,25 @@ object ScalaJavaOutlineGenerator {
         scope: Scope,
         position: TypePosition,
     ): String =
-      scope.types.getOrElse(
-        name,
-        name match {
-          case "Unit" if position == ReturnPosition => "void"
-          case "Unit" => "scala.runtime.BoxedUnit"
-          case _ if primitives.contains(name) =>
-            if (position == TypeArgPosition) ObjectType else primitives(name)
-          case _ => scalaDefaultTypes.getOrElse(name, name)
-        },
-      )
+      scope.types
+        .get(name)
+        .orElse(builtinType(name, scope, position))
+        .getOrElse(name)
+
+    /** Types that can be used without an import or qualified with `scala`. */
+    private def builtinType(
+        name: String,
+        scope: Scope,
+        position: TypePosition,
+    ): Option[String] =
+      name match {
+        case "Unit" if position == ReturnPosition => Some("void")
+        case "Unit" => Some("scala.runtime.BoxedUnit")
+        case "Seq" | "IndexedSeq" => Some(s"${scope.seqPackage}.$name")
+        case _ if position == TypeArgPosition && primitives.contains(name) =>
+          Some(ObjectType)
+        case _ => primitives.get(name).orElse(scalaDefaultTypes.get(name))
+      }
 
     private def resultType(
         decltpe: Option[Type],
