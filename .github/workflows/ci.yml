@@ -123,7 +123,9 @@ jobs:
             command: >-
               bin/test.sh 'unit/testOnly -- tests.codeactions.*;
               unit/testOnly tests.MetalsEnrichmentsSuite
-              tests.FoldingRangeSuite tests.FileWatcherLspSuite
+              tests.FoldingRangeScala2Suite tests.FoldingRangeScala3Suite
+              tests.FoldingRangeScala3LineFoldingOnlySuite
+              tests.FileWatcherLspSuite
               tests.debug.DotEnvFileParserSuite tests.SystemProcessSuite'
             name: MacOS Integration
             os: macOS-latest
@@ -131,7 +133,9 @@ jobs:
           - type: windows-platform
             command: >-
               bin/test.sh 'unit/testOnly tests.MetalsEnrichmentsSuite
-              tests.FoldingRangeSuite tests.FileWatcherLspSuite
+              tests.FoldingRangeScala2Suite tests.FoldingRangeScala3Suite
+              tests.FoldingRangeScala3LineFoldingOnlySuite
+              tests.FileWatcherLspSuite
               tests.debug.DotEnvFileParserSuite tests.SystemProcessSuite
               scala.meta.internal.metals.notebook.tests.NotebookKernelInstallerSuite'
             name: Windows platform smoke
