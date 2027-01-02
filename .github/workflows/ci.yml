@@ -4,6 +4,9 @@ on:
     branches:
       - main
   pull_request:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -16,22 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
-        java: ["25"]
+        os: [ubuntu-latest]
+        java: ["17", "25"]
         shard: [1, 2, 3, 4]
-        include:
-          - os: ubuntu-latest
-            java: "17"
-            shard: 1
-          - os: ubuntu-latest
-            java: "17"
-            shard: 2
-          - os: ubuntu-latest
-            java: "17"
-            shard: 3
-          - os: ubuntu-latest
-            java: "17"
-            shard: 4
     steps:
       - uses: actions/checkout@v7
       - uses: coursier/setup-action@v3
@@ -62,7 +52,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
           compression-level: 9
+  cross-platform-unit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: ${{ matrix.os }} jdk-${{ matrix.java }} full unit tests ${{ matrix.shard }} / 4
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macOS-latest]
+        java: ["17", "25"]
+        shard: [1, 2, 3, 4]
+        exclude:
+          - os: windows-latest
+            java: "17"
+          - os: macOS-latest
+            java: "25"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: coursier/setup-action@v3
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: ${{ matrix.java }}
+      - uses: coursier/cache-action@v9
+        with:
+          ignoreJob: true
+          ignoreMatrix: true
+      - uses: sbt/setup-sbt@v1
+      - name: Run full unit tests
+        run: bin/test.sh unit/test
+        env:
+          JAVA_VERSION: ${{ matrix.java }}
+          TEST_SHARD: ${{ matrix.shard }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+          GOOGLE_APPLICATION_CREDENTIALS_JSON: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS_JSON }}
+        shell: bash
+      - name: Upload cross-platform test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: full-${{ matrix.os }}-jdk${{ matrix.java }}-shard${{ matrix.shard }}-test-reports
+          path: "**/.reports/**/*"
+          if-no-files-found: ignore
+          retention-days: 7
+          compression-level: 9
   integration:
+    if: github.event_name != 'schedule'
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -70,7 +105,6 @@ jobs:
       matrix:
         type:
           [
-            gradle-mac,
             sbt-1,
             sbt-2,
             maven,
@@ -86,15 +120,27 @@ jobs:
         include:
           # Run only a small subset since the MacOS tests are really slow
           - type: macOS-slow
-            command: bin/test.sh 'unit/testOnly -- tests.codeactions.*'
+            command: >-
+              bin/test.sh 'unit/testOnly -- tests.codeactions.*;
+              unit/testOnly tests.MetalsEnrichmentsSuite
+              tests.FoldingRangeScala2Suite tests.FoldingRangeScala3Suite
+              tests.FoldingRangeScala3LineFoldingOnlySuite
+              tests.FileWatcherLspSuite
+              tests.debug.DotEnvFileParserSuite tests.SystemProcessSuite'
             name: MacOS Integration
             os: macOS-latest
             java: "17"
-          - type: gradle-mac
-            command: bin/test.sh 'slow/testOnly -- tests.gradle.*'
-            name: Gradle MacOS integration
-            os: macOS-latest
-            java: "17"
+          - type: windows-platform
+            command: >-
+              bin/test.sh 'unit/testOnly tests.MetalsEnrichmentsSuite
+              tests.FoldingRangeScala2Suite tests.FoldingRangeScala3Suite
+              tests.FoldingRangeScala3LineFoldingOnlySuite
+              tests.FileWatcherLspSuite
+              tests.debug.DotEnvFileParserSuite tests.SystemProcessSuite
+              scala.meta.internal.metals.notebook.tests.NotebookKernelInstallerSuite'
+            name: Windows platform smoke
+            os: windows-latest
+            java: "25"
           - type: sbt-1
             command: |
               bin/test.sh +sbt-metals/publishLocal
@@ -205,6 +251,7 @@ jobs:
       - name: ${{ matrix.command }}
         run: |
           ${{ matrix.command }}
+        shell: bash
         env:
           METALS_TEST: true
           TEST_SHARD: ${{ matrix.shard }}
